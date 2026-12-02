@@ -1,0 +1,28 @@
+import { Navigate } from 'react-router-dom';
+import { Result, Button } from 'antd';
+import { useAuth } from '../contexts/AuthContext';
+
+export default function PrivateRoute({ children, roles = [] }) {
+  const { user } = useAuth();
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (roles.length > 0 && !roles.includes(user.chucVu)) {
+    return (
+      <Result
+        status="403"
+        title="403 - Không có quyền truy cập"
+        subTitle={`Vai trò "${user.chucVu}" không được phép vào màn hình này.`}
+        extra={
+          <Button type="primary" href="/dashboard">
+            Về trang chủ
+          </Button>
+        }
+      />
+    );
+  }
+
+  return children;
+}
