@@ -151,4 +151,102 @@ Output:
 ```
 Query (1) rỗng → 404.
 
+### F11 — Tích điểm & xét hạng *(không có endpoint Web)*
+Cộng điểm/chi tiêu nằm trong SP thanh toán (POS, F28); xét hạng là job 01:00. Web chỉ **hiển thị** `diemLoyalty`, `tongChiTieu12T`, `tenHang` ở F10.
+
+---
+
+## 2. GÓI DỊCH VỤ
+
+### F12 — CRUD danh mục gói
+`GET /api/packages?loai=` (mọi role đăng nhập) · `POST`, `PUT /api/packages/:id` (chỉ **QLCC**)
+
+```sql
+-- GET
+SELECT MaGoi, TenGoi, LoaiGoi, ThoiHan, SoBuoiPT, Gia
+FROM GOI_DICH_VU
+WHERE (@Loai IS NULL OR LoaiGoi = @Loai)
+ORDER BY LoaiGoi, ThoiHan, TenGoi;
+
+-- POST (MaGoi do server sinh: 'GD' + 6 chữ số, cùng cách sinh MaHV)
+INSERT INTO GOI_DICH_VU (MaGoi, TenGoi, LoaiGoi, ThoiHan, SoBuoiPT, Gia)
+VALUES (@MaGoi, @TenGoi, @LoaiGoi, @ThoiHan, @SoBuoiPT, @Gia);
+
+-- PUT
+UPDATE GOI_DICH_VU
+SET TenGoi = @TenGoi, LoaiGoi = @LoaiGoi, ThoiHan = @ThoiHan, SoBuoiPT = @SoBuoiPT, Gia = @Gia
+WHERE MaGoi = @MaGoi;
+```
+Input (POST/PUT):
+```json
+{ "tenGoi":"PT 12 buổi", "loaiGoi":"PT 1-1", "thoiHan":3, "soBuoiPT":12, "gia":3600000 }
+```
+Validate (khớp CHECK trong DB):
+- `loaiGoi` ∈ {Gym, Yoga, GroupX, PT 1-1, Spa}
+- `thoiHan` ∈ {3, 6, 12} hoặc null/0 (vé Spa lẻ)
+- `loaiGoi = 'PT 1-1'` ⇒ `soBuoiPT > 0`; loại khác ⇒ `soBuoiPT` null hoặc 0
+- `gia > 0`
+
+Không làm DELETE (FK `DANG_KY_GOI → GOI_DICH_VU` là NO ACTION, bảng không có cột trạng thái). Đổi giá chỉ ảnh hưởng đăng ký tạo sau đó (`DANG_KY_GOI.DonGia` đã chốt).
+
+### F15 — Tra cứu trạng thái & hạn gói
+`GET /api/subscriptions?maHV=&status=&page=&size=` · Quyền: LT, BH, QLCN, QLCC
+
+`status` ∈ `pending` | `active` | `expiring` (≤ 7 ngày) | bỏ trống = tất cả.
+```sql
+SELECT hd.MaHV, hv.HoTen, g.TenGoi, g.LoaiGoi, d.MaHD, d.STT,
+       d.NgayBatDau, d.NgayHetHan, d.SoBuoiPTConLai, d.DaSuDungSpa, d.TrangThai,
+       COUNT(*) OVER() AS Total
+FROM DANG_KY_GOI d
+JOIN HOA_DON hd  ON hd.MaHD = d.MaHD
+JOIN HOI_VIEN hv ON hv.MaHV = hd.MaHV
+JOIN GOI_DICH_VU g ON g.MaGoi = d.MaGoi
+WHERE (@MaHV IS NULL OR hd.MaHV = @MaHV)
+  AND ( @Status IS NULL
+     OR (@Status = 'pending'  AND d.TrangThai = N'Chờ kích hoạt')
+     OR (@Status = 'active'   AND d.TrangThai = N'Đang hiệu lực'
+                              AND d.NgayHetHan >= CAST(GETDATE() AS DATE))
+     OR (@Status = 'expiring' AND d.TrangThai = N'Đang hiệu lực'
+                              AND d.NgayHetHan BETWEEN CAST(GETDATE() AS DATE)
+                                                   AND DATEADD(DAY, 7, CAST(GETDATE() AS DATE))) )
+ORDER BY d.NgayHetHan
+OFFSET @offset ROWS FETCH NEXT @size ROWS ONLY;
+```
+Điều kiện `NgayHetHan >= hôm nay` ở `active` là cần thiết: chưa có job nào đổi trạng thái sang "Hết hạn".
+
+Output: `{ "items":[ {..cột trên, camelCase..} ], "total":n, "page":1, "size":20 }`
+
+### F13 — Đăng ký gói mới (SP04 `SP_GOI_DangKyMoi`)
+`POST /api/subscriptions/activate` · Quyền: LT, QLCN, QLCC
+
+Input: `{ "maHD":"HD0001", "maGoi":"GD000001", "ngayBatDau":"2026-12-05" }`
+
+| SP | Kiểu |
+|---|---|
+| IN `@MaHD` | VARCHAR(10) *(node truyền `VarChar(15)`, xem mục 4)* |
+| IN `@MaGoi` | VARCHAR(10) |
+| IN `@NgayBatDau` | DATE |
+| OUT `@STT` | INT |
+| OUT `@NgayHetHan` | DATE |
+| OUT `@DonGia` | DECIMAL(15,2) |
+
+Output: `{ "maHD":"HD0001", "stt":2, "ngayHetHan":"2027-06-05", "donGia":3600000 }`
+Lỗi nghiệp vụ (mã gói không tồn tại, ngày không hợp lệ): SP `THROW` → 400.
+
+> SP04 chỉ tạo dòng **'Chờ kích hoạt'** và cập nhật `HOA_DON.TongThanhToan`; việc chuyển 'Đang hiệu lực' nằm trong SP thanh toán. Để test độc lập cần sẵn một `HOA_DON` trạng thái 'Chờ thanh toán'.
+
+### F14 — Gia hạn gói (SP05 `SP_GOI_GiaHan`)
+`POST /api/subscriptions/renew` · Quyền: LT, QLCN, QLCC
+
+Input: `{ "maHV":"HV00000001", "maHD":"HD0002", "maGoi":"GD000001" }`
+
+| SP | Kiểu |
+|---|---|
+| IN `@MaHV`, `@MaHD`, `@MaGoi` | VARCHAR(10) |
+| OUT `@NgayBatDauMoi`, `@NgayHetHanMoi` | DATE |
+
+Output: `{ "ngayBatDauMoi":"2027-01-01", "ngayHetHanMoi":"2027-02-01" }`
+SP chạy SERIALIZABLE; nếu bị deadlock (mssql `1205`) trả 409 "Thao tác xung đột, vui lòng thử lại".
+
+---
 
