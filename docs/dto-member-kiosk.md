@@ -312,3 +312,18 @@ Output: `{ "maCN":"CN01","soKhachHienTai":80,"sucChuaToiDa":100,"tyLeLapDay":80.
 Job cuối ngày (SQL Agent), không thuộc API.
 
 ---
+
+## 4. Điểm cần xác nhận với nhóm (không tự sửa)
+
+| # | Vấn đề | Cách xử lý tạm |
+|---|---|---|
+| 1 | SP09/SP10 nhận `@MaVach` nhưng **HOI_VIEN không có cột mã vạch/thẻ** | Coi `MaVach = MaHV` (khớp UI "quét/nhập MaHV"). Cần M2 xác nhận |
+| 2 | SP04/SP05 khai báo `@MaHD VARCHAR(10)`, cột `HOA_DON.MaHD` là `VARCHAR(15)` | Node truyền `VarChar(15)`; đề nghị M2 sửa SP |
+| 3 | SP04 nhận `@NgayBatDau` nhưng List Tables ghi `NgayBatDau` NULL khi 'Chờ kích hoạt' | Truyền `ngayBatDau` theo hóa đơn; chờ chốt |
+| 4 | SP05 dùng `DATEADD(day,1,NgayHetHanCu)`; BR_GD_04 nói bắt đầu **đúng** ngày hết hạn cũ | Theo SP; báo M2 |
+| 5 | Không có job đổi 'Đang hiệu lực' → 'Hết hạn' | F15 lọc thêm `NgayHetHan >= hôm nay` |
+| 6 | Trigger TG01 ghi cột `NgayThayDoi`, bảng LICH_SU_HANG_HOI_VIEN dùng `NgayDoi` | Báo M2 |
+| 7 | Kiosk bị chặn theo nghiệp vụ: HTTP 200 + `success:false` | Đề xuất; Lead xác nhận để benchmark đếm đúng |
+| 8 | Mã vai trò (`LT`, `BH`, `QLCN`, `QLCC`) | Theo JWT của CORE-01 |
+
+---
