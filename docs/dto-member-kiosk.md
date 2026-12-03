@@ -43,4 +43,112 @@
 ### 0.4 Vai trò (RBAC)
 Dùng mã theo JWT của Lead (CORE-01). Tạm quy ước: `LT` (Lễ tân), `BH` (NV bán hàng), `HLV`, `QLCN`, `QLCC` (Ban Giám đốc / quản lý cấp cao).
 
+### 0.5 Kiểu tham số mssql
+
+| Cột | Kiểu Node |
+|---|---|
+| MaHV, MaGoi, MaCN, MaCua, MaNV | `sql.VarChar(10)` |
+| **MaHD** | `sql.VarChar(15)` (cột là VARCHAR(15)) |
+| HoTen, DiaChi, TenGoi | `sql.NVarChar(n)` |
+| SDT | `sql.VarChar(10)` · CCCD `sql.VarChar(12)` · Email `sql.VarChar(100)` |
+| Ngày (NgaySinh, NgayBatDau...) | `sql.Date` |
+| Tiền | `sql.Decimal(15,0)` |
+| Chuỗi tiếng Việt trong WHERE (`N'Đang hiệu lực'`) | `sql.NVarChar` hoặc literal `N'...'` |
+
+### 0.6 Định dạng dữ liệu
+Ngày: `"YYYY-MM-DD"`. Thời điểm: ISO 8601. Tiền: số nguyên (VNĐ). Tên field JSON dùng **camelCase** (`maHV`, `tongChiTieu12T`).
+
+---
+
+## 1. HỘI VIÊN
+
+### F09 — Tìm kiếm hội viên
+`GET /api/members/search?q=&page=1&size=20` · Quyền: LT, BH, QLCN, QLCC, HLV
+
+```sql
+SELECT hv.MaHV, hv.HoTen, hv.SDT, hv.Email, hv.CCCD,
+       h.TenHang, hv.DiemLoyalty,
+       COUNT(*) OVER() AS Total
+FROM HOI_VIEN hv
+JOIN HANG_HOI_VIEN h ON h.MaHang = hv.MaHang
+WHERE hv.MaHV = @q OR hv.SDT = @q OR hv.CCCD = @q
+   OR hv.HoTen LIKE N'%' + @q + N'%'
+ORDER BY hv.HoTen
+OFFSET @offset ROWS FETCH NEXT @size ROWS ONLY;
+```
+`@offset = (page-1)*size`. SDT/CCCD/MaHV so khớp chính xác (có UNIQUE/PK → index seek); chỉ họ tên dùng LIKE.
+
+Output:
+```json
+{ "items": [ { "maHV":"HV00000001","hoTen":"Nguyễn Văn A","sdt":"0901234567",
+               "email":"a@mail.com","cccd":"079200000001","tenHang":"Silver","diemLoyalty":0 } ],
+  "total": 1, "page": 1, "size": 20 }
+```
+Lỗi: `q` rỗng → 400.
+
+### F07 — Đăng ký hội viên mới
+`POST /api/members` · Quyền: LT, QLCN, QLCC
+
+Input:
+```json
+{ "hoTen":"Nguyễn Văn A", "sdt":"0901234567", "email":"a@mail.com",
+  "cccd":"079200000001", "gioiTinh":"Nam", "ngaySinh":"2000-05-20", "diaChi":"Q1, TP.HCM" }
+```
+Validate backend (DB cũng có CHECK): SDT `^0\d{9}$` · CCCD `^\d{12}$` · GioiTinh ∈ {Nam, Nữ, Khác} · tuổi ≥ 12 tính đến hôm nay · email có thể null.
+
+Transaction:
+```sql
+-- (1) sinh MaHV: 'HV' + 8 chữ số (VARCHAR(10))
+SELECT 'HV' + RIGHT('00000000' + CAST(ISNULL(MAX(CAST(SUBSTRING(MaHV, 3, 8) AS INT)), 0) + 1 AS VARCHAR(8)), 8)
+FROM HOI_VIEN WITH (UPDLOCK, HOLDLOCK);
+
+-- (2) tạo hồ sơ — hạng Silver, điểm 0, chi tiêu 0, ngày đăng ký lấy DEFAULT
+INSERT INTO HOI_VIEN (MaHV, HoTen, SDT, Email, CCCD, GioiTinh, NgaySinh, DiaChi, MaHang)
+VALUES (@MaHV, @HoTen, @SDT, @Email, @CCCD, @GioiTinh, @NgaySinh, @DiaChi,
+        (SELECT MaHang FROM HANG_HOI_VIEN WHERE TenHang = 'Silver'));
+```
+Không SELECT kiểm tra trùng trước; cứ INSERT rồi bắt lỗi 2627/2601 (mục 0.3) để tránh race.
+
+Output (201): `{ "maHV":"HV00000001", "tenHang":"Silver", "diemLoyalty":0 }`
+
+### F08 — Cập nhật hồ sơ
+`PUT /api/members/:id` · Quyền: LT, QLCN, QLCC
+
+Input (chỉ 3 trường): `{ "sdt":"...", "email":"...", "diaChi":"..." }`
+```sql
+UPDATE HOI_VIEN SET SDT = @SDT, Email = @Email, DiaChi = @DiaChi WHERE MaHV = @MaHV;
+```
+`@@ROWCOUNT = 0` → 404. **Từ chối** nếu body có `maHang`, `diemLoyalty`, `tongChiTieu12T` (cột dẫn xuất DA-01..03, chỉ SP/job được ghi).
+
+### F10 — Chi tiết hồ sơ & dịch vụ
+`GET /api/members/:id` · Quyền: LT, BH, HLV, QLCN, QLCC
+
+`DANG_KY_GOI` không có MaHV → đi qua `HOA_DON.MaHV`.
+```sql
+-- (1) hồ sơ + hạng
+SELECT hv.MaHV, hv.HoTen, hv.SDT, hv.Email, hv.CCCD, hv.GioiTinh, hv.NgaySinh, hv.DiaChi,
+       hv.NgayDangKy, hv.DiemLoyalty, hv.TongChiTieu12T, hv.NgayCapNhatChiTieu, h.TenHang
+FROM HOI_VIEN hv JOIN HANG_HOI_VIEN h ON h.MaHang = hv.MaHang
+WHERE hv.MaHV = @MaHV;
+
+-- (2) gói sở hữu
+SELECT d.MaHD, d.STT, g.TenGoi, g.LoaiGoi, d.NgayBatDau, d.NgayHetHan,
+       d.SoBuoiPTConLai, d.DaSuDungSpa, d.TrangThai
+FROM DANG_KY_GOI d
+JOIN HOA_DON hd ON hd.MaHD = d.MaHD
+JOIN GOI_DICH_VU g ON g.MaGoi = d.MaGoi
+WHERE hd.MaHV = @MaHV
+ORDER BY d.NgayHetHan DESC;
+```
+Output:
+```json
+{ "maHV":"HV00000001","hoTen":"...","sdt":"...","email":"...","cccd":"...","gioiTinh":"Nam",
+  "ngaySinh":"2000-05-20","diaChi":"...","ngayDangKy":"2026-12-03T09:00:00",
+  "tenHang":"Silver","diemLoyalty":120,"tongChiTieu12T":12500000,
+  "goiSoHuu":[ { "maHD":"HD0001","stt":1,"tenGoi":"Gym 6 tháng","loaiGoi":"Gym",
+                 "ngayBatDau":"2026-12-01","ngayHetHan":"2027-06-01",
+                 "soBuoiPTConLai":null,"daSuDungSpa":false,"trangThai":"Đang hiệu lực" } ] }
+```
+Query (1) rỗng → 404.
+
 
