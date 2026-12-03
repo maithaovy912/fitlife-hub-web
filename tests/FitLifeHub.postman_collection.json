@@ -1,0 +1,2581 @@
+{
+  "info": {
+    "_postman_id": "f1711fe0-qa01-4a01-9f01-fitlifehub001",
+    "name": "FitLife Hub API (QA-01)",
+    "description": "Bộ Postman Collection v2.1 kiểm thử toàn bộ REST API hệ thống FitLife Hub (F01-F35, không gồm F11/F23/F24 chạy ngầm DB và bỏ qua F39/UC-HD-05).\n\nQuy ước bắt buộc:\n- Base URL: http://localhost:5000/api\n- Response chuẩn: { success, data, message, latencyMs }\n- Header xác thực: Authorization: Bearer {{token}}\n- Lỗi nghiệp vụ/conflict từ SQL Server (THROW >= 50000) trả về HTTP 400 (qua errorHandler.js), không phải 409.\n- F21 Check-in yêu cầu tra quyền vào cổng < 50ms (test sẽ cảnh báo nếu latencyMs >= 50).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('[Chung] Response là JSON hợp lệ', function () {",
+          "    pm.response.to.be.json;",
+          "});",
+          "",
+          "pm.test('[Chung] Đủ 4 trường chuẩn { success, data, message, latencyMs }', function () {",
+          "    const json = pm.response.json();",
+          "    pm.expect(json).to.have.all.keys('success', 'data', 'message', 'latencyMs');",
+          "    pm.expect(json.success).to.be.a('boolean');",
+          "    pm.expect(json.message).to.be.a('string');",
+          "    pm.expect(json.latencyMs).to.be.a('number').and.at.least(0);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "maNV",
+      "value": "NV001",
+      "type": "string"
+    },
+    {
+      "key": "maCN",
+      "value": "CN01",
+      "type": "string"
+    },
+    {
+      "key": "maHV",
+      "value": "HV001",
+      "type": "string"
+    },
+    {
+      "key": "maHD",
+      "value": "HD001",
+      "type": "string"
+    },
+    {
+      "key": "stt",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "maHLV",
+      "value": "NV005",
+      "type": "string"
+    },
+    {
+      "key": "maLH",
+      "value": "LH001",
+      "type": "string"
+    },
+    {
+      "key": "maGoi",
+      "value": "GOI01",
+      "type": "string"
+    },
+    {
+      "key": "maSP",
+      "value": "SP001",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "description": "Kiểm tra kết nối Express Server, SQL Server và định dạng lỗi 404.",
+      "item": [
+        {
+          "name": "Health Check - Kiểm tra server & SQL Server (GET /health)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Endpoint sẵn có trên nhánh main. Trả về ok, dbName, serverTime.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});",
+                  "pm.test('Trả đủ thông tin kết nối DB (ok, dbName, serverTime)', function () {",
+                  "    const { data } = pm.response.json();",
+                  "    pm.expect(data).to.be.an('object');",
+                  "    pm.expect(data.ok).to.eql(1);",
+                  "    pm.expect(data).to.have.property('dbName');",
+                  "    pm.expect(data).to.have.property('serverTime');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 404] Kiểm tra route không tồn tại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/not-found-check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "not-found-check"
+              ]
+            },
+            "description": "Xác nhận middleware 404 trả đúng cấu trúc chuẩn { success: false, data, message, latencyMs }.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả về mã lỗi HTTP 404', function () {",
+                  "    pm.expect([404]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false khi có lỗi', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "description": "F01 - Đăng nhập và kiểm thử lỗi xác thực JWT (401).",
+      "item": [
+        {
+          "name": "F01 - Đăng nhập hệ thống (POST /auth/login)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Đăng nhập tài khoản nhân viên. Tự động lưu data.token vào biến collection {{token}}.\nJWT payload gồm: maNV, chucVu, maCN, laHLV, laQuanLy.\nLưu ý: Thay TenDangNhap và MatKhau bằng tài khoản test trên máy local trước khi chạy.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"TenDangNhap\": \"qlcc_demo\",\n  \"MatKhau\": \"<nhap_mat_khau_test>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});",
+                  "pm.test('Trả về token và tự động lưu vào biến token', function () {",
+                  "    const { data } = pm.response.json();",
+                  "    pm.expect(data).to.have.property('token').that.is.a('string').and.not.empty;",
+                  "    pm.expect(data).to.include.keys('MaNV', 'TrangThai', 'ChucVu', 'MaCNMoi');",
+                  "    pm.collectionVariables.set('token', data.token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 401] Gọi API được bảo vệ khi thiếu token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/branches/{{maCN}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "branches",
+                "{{maCN}}"
+              ]
+            },
+            "description": "Kiểm tra middleware verifyToken chặn request không có Authorization header với HTTP 401.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Thiếu token trả về HTTP 401', function () {",
+                  "    pm.expect([401]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false khi có lỗi', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 401] Gọi API với token không hợp lệ",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/branches/{{maCN}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "branches",
+                "{{maCN}}"
+              ]
+            },
+            "description": "Kiểm tra middleware verifyToken chặn JWT sai chữ ký/hết hạn với HTTP 401.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "invalid.jwt.token.sample",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token không hợp lệ trả về HTTP 401', function () {",
+                  "    pm.expect([401]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false khi có lỗi', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Nhân sự & Chi nhánh",
+      "description": "F02 - F06: Chi nhánh, nhân viên, bảng lương, điều chuyển chi nhánh, hoa hồng HLV.",
+      "item": [
+        {
+          "name": "F02 - Xem thông tin chi nhánh (GET /branches/{MaCN})",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/branches/{{maCN}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "branches",
+                "{{maCN}}"
+              ]
+            },
+            "description": "Trả về thông tin chi nhánh gồm DichVuTienIch[] và CuaKiemSoat[{MaCua, TenThietBi}]."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F02 - Cập nhật chi nhánh (PUT /branches/{MaCN})",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/branches/{{maCN}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "branches",
+                "{{maCN}}"
+              ]
+            },
+            "description": "Cập nhật cấu hình chi nhánh, tiện ích và danh sách cửa kiểm soát.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"DiaChi\": \"123 Nguyễn Huệ, Quận 1, TP.HCM\",\n  \"SDT\": \"02838123456\",\n  \"GioMo\": \"05:30\",\n  \"GioDong\": \"22:00\",\n  \"TrangThai\": \"Đang hoạt động\",\n  \"SucChuaToiDa\": 120,\n  \"DichVuTienIch\": [\n    \"Gym\",\n    \"Yoga\",\n    \"GroupX\",\n    \"Spa\"\n  ],\n  \"CuaKiemSoat\": [\n    {\n      \"MaCua\": \"CUA_VAO_01\",\n      \"TenThietBi\": \"Kiosk Cổng Vào Chính\"\n    },\n    {\n      \"MaCua\": \"CUA_RA_01\",\n      \"TenThietBi\": \"Kiosk Cổng Ra Chính\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F03 - Thêm nhân viên mới (POST /employees)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employees"
+              ]
+            },
+            "description": "Tạo hồ sơ nhân viên và tài khoản. Output tuyệt đối không trả về MatKhau.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"HoTen\": \"Nguyễn Văn Minh\",\n  \"SDT\": \"0909111222\",\n  \"ChucVu\": \"HLV\",\n  \"LuongCoBan\": 12000000,\n  \"ChungChi\": \"NASM-CPT\",\n  \"ChuyenMon\": \"Giảm mỡ & Tăng cơ\",\n  \"DonGiaHoaHong\": 200000,\n  \"TenDangNhap\": \"hlv_minh_demo\",\n  \"MatKhau\": \"<nhap_mat_khau_test>\",\n  \"MaCN\": \"{{maCN}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});",
+                  "pm.test('Hồ sơ trả về không chứa MatKhau', function () {",
+                  "    const { data } = pm.response.json();",
+                  "    pm.expect(data).to.not.have.property('MatKhau');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F03 - Cập nhật hồ sơ nhân viên (PUT /employees/{MaNV})",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employees/{{maNV}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employees",
+                "{{maNV}}"
+              ]
+            },
+            "description": "Cập nhật hồ sơ nhân viên. Output không trả về MatKhau.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"HoTen\": \"Nguyễn Văn Minh (Cập nhật)\",\n  \"SDT\": \"0909111333\",\n  \"ChucVu\": \"HLV\",\n  \"LuongCoBan\": 13000000,\n  \"ChungChi\": \"NASM-CPT, ACE\",\n  \"ChuyenMon\": \"Giảm mỡ & Phục hồi\",\n  \"DonGiaHoaHong\": 220000,\n  \"TenDangNhap\": \"hlv_minh_demo\",\n  \"MatKhau\": \"<nhap_mat_khau_test>\",\n  \"MaCN\": \"{{maCN}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});",
+                  "pm.test('Hồ sơ trả về không chứa MatKhau', function () {",
+                  "    const { data } = pm.response.json();",
+                  "    pm.expect(data).to.not.have.property('MatKhau');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F03 - Tính bảng lương tháng (POST /payrolls)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payrolls",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payrolls"
+              ]
+            },
+            "description": "Tính bảng lương nhân viên theo tháng/năm.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaNV\": \"{{maNV}}\",\n  \"Thang\": 11,\n  \"Nam\": 2026\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F03 - Duyệt bảng lương (PATCH /payrolls/{MaNV}/{Nam}/{Thang}/approve)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payrolls/{{maNV}}/2026/11/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payrolls",
+                "{{maNV}}",
+                "2026",
+                "11",
+                "approve"
+              ]
+            },
+            "description": "Quản lý duyệt bảng lương nhân viên.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaQLDuyet\": \"NV000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F04 - Điều chuyển nhân viên (POST /employees/{MaNV}/transfers)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employees/{{maNV}}/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employees",
+                "{{maNV}}",
+                "transfers"
+              ]
+            },
+            "description": "Gọi sp_DieuChuyenNhanVien để đóng lịch sử chi nhánh cũ và mở chi nhánh mới.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaCNMoi\": \"CN02\",\n  \"NgayBatDau\": \"2026-12-10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 400] F04 - Điều chuyển trùng chi nhánh hiện tại",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employees/{{maNV}}/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employees",
+                "{{maNV}}",
+                "transfers"
+              ]
+            },
+            "description": "Mô phỏng lỗi nghiệp vụ từ sp_DieuChuyenNhanVien (THROW 50001 -> HTTP 400). Lưu ý: Lỗi conflict từ SP trả HTTP 400 qua errorHandler.js, không phải 409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaCNMoi\": \"CN_TRUNG\",\n  \"NgayBatDau\": \"2026-12-10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trùng chi nhánh trả HTTP 400', function () {",
+                  "    pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false khi có lỗi', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F05 - Tra cứu lịch sử điều chuyển (GET /employees/transfers)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/employees/transfers?MaNV={{maNV}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employees",
+                "transfers"
+              ],
+              "query": [
+                {
+                  "key": "MaNV",
+                  "value": "{{maNV}}",
+                  "description": "Tra theo mã nhân viên"
+                },
+                {
+                  "key": "HoTen",
+                  "value": "Nguyễn",
+                  "description": "Hoặc tra theo họ tên",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Tra cứu lịch sử điều chuyển theo MaNV hoặc HoTen."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F06 - Tính hoa hồng HLV (POST /commissions)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/commissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "commissions"
+              ]
+            },
+            "description": "Gọi sp_TinhHoaHong tính hoa hồng buổi PT hoàn thành trong tháng.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaNV\": \"{{maHLV}}\",\n  \"Thang\": 11,\n  \"Nam\": 2026\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F06 - Duyệt hoa hồng HLV (PATCH /commissions/{MaNV}/{Nam}/{Thang}/approve)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/commissions/{{maHLV}}/2026/11/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "commissions",
+                "{{maHLV}}",
+                "2026",
+                "11",
+                "approve"
+              ]
+            },
+            "description": "Gọi sp_DuyetHoaHong chốt duyệt hoa hồng HLV.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaQLDuyet\": \"NV000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Hội viên & Gói",
+      "description": "F07 - F10, F12 - F15 (F11 tính hạng chạy ngầm DB, không có endpoint).",
+      "item": [
+        {
+          "name": "F07 - Đăng ký hội viên mới (POST /members)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "members"
+              ]
+            },
+            "description": "Tạo hồ sơ hội viên mới, khởi tạo hạng mặc định và điểm loyalty.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"HoTen\": \"Trần Thị Lan Anh\",\n  \"SDT\": \"0901234567\",\n  \"Email\": \"lananh.demo@fitlifehub.local\",\n  \"CCCD\": \"079204001234\",\n  \"GioiTinh\": \"Nữ\",\n  \"NgaySinh\": \"2004-05-15\",\n  \"DiaChi\": \"227 Nguyễn Văn Cừ, Quận 5, TP.HCM\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F08 - Cập nhật thông tin hội viên (PUT /members/{MaHV})",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/members/{{maHV}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "members",
+                "{{maHV}}"
+              ]
+            },
+            "description": "Cập nhật SDT, Email, DiaChi hội viên.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"SDT\": \"0901234999\",\n  \"Email\": \"lananh.updated@fitlifehub.local\",\n  \"DiaChi\": \"227 Nguyễn Văn Cừ, P.4, Quận 5, TP.HCM\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F09 - Tra cứu hội viên (GET /members)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/members?SDT=0901234567",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "members"
+              ],
+              "query": [
+                {
+                  "key": "SDT",
+                  "value": "0901234567",
+                  "description": "Tra theo số điện thoại"
+                },
+                {
+                  "key": "CCCD",
+                  "value": "079204001234",
+                  "description": "Hoặc tra theo CCCD",
+                  "disabled": true
+                },
+                {
+                  "key": "MaHV",
+                  "value": "{{maHV}}",
+                  "description": "Hoặc tra theo mã HV",
+                  "disabled": true
+                },
+                {
+                  "key": "HoTen",
+                  "value": "Lan Anh",
+                  "description": "Hoặc tra theo họ tên",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Tìm kiếm danh sách hội viên theo SDT, CCCD, MaHV hoặc HoTen."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F10 - Xem hồ sơ & gói tập hội viên (GET /members/{MaHV})",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/members/{{maHV}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "members",
+                "{{maHV}}"
+              ]
+            },
+            "description": "Trả về thông tin hạng, chi tiêu 12T, điểm loyalty và danh sách Goi[]."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F12 - Danh sách gói tập (GET /packages)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/packages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "packages"
+              ]
+            },
+            "description": "Lấy danh mục các gói tập hiện hành."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F12 - Tạo gói tập mới (POST /packages)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/packages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "packages"
+              ]
+            },
+            "description": "Thêm gói tập mới (Gym/Yoga/GroupX/PT/Combo).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"TenGoi\": \"Gói Premium PT 10 Buổi\",\n  \"Loai\": \"PT\",\n  \"ThoiHan\": 30,\n  \"SoBuoiPT\": 10,\n  \"Gia\": 1500000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F12 - Cập nhật gói tập (PUT /packages/{MaGoi})",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/packages/{{maGoi}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "packages",
+                "{{maGoi}}"
+              ]
+            },
+            "description": "Cập nhật thông tin và giá gói tập.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"TenGoi\": \"Gói Premium PT 10 Buổi (2026)\",\n  \"Loai\": \"PT\",\n  \"ThoiHan\": 30,\n  \"SoBuoiPT\": 10,\n  \"Gia\": 1600000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F13 - Đăng ký gói vào hóa đơn (POST /invoices/{MaHD}/packages)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{maHD}}/packages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{maHD}}",
+                "packages"
+              ]
+            },
+            "description": "Gọi sp_DangKyGoi để thêm gói tập vào một hóa đơn đã tạo.\nLưu ý chồng lấp với F27: Nếu test tách bước bằng F13 sau khi gọi F27 thì truyền \"Goi\": [] ở F27 để tránh nhân đôi gói trên cùng MaHD.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaGoi\": \"{{maGoi}}\",\n  \"NgayBatDau\": \"2026-12-03\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F14 - Gia hạn gói tập (POST /members/{MaHV}/renewals)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/members/{{maHV}}/renewals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "members",
+                "{{maHV}}",
+                "renewals"
+              ]
+            },
+            "description": "Gọi sp_GiaHanGoi gia hạn nối tiếp gói cùng loại hiện có của hội viên, gắn vào MaHD.\nKhác F27 ở nghiệp vụ kiểm tra gói cùng loại và tự nối tiếp NgayBatDau sau NgayHetHan cũ.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHD\": \"{{maHD}}\",\n  \"MaGoi\": \"{{maGoi}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F15 - Xem gói tập của hội viên (GET /members/{MaHV}/packages)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/members/{{maHV}}/packages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "members",
+                "{{maHV}}",
+                "packages"
+              ],
+              "query": [
+                {
+                  "key": "MaHD",
+                  "value": "{{maHD}}",
+                  "description": "Tùy chọn lọc theo MaHD",
+                  "disabled": true
+                },
+                {
+                  "key": "STT",
+                  "value": "{{stt}}",
+                  "description": "Tùy chọn lọc theo STT",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Lấy danh sách gói tập đã mua và số buổi PT còn lại của hội viên."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Lịch PT",
+      "description": "F16 - F20: Lịch HLV, đặt lịch, hủy, hoàn thành và đánh giá buổi PT. Enum TrangThai chỉ gồm: Đã đặt, Hoàn thành, Hủy.",
+      "item": [
+        {
+          "name": "F16 - Xem lịch HLV (GET /trainers/{MaHLV}/schedule)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/trainers/{{maHLV}}/schedule?MaCN={{maCN}}&NgayGioTap=2026-12-05T09:00:00",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "trainers",
+                "{{maHLV}}",
+                "schedule"
+              ],
+              "query": [
+                {
+                  "key": "MaCN",
+                  "value": "{{maCN}}",
+                  "description": "Mã chi nhánh"
+                },
+                {
+                  "key": "NgayGioTap",
+                  "value": "2026-12-05T09:00:00",
+                  "description": "Ngày giờ cần kiểm tra slot"
+                }
+              ]
+            },
+            "description": "Lấy thông tin HLV và danh sách SlotDaDat[] tại chi nhánh."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F17 - Đặt lịch tập PT (POST /appointments)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments"
+              ]
+            },
+            "description": "Gọi sp_DatLichPT chống trùng lịch khi đặt đồng thời. Enum TrangThai trả về là Đã đặt.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHD\": \"{{maHD}}\",\n  \"STT\": {{stt}},\n  \"MaCN\": \"{{maCN}}\",\n  \"MaHLV\": \"{{maHLV}}\",\n  \"NgayGioTap\": \"2026-12-05T09:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});",
+                  "pm.test('TrangThai lịch PT đúng enum Đã đặt', function () {",
+                  "    const { data } = pm.response.json();",
+                  "    pm.expect(data.TrangThai).to.eql('Đã đặt');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 400] F17 - Đặt lịch PT trùng khung giờ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments"
+              ]
+            },
+            "description": "Mô phỏng lỗi trùng lịch PT từ sp_DatLichPT (THROW 50008 -> HTTP 400). Lưu ý: Conflict từ SP hiện trả HTTP 400 qua errorHandler.js, không phải 409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHD\": \"{{maHD}}\",\n  \"STT\": {{stt}},\n  \"MaCN\": \"{{maCN}}\",\n  \"MaHLV\": \"HLV_TRUNG\",\n  \"NgayGioTap\": \"2026-12-05T18:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trùng lịch PT trả HTTP 400 (không phải 409)', function () {",
+                  "    pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false khi có lỗi', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F18 - Hủy lịch tập PT (PATCH /appointments/{MaLH}/cancel)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/appointments/{{maLH}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments",
+                "{{maLH}}",
+                "cancel"
+              ]
+            },
+            "description": "Gọi sp_HuyLichPT (server tự lấy NgayGioTap để kiểm tra quy tắc hủy). Enum TrangThai trả về là Hủy."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});",
+                  "pm.test('TrangThai lịch PT đúng enum Hủy', function () {",
+                  "    const { data } = pm.response.json();",
+                  "    pm.expect(data.TrangThai).to.eql('Hủy');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F19 - Hoàn thành buổi tập PT (PATCH /appointments/{MaLH}/complete)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/appointments/{{maLH}}/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments",
+                "{{maLH}}",
+                "complete"
+              ]
+            },
+            "description": "Gọi sp_HoanThanhBuoiPT xác nhận hoàn thành và trừ số buổi PT còn lại. Enum TrangThai là Hoàn thành."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});",
+                  "pm.test('TrangThai lịch PT đúng enum Hoàn thành', function () {",
+                  "    const { data } = pm.response.json();",
+                  "    pm.expect(data.TrangThai).to.eql('Hoàn thành');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F20 - Đánh giá buổi tập PT (POST /appointments/{MaLH}/review)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/appointments/{{maLH}}/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments",
+                "{{maLH}}",
+                "review"
+              ]
+            },
+            "description": "Ghi nhận điểm đánh giá và nhận xét sau buổi tập PT hoàn thành.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"DiemDanhGia\": 5,\n  \"NhanXet\": \"HLV hướng dẫn kỹ thuật chuẩn và đúng giờ.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Check-in",
+      "description": "F21, F22, F25 (F23, F24 chạy ngầm DB). Yêu cầu F21 tra quyền vào cổng < 50ms.",
+      "item": [
+        {
+          "name": "F21 - Kiosk Check-in (POST /check-ins)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/check-ins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "check-ins"
+              ]
+            },
+            "description": "Gọi sp_CheckIn kiểm tra quyền vào cổng và chống anti-passback. Cảnh báo nếu latencyMs >= 50ms.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaCuaVao\": \"CUA_VAO_01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "if (typeof json.latencyMs === \"number\" && json.latencyMs >= 50) {",
+                  "    console.warn(\"⚠️ CẢNH BÁO SLA F21: latencyMs = \" + json.latencyMs + \"ms (>= 50ms)\");",
+                  "}",
+                  "pm.test('[SLA F21] Cảnh báo nếu latencyMs >= 50ms', function () {",
+                  "    pm.expect(json.latencyMs, `Độ trễ F21 vượt ngưỡng 50ms: ${json.latencyMs}ms`).to.be.below(50);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 400] F21 - Check-in vi phạm Anti-Passback",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/check-ins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "check-ins"
+              ]
+            },
+            "description": "Mô phỏng lỗi anti-passback từ sp_CheckIn (THROW 50014 -> HTTP 400).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"HV_PASSBACK\",\n  \"MaCuaVao\": \"CUA_VAO_01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Vi phạm anti-passback trả HTTP 400', function () {",
+                  "    pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false khi có lỗi', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 400] F21 - Check-in gói hết hạn",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/check-ins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "check-ins"
+              ]
+            },
+            "description": "Mô phỏng lỗi gói tập hết hạn từ sp_CheckIn (THROW 50013 -> HTTP 400).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"HV_HET_HAN\",\n  \"MaCuaVao\": \"CUA_VAO_01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gói hết hạn trả HTTP 400', function () {",
+                  "    pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false khi có lỗi', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F22 - Kiosk Check-out (POST /check-ins/checkout)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/check-ins/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "check-ins",
+                "checkout"
+              ]
+            },
+            "description": "Gọi sp_CheckOut ghi nhận giờ ra và mở khóa anti-passback.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaCuaRa\": \"CUA_RA_01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F25 - Giám sát số lượt đang có mặt (GET /branches/{MaCN}/occupancy)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/branches/{{maCN}}/occupancy",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "branches",
+                "{{maCN}}",
+                "occupancy"
+              ]
+            },
+            "description": "Gọi sp_GiamSatCoMat trả về SucChuaToiDa và SoLuotDangCoMat hiện tại."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Hóa đơn & Kho",
+      "description": "F26 - F29: Sản phẩm, lập hóa đơn (qua HOA_DON_CN), thanh toán & trừ kho, tra cứu hóa đơn.",
+      "item": [
+        {
+          "name": "F26 - Danh sách sản phẩm (GET /products)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products"
+              ]
+            },
+            "description": "Lấy danh mục sản phẩm bán lẻ tại cửa hàng FitLife Hub."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F26 - Tạo sản phẩm mới (POST /products)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products"
+              ]
+            },
+            "description": "Thêm mới sản phẩm (thực phẩm bổ sung, phụ kiện, nước uống...).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"TenSP\": \"Whey Isolate 1kg\",\n  \"LoaiSP\": \"Thực phẩm bổ sung\",\n  \"GiaBan\": 950000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F26 - Cập nhật sản phẩm (PUT /products/{MaSP})",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/products/{{maSP}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "{{maSP}}"
+              ]
+            },
+            "description": "Cập nhật tên, loại hoặc giá bán sản phẩm.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"TenSP\": \"Whey Isolate 1kg (Vị Vanilla)\",\n  \"LoaiSP\": \"Thực phẩm bổ sung\",\n  \"GiaBan\": 980000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F27 - Lập hóa đơn (POST /invoices)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices"
+              ]
+            },
+            "description": "Gọi sp_LapHoaDon (ghi nhận MaCN qua HOA_DON_CN vì HOA_DON không có MaCN).\nLưu ý: Nếu muốn test tách bước F13 trên cùng hóa đơn này thì đặt \"Goi\": [].",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaCN\": \"{{maCN}}\",\n  \"MaNVLap\": \"{{maNV}}\",\n  \"TyLeGiamGia\": 5,\n  \"SanPham\": [\n    {\n      \"MaSP\": \"{{maSP}}\",\n      \"SoLuong\": 2\n    }\n  ],\n  \"Goi\": [\n    {\n      \"MaGoi\": \"{{maGoi}}\",\n      \"NgayBatDau\": \"2026-12-03\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F28 - Thanh toán hóa đơn (POST /invoices/{MaHD}/pay)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{maHD}}/pay",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{maHD}}",
+                "pay"
+              ]
+            },
+            "description": "Gọi sp_ThanhToanHoaDon cập nhật trạng thái thanh toán, trừ tồn kho chi nhánh (qua HOA_DON_CN), kích hoạt gói và cộng DiemLoyalty.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"HinhThucThanhToan\": \"Chuyển khoản\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 400] F28 - Thanh toán hóa đơn đã thanh toán",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/HD_DA_TT/pay",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "HD_DA_TT",
+                "pay"
+              ]
+            },
+            "description": "Mô phỏng lỗi hóa đơn đã thanh toán từ sp_ThanhToanHoaDon (THROW 50019 -> HTTP 400).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"HinhThucThanhToan\": \"Tiền mặt\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Hóa đơn đã thanh toán trả HTTP 400', function () {",
+                  "    pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false khi có lỗi', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F29 - Tra cứu hóa đơn (GET /invoices)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/invoices?MaHD={{maHD}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices"
+              ],
+              "query": [
+                {
+                  "key": "MaHD",
+                  "value": "{{maHD}}",
+                  "description": "Tra theo mã hóa đơn"
+                },
+                {
+                  "key": "SDT",
+                  "value": "0901234567",
+                  "description": "Hoặc tra theo SDT hội viên",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Tra cứu chi tiết hóa đơn kèm SanPham[] và Goi[]."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Báo cáo",
+      "description": "F30 - F35: Doanh thu chi nhánh/hệ thống (JOIN HOA_DON_CN), mật độ check-in, bán chạy, tồn kho thấp, hiệu suất HLV.",
+      "item": [
+        {
+          "name": "F30 - Báo cáo doanh thu chi nhánh (GET /reports/revenue)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/revenue?MaCN={{maCN}}&kyThongKe=ngay&tuNgay=2026-11-01&denNgay=2026-12-03",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "revenue"
+              ],
+              "query": [
+                {
+                  "key": "MaCN",
+                  "value": "{{maCN}}",
+                  "description": "Mã chi nhánh"
+                },
+                {
+                  "key": "kyThongKe",
+                  "value": "ngay",
+                  "description": "ngay | thang | quy"
+                },
+                {
+                  "key": "tuNgay",
+                  "value": "2026-11-01",
+                  "description": "Từ ngày (YYYY-MM-DD)"
+                },
+                {
+                  "key": "denNgay",
+                  "value": "2026-12-03",
+                  "description": "Đến ngày (YYYY-MM-DD)"
+                }
+              ]
+            },
+            "description": "Thống kê doanh thu chi nhánh theo kỳ (JOIN qua HOA_DON_CN)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F31 - Báo cáo doanh thu toàn hệ thống (GET /reports/revenue/system)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/revenue/system?tuNgay=2026-11-01&denNgay=2026-12-03",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "revenue",
+                "system"
+              ],
+              "query": [
+                {
+                  "key": "tuNgay",
+                  "value": "2026-11-01",
+                  "description": "Từ ngày (YYYY-MM-DD)"
+                },
+                {
+                  "key": "denNgay",
+                  "value": "2026-12-03",
+                  "description": "Đến ngày (YYYY-MM-DD)"
+                }
+              ]
+            },
+            "description": "Tổng hợp doanh thu 12 chi nhánh toàn hệ thống (JOIN qua HOA_DON_CN)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F32 - Báo cáo mật độ check-in theo khung giờ (GET /reports/occupancy)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/occupancy?MaCN={{maCN}}&tuNgay=2026-11-01&denNgay=2026-12-03&khungGio=17:00-19:00",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "occupancy"
+              ],
+              "query": [
+                {
+                  "key": "MaCN",
+                  "value": "{{maCN}}",
+                  "description": "Mã chi nhánh"
+                },
+                {
+                  "key": "tuNgay",
+                  "value": "2026-11-01",
+                  "description": "Từ ngày (YYYY-MM-DD)"
+                },
+                {
+                  "key": "denNgay",
+                  "value": "2026-12-03",
+                  "description": "Đến ngày (YYYY-MM-DD)"
+                },
+                {
+                  "key": "khungGio",
+                  "value": "17:00-19:00",
+                  "description": "Khung giờ thống kê"
+                }
+              ]
+            },
+            "description": "Thống kê số lượt check-in theo khung giờ so với sức chứa tối đa."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F33 - Báo cáo sản phẩm & gói bán chạy (GET /reports/best-sellers)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/best-sellers?MaCN={{maCN}}&tuNgay=2026-11-01&denNgay=2026-12-03",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "best-sellers"
+              ],
+              "query": [
+                {
+                  "key": "MaCN",
+                  "value": "{{maCN}}",
+                  "description": "Tùy chọn lọc theo chi nhánh (bỏ chọn để xem toàn hệ thống)"
+                },
+                {
+                  "key": "tuNgay",
+                  "value": "2026-11-01",
+                  "description": "Từ ngày (YYYY-MM-DD)"
+                },
+                {
+                  "key": "denNgay",
+                  "value": "2026-12-03",
+                  "description": "Đến ngày (YYYY-MM-DD)"
+                }
+              ]
+            },
+            "description": "Trả về SanPham[] và Goi[] bán chạy nhất trong khoảng thời gian."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F34 - Báo cáo tồn kho thấp (GET /reports/low-stock)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/low-stock?MaCN={{maCN}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "low-stock"
+              ],
+              "query": [
+                {
+                  "key": "MaCN",
+                  "value": "{{maCN}}",
+                  "description": "Mã chi nhánh"
+                }
+              ]
+            },
+            "description": "Danh sách sản phẩm có SoLuongTon <= SoLuongToiThieu tại chi nhánh."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F35 - Báo cáo hiệu suất HLV (GET /reports/trainer-performance)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/trainer-performance?MaCN={{maCN}}&tuNgay=2026-11-01&denNgay=2026-12-03",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "trainer-performance"
+              ],
+              "query": [
+                {
+                  "key": "MaCN",
+                  "value": "{{maCN}}",
+                  "description": "Mã chi nhánh"
+                },
+                {
+                  "key": "MaHLV",
+                  "value": "{{maHLV}}",
+                  "description": "Tùy chọn lọc theo HLV cụ thể",
+                  "disabled": true
+                },
+                {
+                  "key": "tuNgay",
+                  "value": "2026-11-01",
+                  "description": "Từ ngày (YYYY-MM-DD)"
+                },
+                {
+                  "key": "denNgay",
+                  "value": "2026-12-03",
+                  "description": "Đến ngày (YYYY-MM-DD)"
+                }
+              ]
+            },
+            "description": "Thống kê SoBuoiHoanThanh và DiemDanhGiaTB của HLV tại chi nhánh."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
