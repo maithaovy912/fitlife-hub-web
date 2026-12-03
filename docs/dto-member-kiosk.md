@@ -250,3 +250,65 @@ SP chạy SERIALIZABLE; nếu bị deadlock (mssql `1205`) trả 409 "Thao tác 
 
 ---
 
+## 3. KIOSK CHECK-IN / CHECK-OUT
+
+> Mục tiêu benchmark: `POST /api/kiosk/checkin` < 50 ms. Dùng **một** connection pool dùng chung; không `new ConnectionPool` mỗi request.
+
+### F21 + F23 — Check-in (SP09 `SP_CHECKIN_QuetVao`)
+`POST /api/kiosk/checkin` · Quyền: LT, QLCN
+
+Input: `{ "maVach":"HV00000001", "maCuaVao":"CUA01" }`
+
+| SP | Kiểu |
+|---|---|
+| IN `@MaVach` | NVARCHAR(50) |
+| IN `@MaCuaVao` | VARCHAR(10) |
+| OUT `@KetQua` | INT (1 = mở cổng, 0 = chặn) |
+| OUT `@ThongBao` | NVARCHAR(255) |
+| OUT `@TenHoiVien` | NVARCHAR(100) |
+
+```js
+const r = await pool.request()
+  .input('MaVach',   sql.NVarChar(50), maVach)
+  .input('MaCuaVao', sql.VarChar(10),  maCuaVao)
+  .output('KetQua',     sql.Int)
+  .output('ThongBao',   sql.NVarChar(255))
+  .output('TenHoiVien', sql.NVarChar(100))
+  .execute('SP_CHECKIN_QuetVao');
+```
+Output (HTTP 200):
+```json
+{ "success": true,  "data": { "ketQua":1, "tenHoiVien":"Nguyễn Văn A" }, "message": "Mời vào", "latencyMs": 18 }
+{ "success": false, "data": { "ketQua":0, "tenHoiVien":null }, "message": "Quẹt trùng trong 5 phút (Anti-passback)", "latencyMs": 9 }
+```
+`success = (KetQua === 1)`. Anti-passback (F23) nằm trong SP09 nên không có endpoint riêng.
+
+### F22 — Check-out (SP10 `SP_CHECKIN_QuetRa`)
+`POST /api/kiosk/checkout` · Quyền: LT, QLCN
+
+Input: `{ "maVach":"HV00000001", "maCuaRa":"CUA02" }`
+
+| SP | Kiểu |
+|---|---|
+| IN `@MaVach` | NVARCHAR(50) |
+| IN `@MaCuaRa` | VARCHAR(10) |
+| OUT `@KetQua` | INT (1 = mở, 0 = chặn) |
+| OUT `@ThoiLuongTap` | INT (phút) |
+
+Output: `{ "success":true, "data":{ "ketQua":1, "thoiLuongTap":75 }, "message":"Tạm biệt", "latencyMs":11 }`
+`@ThongBao` không có ở SP10 → backend tự gán message ("Tạm biệt" khi 1; "Không có lượt check-in đang mở" khi 0).
+
+### F25 — Số khách đang có mặt (FN `FN_CHECKIN_DemKhachHienTai`)
+`GET /api/branches/:maCN/occupancy` · Quyền: LT, QLCN, QLCC
+
+```sql
+SELECT MaCN, SoKhachHienTai, SucChuaToiDa, TyLeLapDay, CanhBao
+FROM dbo.FN_CHECKIN_DemKhachHienTai(@MaCN);
+```
+Output: `{ "maCN":"CN01","soKhachHienTai":80,"sucChuaToiDa":100,"tyLeLapDay":80.00,"canhBao":"Bình thường" }`
+`canhBao` ∈ Bình thường / Sắp đầy (≥ 85%) / Quá tải (≥ 100%). Quá tải chỉ **cảnh báo**, không chặn cổng (GĐ-11). Hàm không trả dòng → 404 "Chi nhánh không tồn tại".
+
+### F24 — Tự chốt check-out quên quẹt *(không có endpoint Web)*
+Job cuối ngày (SQL Agent), không thuộc API.
+
+---
