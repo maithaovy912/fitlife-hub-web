@@ -91,3 +91,45 @@ exports.getById = async (req, res, next) => {
     });
   } catch (e) { next(e); }
 };
+
+// ---------- F07: đăng ký mới ----------
+exports.create = async (req, res, next) => {
+  const b = req.body || {};
+  const errs = validateCreate(b);
+  if (errs.length) return fail(req, res, 400, errs.join('; '));
+
+  let tx;
+  try {
+    const pool = await getPool();
+    tx = new sql.Transaction(pool);
+    await tx.begin();
+
+    // Sinh MaHV: 'HV' + 8 chữ số (khóa để 2 request không sinh trùng mã)
+    const idRes = await new sql.Request(tx).query(`
+      SELECT 'HV' + RIGHT('00000000' + CAST(ISNULL(MAX(TRY_CAST(SUBSTRING(MaHV, 3, 8) AS INT)), 0) + 1 AS VARCHAR(8)), 8) AS MaHV
+      FROM HOI_VIEN WITH (UPDLOCK, HOLDLOCK)`);
+    const maHV = idRes.recordset[0].MaHV;
+
+    await new sql.Request(tx)
+      .input('MaHV', sql.VarChar(10), maHV)
+      .input('HoTen', sql.NVarChar(100), String(b.hoTen).trim())
+      .input('SDT', sql.VarChar(10), b.sdt)
+      .input('Email', sql.VarChar(100), b.email ? String(b.email).trim() : null)
+      .input('CCCD', sql.VarChar(12), b.cccd)
+      .input('GioiTinh', sql.NVarChar(5), b.gioiTinh)
+      .input('NgaySinh', sql.Date, new Date(b.ngaySinh))
+      .input('DiaChi', sql.NVarChar(255), b.diaChi || null)
+      .query(`
+        INSERT INTO HOI_VIEN (MaHV, HoTen, SDT, Email, CCCD, GioiTinh, NgaySinh, DiaChi, MaHang)
+        VALUES (@MaHV, @HoTen, @SDT, @Email, @CCCD, @GioiTinh, @NgaySinh, @DiaChi,
+                (SELECT MaHang FROM HANG_HOI_VIEN WHERE TenHang = 'Silver'))`);
+
+    await tx.commit();
+    return ok(req, res, { maHV, tenHang: 'Silver', diemLoyalty: 0 }, 'Đăng ký hội viên thành công', 201);
+  } catch (e) {
+    if (tx) { try { await tx.rollback(); } catch (_) { /* đã rollback */ } }
+    const mapped = mapDbError(e);
+    if (mapped) return fail(req, res, mapped[0], mapped[1]);
+    next(e);
+  }
+};
