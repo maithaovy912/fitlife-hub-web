@@ -165,3 +165,37 @@ exports.create = async (req, res, next) => {
     next(e);
   }
 };
+
+// ---------- F08: cập nhật hồ sơ ----------
+exports.update = async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const bad = FORBIDDEN_UPDATE.filter((k) => k in b);
+    if (bad.length) return fail(req, res, 400, 'Không được sửa trực tiếp: ' + bad.join(', '));
+
+    const sets = [];
+    const pool = await getPool();
+    const rq = pool.request().input('MaHV', sql.VarChar(10), req.params.id);
+
+    if ('sdt' in b) {
+      if (!SDT_RE.test(b.sdt || '')) return fail(req, res, 400, 'SĐT phải gồm 10 chữ số, bắt đầu bằng 0');
+      sets.push('SDT = @SDT'); rq.input('SDT', sql.VarChar(10), b.sdt);
+    }
+    if ('email' in b) {
+      if (b.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) return fail(req, res, 400, 'Email không hợp lệ');
+      sets.push('Email = @Email'); rq.input('Email', sql.VarChar(100), b.email ? String(b.email).trim() : null);
+    }
+    if ('diaChi' in b) {
+      sets.push('DiaChi = @DiaChi'); rq.input('DiaChi', sql.NVarChar(255), b.diaChi || null);
+    }
+    if (!sets.length) return fail(req, res, 400, 'Không có trường nào để cập nhật (sdt, email, diaChi)');
+
+    const r = await rq.query(`UPDATE HOI_VIEN SET ${sets.join(', ')} WHERE MaHV = @MaHV`);
+    if (r.rowsAffected[0] === 0) return fail(req, res, 404, 'Không tìm thấy hội viên');
+    return ok(req, res, { maHV: req.params.id }, 'Cập nhật thành công');
+  } catch (e) {
+    const mapped = mapDbError(e);
+    if (mapped) return fail(req, res, mapped[0], mapped[1]);
+    next(e);
+  }
+};
