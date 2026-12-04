@@ -14,6 +14,25 @@ const ok = (req, res, data, message = 'Thành công', status = 200) =>
 const fail = (req, res, status, message, data = null) =>
   sendError(req, res, message, status, data);
 
+function duTuoi(ngaySinh, tuoiToiThieu) {
+  const d = new Date(ngaySinh);
+  if (Number.isNaN(d.getTime())) return false;
+  const moc = new Date(d);
+  moc.setFullYear(moc.getFullYear() + tuoiToiThieu);
+  return moc <= new Date();
+}
+
+function validateCreate(b) {
+  const errs = [];
+  if (!b.hoTen || !String(b.hoTen).trim()) errs.push('Họ tên không được để trống');
+  if (!SDT_RE.test(b.sdt || '')) errs.push('SĐT phải gồm 10 chữ số, bắt đầu bằng 0');
+  if (!CCCD_RE.test(b.cccd || '')) errs.push('CCCD phải gồm đúng 12 chữ số');
+  if (!GIOI_TINH.includes(b.gioiTinh)) errs.push('Giới tính phải là Nam, Nữ hoặc Khác');
+  if (!b.ngaySinh || !duTuoi(b.ngaySinh, 12)) errs.push('Hội viên phải đủ 12 tuổi');
+  if (b.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) errs.push('Email không hợp lệ');
+  return errs;
+}
+
 function toMember(r) {
   return {
     maHV: r.MaHV, hoTen: r.HoTen, sdt: r.SDT, email: r.Email, cccd: r.CCCD,
