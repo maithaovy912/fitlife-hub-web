@@ -14,6 +14,19 @@ const ok = (req, res, data, message = 'Thành công', status = 200) =>
 const fail = (req, res, status, message, data = null) =>
   sendError(req, res, message, status, data);
 
+// ---------- helpers ----------
+function mapDbError(err) {
+  const msg = (err.originalError && err.originalError.info && err.originalError.info.message) || err.message || '';
+  if (err.number === 2627 || err.number === 2601) {
+    if (msg.includes('UQ_HV_CCCD')) return [409, 'CCCD đã tồn tại'];
+    if (msg.includes('UQ_HV_SDT')) return [409, 'Số điện thoại đã tồn tại'];
+    if (msg.includes('UX_HV_Email')) return [409, 'Email đã tồn tại'];
+    return [409, 'Dữ liệu bị trùng'];
+  }
+  if (err.number === 547) return [400, 'Dữ liệu vi phạm ràng buộc của hệ thống'];
+  return null; // để error handler chung xử lý (500)
+}
+
 function duTuoi(ngaySinh, tuoiToiThieu) {
   const d = new Date(ngaySinh);
   if (Number.isNaN(d.getTime())) return false;
