@@ -14,6 +14,15 @@ const ok = (req, res, data, message = 'Thành công', status = 200) =>
 const fail = (req, res, status, message, data = null) =>
   sendError(req, res, message, status, data);
 
+function toMember(r) {
+  return {
+    maHV: r.MaHV, hoTen: r.HoTen, sdt: r.SDT, email: r.Email, cccd: r.CCCD,
+    gioiTinh: r.GioiTinh, ngaySinh: r.NgaySinh, diaChi: r.DiaChi,
+    ngayDangKy: r.NgayDangKy, tenHang: r.TenHang, diemLoyalty: r.DiemLoyalty,
+    tongChiTieu12T: r.TongChiTieu12T, ngayCapNhatChiTieu: r.NgayCapNhatChiTieu,
+  };
+}
+
 // ---------- F09: tìm kiếm ----------
 exports.search = async (req, res, next) => {
   try {
@@ -47,6 +56,38 @@ exports.search = async (req, res, next) => {
         tenHang: x.TenHang, diemLoyalty: x.DiemLoyalty,
       })),
       total: rows.length ? rows[0].Total : 0, page, size,
+    });
+  } catch (e) { next(e); }
+};
+
+// ---------- F10: chi tiết ----------
+exports.getById = async (req, res, next) => {
+  try {
+    const pool = await getPool();
+    const maHV = req.params.id;
+    const hv = await pool.request().input('MaHV', sql.VarChar(10), maHV).query(`
+      SELECT hv.MaHV, hv.HoTen, hv.SDT, hv.Email, hv.CCCD, hv.GioiTinh, hv.NgaySinh, hv.DiaChi,
+             hv.NgayDangKy, hv.DiemLoyalty, hv.TongChiTieu12T, hv.NgayCapNhatChiTieu, h.TenHang
+      FROM HOI_VIEN hv JOIN HANG_HOI_VIEN h ON h.MaHang = hv.MaHang
+      WHERE hv.MaHV = @MaHV`);
+    if (!hv.recordset.length) return fail(req, res, 404, 'Không tìm thấy hội viên');
+
+    const goi = await pool.request().input('MaHV', sql.VarChar(10), maHV).query(`
+      SELECT d.MaHD, d.STT, g.TenGoi, g.LoaiGoi, d.NgayBatDau, d.NgayHetHan,
+             d.SoBuoiPTConLai, d.DaSuDungSpa, d.TrangThai
+      FROM DANG_KY_GOI d
+      JOIN HOA_DON hd ON hd.MaHD = d.MaHD
+      JOIN GOI_DICH_VU g ON g.MaGoi = d.MaGoi
+      WHERE hd.MaHV = @MaHV
+      ORDER BY d.NgayHetHan DESC`);
+
+    return ok(req, res, {
+      ...toMember(hv.recordset[0]),
+      goiSoHuu: goi.recordset.map((d) => ({
+        maHD: d.MaHD, stt: d.STT, tenGoi: d.TenGoi, loaiGoi: d.LoaiGoi,
+        ngayBatDau: d.NgayBatDau, ngayHetHan: d.NgayHetHan,
+        soBuoiPTConLai: d.SoBuoiPTConLai, daSuDungSpa: !!d.DaSuDungSpa, trangThai: d.TrangThai,
+      })),
     });
   } catch (e) { next(e); }
 };
