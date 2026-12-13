@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "f1711fe0-qa01-4a01-9f01-fitlifehub001",
     "name": "FitLife Hub API (QA-01)",
-    "description": "Bộ Postman Collection v2.1 kiểm thử toàn bộ REST API hệ thống FitLife Hub (F01-F35, không gồm F11/F23/F24 chạy ngầm DB và bỏ qua F39/UC-HD-05).\n\nQuy ước bắt buộc:\n- Base URL: http://localhost:5000/api\n- Response chuẩn: { success, data, message, latencyMs }\n- Header xác thực: Authorization: Bearer {{token}}\n- Lỗi nghiệp vụ/conflict từ SQL Server (THROW >= 50000) trả về HTTP 400 (qua errorHandler.js), không phải 409.\n- F21 Check-in yêu cầu tra quyền vào cổng < 50ms (test sẽ cảnh báo nếu latencyMs >= 50).",
+    "description": "Bộ Postman Collection v2.1 kiểm thử toàn bộ REST API hệ thống FitLife Hub (F01-F35, không gồm F11/F23/F24 chạy ngầm DB và bỏ qua F39/UC-HD-05).\n\nQuy ước bắt buộc (đối chiếu SP thật create_sp_1.sql, create_sp_2.sql, create_trigger_2.sql):\n- Base URL: http://localhost:5000/api\n- Response chuẩn: { success, data, message, latencyMs }\n- Header xác thực: Authorization: Bearer {{token}}\n- Cơ chế lỗi SP thật gồm 2 dạng:\n  + Dạng THROW >= 50000 (SP07, SP08, SP11, SP12...) -> HTTP 400 qua errorHandler.js.\n  + Dạng kết thúc bình thường qua OUTPUT (SP06 MaLH=NULL & KetQua; SP09/SP10 KetQua=0 & ThongBao) -> API phải đọc MaLH/KetQua để trả đúng quyết định.\n- Enum LICH_HEN_PT.TrangThai theo SP thật: 'Đã đặt', 'Đã hoàn thành', 'Hủy'.\n- Chi nhánh phát hành hóa đơn lưu trực tiếp tại HOA_DON.MaCN (không dùng HOA_DON_CN).\n- F21 Check-in: latencyMs đo toàn bộ thời gian xử lý API sau latencyMiddleware (không chỉ truy vấn DB). Test assert cứng latencyMs < 50ms (fail khi >= 50ms); khi báo cáo nghiệm thu BR-S01 cần ghi tách biệt đoạn đo, mức tải và kết quả trên DB/SP thật (1 request trên mock chỉ dùng cho kiểm tra API).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -64,7 +64,7 @@
     },
     {
       "key": "maHD",
-      "value": "HD001",
+      "value": "HD0000000000001",
       "type": "string"
     },
     {
@@ -79,7 +79,7 @@
     },
     {
       "key": "maLH",
-      "value": "LH001",
+      "value": "1001",
       "type": "string"
     },
     {
@@ -90,6 +90,21 @@
     {
       "key": "maSP",
       "value": "SP001",
+      "type": "string"
+    },
+    {
+      "key": "tokenHLVKhac",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "maHDXuyenSuot",
+      "value": "HD0000000012345",
+      "type": "string"
+    },
+    {
+      "key": "tongThanhToanXuyenSuot",
+      "value": "",
       "type": "string"
     }
   ],
@@ -549,7 +564,7 @@
                 "payrolls"
               ]
             },
-            "description": "Tính bảng lương nhân viên theo tháng/năm.",
+            "description": "Lập bảng lương tháng cho chi nhánh qua SP_BANGLUONG_Lap(@MaCN, @Thang, @Nam) (SP16 trong create_sp_1.sql; yêu cầu đã chạy tính hoa hồng SP02/SP18 cho mọi HLV có buổi Đã hoàn thành trước khi lập lương).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"MaNV\": \"{{maNV}}\",\n  \"Thang\": 11,\n  \"Nam\": 2026\n}",
@@ -602,10 +617,10 @@
                 "approve"
               ]
             },
-            "description": "Quản lý duyệt bảng lương nhân viên.",
+            "description": "Quản lý chi nhánh duyệt bảng lương nhân viên (gọi SP_BANGLUONG_Duyet — SP15 trong create_sp_1.sql, đồng thời chốt HOA_HONG_HLV trong cùng giao dịch). Lưu ý: kiểm tra quyền quản lý đúng chi nhánh và chống giả mạo MaQLDuyet do tầng backend xử lý (không nằm trong SP15).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"MaQLDuyet\": \"NV000\"\n}",
+              "raw": "{\n  \"MaCN\": \"{{maCN}}\",\n  \"MaQLDuyet\": \"NV000\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -633,6 +648,114 @@
           ]
         },
         {
+          "name": "[Error 403] F03 - Duyệt bảng lương chéo chi nhánh (bị từ chối)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payrolls/{{maNV}}/2026/11/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payrolls",
+                "{{maNV}}",
+                "2026",
+                "11",
+                "approve"
+              ]
+            },
+            "description": "Kiểm tra phân quyền phạm vi chi nhánh (RBAC) khi duyệt bảng lương:\n- Hướng dẫn chạy: đăng nhập tài khoản Quản lý chi nhánh CN01 (JWT có maCN = 'CN01', lưu vào {{token}}) nhưng gửi yêu cầu duyệt bảng lương thuộc chi nhánh khác ('MaCN': 'CN02').\n- Logic chặn duyệt chéo chi nhánh nằm ở tầng BACKEND (vì SP_BANGLUONG_Duyet trong create_sp_1.sql không tự kiểm tra CHI_NHANH.MaQL = @MaQLDuyet).\n- [CẦN KIỂM CHỨNG TRÊN API + DB THẬT]: Xác nhận backend trả HTTP 403, không đổi TrangThaiDuyet trong BANG_LUONG và HOA_HONG_HLV. (Cập nhật lại đường dẫn nếu nhánh HR/Payroll chốt URL khác khi merge.)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaCN\": \"CN02\",\n  \"MaQLDuyet\": \"NV000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Duyệt lương chéo chi nhánh phải trả HTTP 403', function () {",
+                  "    pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false và có thông báo từ chối quyền', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 403] F03 - Giả mạo MaQLDuyet khác người đăng nhập trong token (bị từ chối)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payrolls/{{maNV}}/2026/11/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payrolls",
+                "{{maNV}}",
+                "2026",
+                "11",
+                "approve"
+              ]
+            },
+            "description": "Kiểm tra chống giả mạo danh tính người duyệt: dùng JWT {{token}} của quản lý đang đăng nhập (req.user.maNV) nhưng cố tình gửi body 'MaQLDuyet': 'NV_GIA_MAO' (khác req.user.maNV trong token).\n- Kỳ vọng backend từ chối với HTTP 403 (hoặc 400), success: false, không cho ghi mã người duyệt giả vào BANG_LUONG / HOA_HONG_HLV.\n- [CẦN KIỂM CHỨNG TRÊN API + DB THẬT]: Logic đối chiếu JWT nằm ở tầng backend (SP15 không đọc JWT). (Cập nhật lại đường dẫn nếu nhánh HR/Payroll chốt URL khác khi merge.)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaCN\": \"{{maCN}}\",\n  \"MaQLDuyet\": \"NV_GIA_MAO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Giả mạo MaQLDuyet khác người đăng nhập trong token phải trả HTTP 403 hoặc 400', function () {",
+                  "    pm.expect([400, 403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false và có thông báo lỗi', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "F04 - Điều chuyển nhân viên (POST /employees/{MaNV}/transfers)",
           "request": {
             "method": "POST",
@@ -653,7 +776,7 @@
                 "transfers"
               ]
             },
-            "description": "Gọi sp_DieuChuyenNhanVien để đóng lịch sử chi nhánh cũ và mở chi nhánh mới.",
+            "description": "Gọi SP_DIEUCHUYEN_NHANSU để đóng lịch sử chi nhánh cũ và mở chi nhánh mới.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"MaCNMoi\": \"CN02\",\n  \"NgayBatDau\": \"2026-12-10\"\n}",
@@ -704,7 +827,7 @@
                 "transfers"
               ]
             },
-            "description": "Mô phỏng lỗi nghiệp vụ từ sp_DieuChuyenNhanVien (THROW 50001 -> HTTP 400). Lưu ý: Lỗi conflict từ SP trả HTTP 400 qua errorHandler.js, không phải 409.",
+            "description": "Mô phỏng lỗi trùng chi nhánh từ SP_DIEUCHUYEN_NHANSU (MaLoi=50041; API trả HTTP 400 với success=false).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"MaCNMoi\": \"CN_TRUNG\",\n  \"NgayBatDau\": \"2026-12-10\"\n}",
@@ -802,7 +925,7 @@
                 "commissions"
               ]
             },
-            "description": "Gọi sp_TinhHoaHong tính hoa hồng buổi PT hoàn thành trong tháng.",
+            "description": "Gọi SP_HOAHONG_Tinh tính hoa hồng buổi PT Đã hoàn thành trong tháng cho từng HLV (khi chốt lương cả chi nhánh dùng SP_HOAHONG_TinhChiNhanh — SP18 trong create_sp_1.sql).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"MaNV\": \"{{maHLV}}\",\n  \"Thang\": 11,\n  \"Nam\": 2026\n}",
@@ -855,7 +978,7 @@
                 "approve"
               ]
             },
-            "description": "Gọi sp_DuyetHoaHong chốt duyệt hoa hồng HLV.",
+            "description": "Duyệt bảng lương & chốt hoa hồng (SP_BANGLUONG_Duyet thay thế SP_HOAHONG_Duyet trong create_sp_1.sql).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"MaQLDuyet\": \"NV000\"\n}",
@@ -1241,7 +1364,7 @@
                 "packages"
               ]
             },
-            "description": "Gọi sp_DangKyGoi để thêm gói tập vào một hóa đơn đã tạo.\nLưu ý chồng lấp với F27: Nếu test tách bước bằng F13 sau khi gọi F27 thì truyền \"Goi\": [] ở F27 để tránh nhân đôi gói trên cùng MaHD.",
+            "description": "Gọi SP_GOI_ThemVaoHoaDon để thêm gói tập vào một hóa đơn đang chờ thanh toán.\nLưu ý chồng lấp với F27: Nếu test tách bước bằng F13 sau khi gọi F27 thì truyền \"Goi\": [] ở F27 để tránh nhân đôi gói trên cùng MaHD.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"MaGoi\": \"{{maGoi}}\",\n  \"NgayBatDau\": \"2026-12-03\"\n}",
@@ -1292,7 +1415,7 @@
                 "renewals"
               ]
             },
-            "description": "Gọi sp_GiaHanGoi gia hạn nối tiếp gói cùng loại hiện có của hội viên, gắn vào MaHD.\nKhác F27 ở nghiệp vụ kiểm tra gói cùng loại và tự nối tiếp NgayBatDau sau NgayHetHan cũ.",
+            "description": "Gọi SP_GOI_GiaHan gia hạn gói có thời hạn (không áp dụng cho Spa), gắn vào MaHD. Mốc nối tiếp NgayBatDau sẽ được SP17 (SP_GOI_KichHoat) tính tại thời điểm thanh toán.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"MaHD\": \"{{maHD}}\",\n  \"MaGoi\": \"{{maGoi}}\"\n}",
@@ -1377,7 +1500,7 @@
     },
     {
       "name": "Lịch PT",
-      "description": "F16 - F20: Lịch HLV, đặt lịch, hủy, hoàn thành và đánh giá buổi PT. Enum TrangThai chỉ gồm: Đã đặt, Hoàn thành, Hủy.",
+      "description": "F16 - F20: Lịch HLV, đặt lịch (SP06), hủy (SP07), xác nhận hoàn thành (SP08) và đánh giá buổi PT. Enum LICH_HEN_PT.TrangThai theo SP thật: 'Đã đặt', 'Đã hoàn thành', 'Hủy'.",
       "item": [
         {
           "name": "F16 - Xem lịch HLV (GET /trainers/{MaHLV}/schedule)",
@@ -1447,10 +1570,10 @@
                 "appointments"
               ]
             },
-            "description": "Gọi sp_DatLichPT chống trùng lịch khi đặt đồng thời. Enum TrangThai trả về là Đã đặt.",
+            "description": "Gọi SP_LICHHEN_DatLich(@MaHV, @MaHD, @STT, @MaHLV, @MaCN, @NgayGioTap) trả OUTPUT @MaLH INT, @KetQua NVARCHAR(100).\n- Trạng thái khởi tạo: 'Đã đặt'.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Toàn bộ quy tắc đặt trước >= 24h, chống trùng khung giờ 60 phút và trừ DANG_KY_GOI.SoBuoiPTConLai = SoBuoiPTConLai - 1 nằm trực tiếp trong SP06 (không có trigger trên LICH_HEN_PT trong create_trigger_2.sql). Mock chỉ trả MaLH cố định (1001), cần kiểm chứng số buổi trước/sau và bản ghi LICH_HEN_PT trên DB thật.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"MaHD\": \"{{maHD}}\",\n  \"STT\": {{stt}},\n  \"MaCN\": \"{{maCN}}\",\n  \"MaHLV\": \"{{maHLV}}\",\n  \"NgayGioTap\": \"2026-12-05T09:00:00\"\n}",
+              "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaHD\": \"{{maHD}}\",\n  \"STT\": {{stt}},\n  \"MaCN\": \"{{maCN}}\",\n  \"MaHLV\": \"{{maHLV}}\",\n  \"NgayGioTap\": \"2027-06-15T09:00:00\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1472,9 +1595,13 @@
                   "    const json = pm.response.json();",
                   "    pm.expect(json.success).to.eql(true);",
                   "});",
-                  "pm.test('TrangThai lịch PT đúng enum Đã đặt', function () {",
+                  "pm.test('Trả về MaLH khác null (INT) khi đặt lịch thành công', function () {",
                   "    const { data } = pm.response.json();",
-                  "    pm.expect(data.TrangThai).to.eql('Đã đặt');",
+                  "    pm.expect(data).to.be.an('object');",
+                  "    const maLH = data.MaLH !== undefined ? data.MaLH : data.maLH;",
+                  "    pm.expect(maLH, 'MaLH không được null khi đặt thành công').to.not.be.null;",
+                  "    pm.expect(Number(maLH)).to.be.a('number').and.above(0);",
+                  "    pm.collectionVariables.set('maLH', String(maLH));",
                   "});"
                 ]
               }
@@ -1482,7 +1609,7 @@
           ]
         },
         {
-          "name": "[Error 400] F17 - Đặt lịch PT trùng khung giờ",
+          "name": "[Error 400] F17 - Đặt lịch PT thất bại khi gói hết buổi PT (SP trả MaLH=NULL)",
           "request": {
             "method": "POST",
             "header": [
@@ -1500,10 +1627,10 @@
                 "appointments"
               ]
             },
-            "description": "Mô phỏng lỗi trùng lịch PT từ sp_DatLichPT (THROW 50008 -> HTTP 400). Lưu ý: Conflict từ SP hiện trả HTTP 400 qua errorHandler.js, không phải 409.",
+            "description": "Mô phỏng hành vi thật của SP_LICHHEN_DatLich (SP06): khi gói hết buổi PT, SP bắt lỗi trong CATCH và kết thúc bình thường với @MaLH = NULL, @KetQua = N'Gói đã hết buổi PT' (KHÔNG THROW).\nYêu cầu API/Controller phải kiểm tra MaLH == NULL để trả lỗi HTTP 4xx và success: false (tuyệt đối không trả 201 với success: true).\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Xác nhận không phát sinh bản ghi mới trong LICH_HEN_PT và DANG_KY_GOI.SoBuoiPTConLai giữ nguyên (logic nằm trong SP06).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"MaHD\": \"{{maHD}}\",\n  \"STT\": {{stt}},\n  \"MaCN\": \"{{maCN}}\",\n  \"MaHLV\": \"HLV_TRUNG\",\n  \"NgayGioTap\": \"2026-12-05T18:00:00\"\n}",
+              "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaHD\": \"HD_HET_BUOI\",\n  \"STT\": 1,\n  \"MaCN\": \"{{maCN}}\",\n  \"MaHLV\": \"{{maHLV}}\",\n  \"NgayGioTap\": \"2027-06-15T09:00:00\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1518,12 +1645,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Trùng lịch PT trả HTTP 400 (không phải 409)', function () {",
-                  "    pm.expect([400]).to.include(pm.response.code);",
+                  "pm.test('Đặt lịch thất bại (MaLH=NULL) phải trả lỗi HTTP 4xx, không được trả 200/201', function () {",
+                  "    pm.expect([400, 409, 422]).to.include(pm.response.code);",
                   "});",
-                  "pm.test('success phải là false khi có lỗi', function () {",
+                  "pm.test('success phải là false và message chứa lý do thất bại', function () {",
                   "    const json = pm.response.json();",
                   "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
+                  "    if (json.data && typeof json.data === 'object') {",
+                  "        const maLH = json.data.MaLH !== undefined ? json.data.MaLH : json.data.maLH;",
+                  "        pm.expect(maLH == null).to.eql(true);",
+                  "    }",
                   "});"
                 ]
               }
@@ -1531,7 +1663,257 @@
           ]
         },
         {
-          "name": "F18 - Hủy lịch tập PT (PATCH /appointments/{MaLH}/cancel)",
+          "name": "[Error 400] F17 - Đặt lịch PT thất bại khi trùng khung giờ HLV (SP trả MaLH=NULL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments"
+              ]
+            },
+            "description": "Mô phỏng SP_LICHHEN_DatLich (SP06) trùng khung giờ HLV: SP kết thúc bình thường với @MaLH = NULL, @KetQua = N'HLV đã có lịch giao nhau với khung giờ này'. API phải trả lỗi HTTP 4xx và success: false.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Không phát sinh lịch mới trong LICH_HEN_PT và DANG_KY_GOI.SoBuoiPTConLai giữ nguyên.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaHD\": \"{{maHD}}\",\n  \"STT\": {{stt}},\n  \"MaCN\": \"{{maCN}}\",\n  \"MaHLV\": \"HLV_TRUNG\",\n  \"NgayGioTap\": \"2027-06-15T18:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trùng khung giờ PT phải trả lỗi HTTP 4xx (không phải 200/201)', function () {",
+                  "    pm.expect([400, 409, 422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false và message chứa lý do thất bại', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 400] F17 - Đặt lịch PT thất bại khi đặt trước < 24 giờ (SP trả MaLH=NULL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments"
+              ]
+            },
+            "description": "Mô phỏng SP_LICHHEN_DatLich (SP06) từ chối khi đặt trước giờ tập ít nhất 24 giờ không thỏa (DATEDIFF(MINUTE, SYSDATETIME(), @NgayGioTap) < 1440): SP kết thúc bình thường với @MaLH = NULL, @KetQua = N'Phải đặt lịch trước giờ tập ít nhất 24 giờ'. API phải trả lỗi HTTP 4xx và success: false.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Không phát sinh lịch mới trong LICH_HEN_PT và DANG_KY_GOI.SoBuoiPTConLai giữ nguyên.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"HV_LT24H\",\n  \"MaHD\": \"{{maHD}}\",\n  \"STT\": {{stt}},\n  \"MaCN\": \"{{maCN}}\",\n  \"MaHLV\": \"{{maHLV}}\",\n  \"NgayGioTap\": \"2026-12-13T18:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Đặt lịch trước < 24 giờ phải trả lỗi HTTP 4xx (không phải 200/201)', function () {",
+                  "    pm.expect([400, 409, 422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false và message chứa lý do thất bại', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 400] F17 - Đặt lịch PT thất bại khi HLV không công tác tại chi nhánh (SP trả MaLH=NULL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments"
+              ]
+            },
+            "description": "Mô phỏng SP_LICHHEN_DatLich (SP06) từ chối khi HLV không có kỳ công tác bao phủ ngày tập tại chi nhánh @MaCN: @MaHLV = 'HLV_SAI_CN' -> SP kết thúc bình thường với @MaLH = NULL, @KetQua = N'HLV không công tác tại chi nhánh vào ngày tập'. API phải trả lỗi HTTP 4xx và success: false.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Không phát sinh lịch mới trong LICH_HEN_PT và DANG_KY_GOI.SoBuoiPTConLai giữ nguyên.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaHD\": \"{{maHD}}\",\n  \"STT\": {{stt}},\n  \"MaCN\": \"{{maCN}}\",\n  \"MaHLV\": \"HLV_SAI_CN\",\n  \"NgayGioTap\": \"2027-06-15T09:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HLV không công tác tại chi nhánh phải trả lỗi HTTP 4xx (không phải 200/201)', function () {",
+                  "    pm.expect([400, 409, 422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false và message chứa lý do thất bại', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 400] F17 - Đặt lịch PT thất bại khi gói không tồn tại/không thuộc hội viên (SP trả MaLH=NULL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments"
+              ]
+            },
+            "description": "Mô phỏng SP_LICHHEN_DatLich (SP06) từ chối khi gói không tồn tại, không thuộc hội viên @MaHV, không phải gói PT 1-1 hoặc hết hiệu lực: @MaHV = 'HV_SAI_GOI' -> SP kết thúc bình thường với @MaLH = NULL, @KetQua = N'Gói không tồn tại hoặc không thuộc hội viên'. API phải trả lỗi HTTP 4xx và success: false.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Không phát sinh lịch mới trong LICH_HEN_PT và DANG_KY_GOI.SoBuoiPTConLai giữ nguyên.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"HV_SAI_GOI\",\n  \"MaHD\": \"{{maHD}}\",\n  \"STT\": {{stt}},\n  \"MaCN\": \"{{maCN}}\",\n  \"MaHLV\": \"{{maHLV}}\",\n  \"NgayGioTap\": \"2027-06-15T09:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gói không hợp lệ/không thuộc hội viên phải trả lỗi HTTP 4xx (không phải 200/201)', function () {",
+                  "    pm.expect([400, 409, 422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false và message chứa lý do thất bại', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 400] F17 - Đặt lịch PT thất bại khi trùng khung giờ hội viên (SP trả MaLH=NULL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments"
+              ]
+            },
+            "description": "Mô phỏng SP_LICHHEN_DatLich (SP06) từ chối khi hội viên đã có lịch PT khác giao nhau 60 phút: @MaHV = 'HV_TRUNG' -> SP kết thúc bình thường với @MaLH = NULL, @KetQua = N'Hội viên đã có lịch giao nhau với khung giờ này'. API phải trả lỗi HTTP 4xx và success: false.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Không phát sinh lịch mới trong LICH_HEN_PT và DANG_KY_GOI.SoBuoiPTConLai giữ nguyên.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"HV_TRUNG\",\n  \"MaHD\": \"{{maHD}}\",\n  \"STT\": {{stt}},\n  \"MaCN\": \"{{maCN}}\",\n  \"MaHLV\": \"{{maHLV}}\",\n  \"NgayGioTap\": \"2027-06-15T09:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trùng khung giờ hội viên phải trả lỗi HTTP 4xx (không phải 200/201)', function () {",
+                  "    pm.expect([400, 409, 422]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false và message chứa lý do thất bại', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F18 - Hủy lịch tập PT hợp lệ >= 24h (PATCH /appointments/{MaLH}/cancel)",
           "request": {
             "method": "PATCH",
             "header": [],
@@ -1546,7 +1928,7 @@
                 "cancel"
               ]
             },
-            "description": "Gọi sp_HuyLichPT (server tự lấy NgayGioTap để kiểm tra quy tắc hủy). Enum TrangThai trả về là Hủy."
+            "description": "Gọi SP_LICHHEN_HuyLich(@MaLH INT) trả OUTPUT @TrangThai NVARCHAR(50), @HoanBuoi BIT.\nQuy tắc mốc biên chính xác 24 giờ trong SP07 thật:\n- Lịch 09:00:00 thứ Ba, yêu cầu hủy lúc 09:00:00 thứ Hai (@Now <= DATEADD(HOUR, -24, @NgayGioTap)) -> thành công, TrangThai: 'Đã đặt' -> 'Hủy', HoanBuoi = 1, hoàn +1 buổi.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Toàn bộ logic mốc 24h và hoàn buổi nằm trong SP07 (không có trigger trên LICH_HEN_PT/DANG_KY_GOI trong create_trigger_2.sql). Cần đối chiếu LICH_HEN_PT.TrangThai và DANG_KY_GOI.SoBuoiPTConLai trước/sau khi gọi API trên DB thật."
           },
           "response": [],
           "event": [
@@ -1562,9 +1944,12 @@
                   "    const json = pm.response.json();",
                   "    pm.expect(json.success).to.eql(true);",
                   "});",
-                  "pm.test('TrangThai lịch PT đúng enum Hủy', function () {",
+                  "pm.test('TrangThai là Hủy và HoanBuoi là 1/true', function () {",
                   "    const { data } = pm.response.json();",
-                  "    pm.expect(data.TrangThai).to.eql('Hủy');",
+                  "    const trangThai = data.TrangThai !== undefined ? data.TrangThai : data.trangThai;",
+                  "    const hoanBuoi = data.HoanBuoi !== undefined ? data.HoanBuoi : data.hoanBuoi;",
+                  "    pm.expect(trangThai).to.eql('Hủy');",
+                  "    pm.expect([1, true]).to.include(hoanBuoi);",
                   "});"
                 ]
               }
@@ -1572,7 +1957,82 @@
           ]
         },
         {
-          "name": "F19 - Hoàn thành buổi tập PT (PATCH /appointments/{MaLH}/complete)",
+          "name": "[Error 400] F18 - Hủy lịch tập PT quá hạn < 24h (kỳ vọng lỗi, không hoàn buổi)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/appointments/9003/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments",
+                "9003",
+                "cancel"
+              ]
+            },
+            "description": "Mô phỏng hủy lịch muộn (< 24 giờ trước giờ tập) trong SP_LICHHEN_HuyLich (SP07): @MaLH = 9003 -> THROW 50184 ('Chỉ được hủy lịch trước giờ tập ít nhất 24 giờ').\nQuy tắc mốc biên DB thật: lịch 09:00:00 thứ Ba, yêu cầu hủy lúc 09:00:01 thứ Hai (hoặc trước 23 giờ) -> lỗi, KHÔNG có nhánh thành công với HoanBuoi = 0.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Kiểm tra LICH_HEN_PT.TrangThai vẫn giữ 'Đã đặt' và DANG_KY_GOI.SoBuoiPTConLai giữ nguyên (logic nằm trong SP07)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Hủy lịch dưới 24 giờ phải trả HTTP 400', function () {",
+                  "    pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false và có thông báo lỗi quá hạn hủy', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 400] F18 - Hủy lịch tập PT không ở trạng thái Đã đặt",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/appointments/9002/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments",
+                "9002",
+                "cancel"
+              ]
+            },
+            "description": "Mô phỏng SP_LICHHEN_HuyLich (SP07) từ chối lịch đã hủy hoặc đã hoàn thành: @MaLH = 9002 -> THROW 50181 -> HTTP 400."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sai trạng thái hủy lịch trả HTTP 400', function () {",
+                  "    pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false khi có lỗi', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F19 - Xác nhận hoàn thành buổi tập PT (PATCH /appointments/{MaLH}/complete)",
           "request": {
             "method": "PATCH",
             "header": [],
@@ -1587,7 +2047,7 @@
                 "complete"
               ]
             },
-            "description": "Gọi sp_HoanThanhBuoiPT xác nhận hoàn thành và trừ số buổi PT còn lại. Enum TrangThai là Hoàn thành."
+            "description": "Gọi SP_LICHHEN_XacNhanHoanThanh(@MaLH INT) trả OUTPUT @TrangThaiMoi NVARCHAR(50), @SoBuoiConLai INT.\n- Trạng thái mới theo SP thật (SP08, SP02, SP16, SP18): 'Đã hoàn thành'.\n- SP08 KHÔNG trừ số buổi (số buổi đã trừ khi đặt lịch ở SP06), chỉ đọc SoBuoiPTConLai trả ra.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Xác nhận LICH_HEN_PT.TrangThai chuyển thành 'Đã hoàn thành' và DANG_KY_GOI.SoBuoiPTConLai không đổi (logic nằm trong SP08)."
           },
           "response": [],
           "event": [
@@ -1603,9 +2063,98 @@
                   "    const json = pm.response.json();",
                   "    pm.expect(json.success).to.eql(true);",
                   "});",
-                  "pm.test('TrangThai lịch PT đúng enum Hoàn thành', function () {",
+                  "pm.test('TrangThaiMoi đúng giá trị Đã hoàn thành và có SoBuoiConLai', function () {",
                   "    const { data } = pm.response.json();",
-                  "    pm.expect(data.TrangThai).to.eql('Hoàn thành');",
+                  "    const trangThai = data.TrangThaiMoi ?? data.trangThaiMoi ?? data.TrangThai ?? data.trangThai;",
+                  "    const soBuoi = data.SoBuoiConLai ?? data.soBuoiConLai ?? data.SoBuoiPTConLai ?? data.soBuoiPTConLai;",
+                  "    pm.expect(trangThai).to.eql('Đã hoàn thành');",
+                  "    pm.expect(soBuoi).to.be.a('number').and.at.least(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 400] F19 - Từ chối hoàn thành khi buổi tập chưa đủ 60 phút",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/appointments/9004/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments",
+                "9004",
+                "complete"
+              ]
+            },
+            "description": "Mô phỏng SP_LICHHEN_XacNhanHoanThanh (SP08) từ chối khi chưa đủ 60 phút kể từ NgayGioTap (@Now < DATEADD(MINUTE, 60, @NgayGioTap)): @MaLH = 9004 -> THROW 50193 ('Buổi tập chưa kết thúc, chưa thể xác nhận') -> HTTP 400.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Lịch giữ nguyên trạng thái 'Đã đặt' (logic nằm trong SP08)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Chưa đủ 60 phút kể từ giờ tập phải trả HTTP 400', function () {",
+                  "    pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false và có thông báo chưa kết thúc buổi tập', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 403] F19 - HLV xác nhận hoàn thành lịch của HLV khác",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/appointments/{{maLH}}/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments",
+                "{{maLH}}",
+                "complete"
+              ]
+            },
+            "description": "Kiểm tra phân quyền đúng HLV phụ trách: logic này do tầng BACKEND xử lý (không nằm trong SP_LICHHEN_XacNhanHoanThanh).\nHướng dẫn chạy: đăng nhập tài khoản một HLV khác MaHLV của lịch {{maLH}}, gán JWT vào biến collection {{tokenHLVKhac}} rồi chạy request này.\n- [CẦN KIỂM CHỨNG TRÊN API + DB THẬT]: Trên môi trường mock chưa có bảng LICH_HEN_PT, middleware/controller có thể không tra được MaHLV chủ sở hữu; bắt buộc chạy lại trên DB thật để xác nhận trả HTTP 403 và lịch không đổi trạng thái.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenHLVKhac}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HLV xác nhận lịch của HLV khác phải trả HTTP 403', function () {",
+                  "    pm.expect([403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false khi bị từ chối quyền', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.message).to.be.a('string').and.not.empty;",
                   "});"
                 ]
               }
@@ -1667,10 +2216,10 @@
     },
     {
       "name": "Check-in",
-      "description": "F21, F22, F25 (F23, F24 chạy ngầm DB). Yêu cầu F21 tra quyền vào cổng < 50ms.",
+      "description": "F21 (SP09 - SP_CHECKIN_QuetVao), F22 (SP10 - SP_CHECKIN_QuetRa), F25 (SP14 - FN_CHECKIN_DemKhachHienTai); F23/F24 chạy ngầm DB.\nLưu ý SLA BR-S01 (F21 < 50ms): latencyMs đo toàn bộ thời gian xử lý API sau latencyMiddleware, không chỉ truy vấn xác thực DB. Test assert fail khi latencyMs >= 50ms; báo cáo nghiệm thu BR-S01 phải tách riêng đoạn đo, mức tải và kết quả trên DB thật.",
       "item": [
         {
-          "name": "F21 - Kiosk Check-in (POST /check-ins)",
+          "name": "F21 - Kiosk Check-in Gym hợp lệ & kiểm tra latencyMs < 50ms (POST /check-ins)",
           "request": {
             "method": "POST",
             "header": [
@@ -1688,10 +2237,10 @@
                 "check-ins"
               ]
             },
-            "description": "Gọi sp_CheckIn kiểm tra quyền vào cổng và chống anti-passback. Cảnh báo nếu latencyMs >= 50ms.",
+            "description": "Gọi SP_CHECKIN_QuetVao(@MaHV, @MaCuaVao, @LoaiVao) trả OUTPUT @KetQua INT (1: Mở cổng, 0: Chặn), @ThongBao NVARCHAR(255), @TenHoiVien NVARCHAR(100).\nAPI đọc quyết định mở/chặn từ KetQua và lý do từ ThongBao.\n- Đo độ trễ F21 (BR-S01): latencyMs bao gồm toàn bộ xử lý API sau latencyMiddleware (auth + controller + round-trip SQL Server + SP09), không chỉ riêng truy vấn kiểm tra quyền. Assertion bên dưới làm test FAIL khi latencyMs >= 50ms.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Xác nhận ghi bản ghi CHECK_IN đúng gói đang hiệu lực; khi báo cáo nghiệm thu BR-S01 phải ghi rõ đoạn được đo, mức tải và kết quả trên DB thật (1 request trên mock chỉ ghi ở phần kiểm tra API).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaCuaVao\": \"CUA_VAO_01\"\n}",
+              "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaCuaVao\": \"CUA_VAO_01\",\n  \"LoaiVao\": \"Gym\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1713,12 +2262,18 @@
                   "    const json = pm.response.json();",
                   "    pm.expect(json.success).to.eql(true);",
                   "});",
-                  "const json = pm.response.json();",
-                  "if (typeof json.latencyMs === \"number\" && json.latencyMs >= 50) {",
-                  "    console.warn(\"⚠️ CẢNH BÁO SLA F21: latencyMs = \" + json.latencyMs + \"ms (>= 50ms)\");",
-                  "}",
-                  "pm.test('[SLA F21] Cảnh báo nếu latencyMs >= 50ms', function () {",
-                  "    pm.expect(json.latencyMs, `Độ trễ F21 vượt ngưỡng 50ms: ${json.latencyMs}ms`).to.be.below(50);",
+                  "pm.test('Quyết định mở cổng KetQua = 1, có ThongBao và TenHoiVien', function () {",
+                  "    const { data } = pm.response.json();",
+                  "    const ketQua = data.KetQua !== undefined ? data.KetQua : data.ketQua;",
+                  "    const thongBao = data.ThongBao !== undefined ? data.ThongBao : data.thongBao;",
+                  "    const tenHV = data.TenHoiVien !== undefined ? data.TenHoiVien : data.tenHoiVien;",
+                  "    pm.expect(ketQua).to.eql(1);",
+                  "    pm.expect(thongBao).to.be.a('string').and.not.empty;",
+                  "    pm.expect(tenHV).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('[SLA F21] Thời gian xử lý API (latencyMs sau latencyMiddleware) phải < 50ms', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.latencyMs, `Độ trễ API F21 vượt ngưỡng 50ms: ${json.latencyMs}ms`).to.be.below(50);",
                   "});"
                 ]
               }
@@ -1726,7 +2281,7 @@
           ]
         },
         {
-          "name": "[Error 400] F21 - Check-in vi phạm Anti-Passback",
+          "name": "F21 - Kiosk Check-in gói GroupX còn hạn (LoaiVao=GroupX, KetQua=1)",
           "request": {
             "method": "POST",
             "header": [
@@ -1744,10 +2299,10 @@
                 "check-ins"
               ]
             },
-            "description": "Mô phỏng lỗi anti-passback từ sp_CheckIn (THROW 50014 -> HTTP 400).",
+            "description": "GroupX có quyền vào cổng tương đương Gym/Yoga trong SP_CHECKIN_QuetVao (SP09: IF @LoaiVao IN (N'Gym', N'Yoga', N'GroupX')).\nMock quy ước: MaHV = 'HV_GX_OK' chỉ có gói GroupX còn hạn, truyền LoaiVao = 'GroupX' -> KetQua = 1 ('Mời vào').\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Chuẩn bị hội viên chỉ có gói GroupX còn hiệu lực hôm nay, xác nhận mở cổng (KetQua = 1) và phát sinh bản ghi CHECK_IN.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"MaHV\": \"HV_PASSBACK\",\n  \"MaCuaVao\": \"CUA_VAO_01\"\n}",
+              "raw": "{\n  \"MaHV\": \"HV_GX_OK\",\n  \"MaCuaVao\": \"CUA_VAO_01\",\n  \"LoaiVao\": \"GroupX\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1762,12 +2317,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Vi phạm anti-passback trả HTTP 400', function () {",
-                  "    pm.expect([400]).to.include(pm.response.code);",
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
                   "});",
-                  "pm.test('success phải là false khi có lỗi', function () {",
+                  "pm.test('success là true và KetQua = 1 (mở cổng cho gói GroupX còn hạn)', function () {",
                   "    const json = pm.response.json();",
-                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "    const ketQua = json.data.KetQua !== undefined ? json.data.KetQua : json.data.ketQua;",
+                  "    const thongBao = json.data.ThongBao !== undefined ? json.data.ThongBao : json.data.thongBao;",
+                  "    pm.expect(ketQua).to.eql(1);",
+                  "    pm.expect(thongBao).to.be.a('string').and.not.empty;",
                   "});"
                 ]
               }
@@ -1775,7 +2334,7 @@
           ]
         },
         {
-          "name": "[Error 400] F21 - Check-in gói hết hạn",
+          "name": "F21 - Kiosk Check-in gói GroupX hết hạn (LoaiVao=GroupX, KetQua=0)",
           "request": {
             "method": "POST",
             "header": [
@@ -1793,10 +2352,10 @@
                 "check-ins"
               ]
             },
-            "description": "Mô phỏng lỗi gói tập hết hạn từ sp_CheckIn (THROW 50013 -> HTTP 400).",
+            "description": "Hội viên có gói GroupX hết hạn (mock MaHV = 'HV_GX_EXP'), truyền LoaiVao = 'GroupX' -> SP_CHECKIN_QuetVao (SP09) kết thúc bình thường với KetQua = 0 và ThongBao = N'Không có gói GroupX còn hiệu lực'.\nAPI đọc quyết định chặn từ KetQua = 0 và lý do từ ThongBao.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Xác nhận không ghi thêm bản ghi mới vào CHECK_IN (logic nằm trong SP09).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"MaHV\": \"HV_HET_HAN\",\n  \"MaCuaVao\": \"CUA_VAO_01\"\n}",
+              "raw": "{\n  \"MaHV\": \"HV_GX_EXP\",\n  \"MaCuaVao\": \"CUA_VAO_01\",\n  \"LoaiVao\": \"GroupX\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1811,12 +2370,21 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Gói hết hạn trả HTTP 400', function () {",
-                  "    pm.expect([400]).to.include(pm.response.code);",
+                  "pm.test('API phản hồi chặn vào cổng (HTTP 200 kèm KetQua=0 hoặc HTTP 400/403)', function () {",
+                  "    pm.expect([200, 400, 403]).to.include(pm.response.code);",
                   "});",
-                  "pm.test('success phải là false khi có lỗi', function () {",
+                  "pm.test('Quyết định chặn KetQua = 0 và có lý do ThongBao/message', function () {",
                   "    const json = pm.response.json();",
-                  "    pm.expect(json.success).to.eql(false);",
+                  "    const data = json.data || {};",
+                  "    const ketQua = data.KetQua !== undefined ? data.KetQua : data.ketQua;",
+                  "    const thongBao = data.ThongBao ?? data.thongBao ?? json.message;",
+                  "    if (pm.response.code === 200) {",
+                  "        pm.expect(ketQua).to.eql(0);",
+                  "    } else {",
+                  "        pm.expect(json.success).to.eql(false);",
+                  "        if (ketQua !== undefined) pm.expect(ketQua).to.eql(0);",
+                  "    }",
+                  "    pm.expect(thongBao).to.be.a('string').and.not.empty;",
                   "});"
                 ]
               }
@@ -1824,7 +2392,123 @@
           ]
         },
         {
-          "name": "F22 - Kiosk Check-out (POST /check-ins/checkout)",
+          "name": "F21 - Kiosk Check-in vi phạm Anti-Passback (KetQua=0)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/check-ins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "check-ins"
+              ]
+            },
+            "description": "Mô phỏng lỗi anti-passback từ SP_CHECKIN_QuetVao (SP09): MaHV = 'HV_OPEN' (đang có lượt chưa quét ra) -> SP kết thúc bình thường với KetQua = 0, ThongBao = N'Hội viên đang có lượt vào chưa quét ra' (KHÔNG THROW).\nQuy tắc anti-passback (còn lượt mở ở bất kỳ CN nào, hoặc quét lại < 5 phút) nằm trong SP09 + UNIQUE index (catch 2601/2627), không nằm trong trigger của create_trigger_2.sql.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Không phát sinh lượt CHECK_IN thứ hai đang mở.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"HV_OPEN\",\n  \"MaCuaVao\": \"CUA_VAO_01\",\n  \"LoaiVao\": \"Gym\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Vi phạm anti-passback bị chặn (HTTP 200 kèm KetQua=0 hoặc HTTP 400/403)', function () {",
+                  "    pm.expect([200, 400, 403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Quyết định chặn KetQua = 0 và có lý do ThongBao/message', function () {",
+                  "    const json = pm.response.json();",
+                  "    const data = json.data || {};",
+                  "    const ketQua = data.KetQua !== undefined ? data.KetQua : data.ketQua;",
+                  "    const thongBao = data.ThongBao ?? data.thongBao ?? json.message;",
+                  "    if (pm.response.code === 200) {",
+                  "        pm.expect(ketQua).to.eql(0);",
+                  "    } else {",
+                  "        pm.expect(json.success).to.eql(false);",
+                  "        if (ketQua !== undefined) pm.expect(ketQua).to.eql(0);",
+                  "    }",
+                  "    pm.expect(thongBao).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F21 - Kiosk Check-in gói Gym hết hạn (KetQua=0)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/check-ins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "check-ins"
+              ]
+            },
+            "description": "Mô phỏng gói Gym hết hạn từ SP_CHECKIN_QuetVao (SP09): MaHV = 'HV_HET_HAN', LoaiVao = 'Gym' -> KetQua = 0, ThongBao = N'Không có gói Gym còn hiệu lực'.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Không ghi lượt CHECK_IN mới.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"HV_HET_HAN\",\n  \"MaCuaVao\": \"CUA_VAO_01\",\n  \"LoaiVao\": \"Gym\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gói hết hạn bị chặn (HTTP 200 kèm KetQua=0 hoặc HTTP 400/403)', function () {",
+                  "    pm.expect([200, 400, 403]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('Quyết định chặn KetQua = 0 và có lý do ThongBao/message', function () {",
+                  "    const json = pm.response.json();",
+                  "    const data = json.data || {};",
+                  "    const ketQua = data.KetQua !== undefined ? data.KetQua : data.ketQua;",
+                  "    const thongBao = data.ThongBao ?? data.thongBao ?? json.message;",
+                  "    if (pm.response.code === 200) {",
+                  "        pm.expect(ketQua).to.eql(0);",
+                  "    } else {",
+                  "        pm.expect(json.success).to.eql(false);",
+                  "        if (ketQua !== undefined) pm.expect(ketQua).to.eql(0);",
+                  "    }",
+                  "    pm.expect(thongBao).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F22 - Kiosk Check-out hợp lệ đúng chi nhánh (POST /check-ins/checkout)",
           "request": {
             "method": "POST",
             "header": [
@@ -1843,7 +2527,7 @@
                 "checkout"
               ]
             },
-            "description": "Gọi sp_CheckOut ghi nhận giờ ra và mở khóa anti-passback.",
+            "description": "Ca 1 (SP10 - SP_CHECKIN_QuetRa): Hội viên có lượt vào đang mở (ThoiGianRa IS NULL), quét ra đúng chi nhánh -> KetQua = 1, trả ThoiLuongTap (phút) và ThongBao = N'Mời ra', đóng lượt mở.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Kiểm tra đúng bản ghi CHECK_IN đang mở được cập nhật ThoiGianRa và MaCuaRa (toàn bộ logic nằm trong SP10).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaCuaRa\": \"CUA_RA_01\"\n}",
@@ -1867,6 +2551,76 @@
                   "pm.test('success phải là true', function () {",
                   "    const json = pm.response.json();",
                   "    pm.expect(json.success).to.eql(true);",
+                  "});",
+                  "pm.test('KetQua = 1, trả ThoiLuongTap (phút) và ThongBao', function () {",
+                  "    const { data } = pm.response.json();",
+                  "    const ketQua = data.KetQua !== undefined ? data.KetQua : data.ketQua;",
+                  "    const thoiLuong = data.ThoiLuongTap !== undefined ? data.ThoiLuongTap : data.thoiLuongTap;",
+                  "    const thongBao = data.ThongBao !== undefined ? data.ThongBao : data.thongBao;",
+                  "    pm.expect(ketQua).to.eql(1);",
+                  "    pm.expect(thoiLuong).to.be.a('number').and.at.least(0);",
+                  "    pm.expect(thongBao).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F22 - Kiosk Check-out khi không có lượt vào đang mở (KetQua=0)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/check-ins/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "check-ins",
+                "checkout"
+              ]
+            },
+            "description": "Ca 2 (SP10 - SP_CHECKIN_QuetRa): Hội viên không có lượt vào đang mở (mock MaHV = 'HV_NO_IN') -> SP kết thúc bình thường với KetQua = 0, ThoiLuongTap = NULL, ThongBao = N'Thẻ chưa check-in, không có lượt vào đang mở'.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Kiểm tra bảng CHECK_IN không có bản ghi nào bị cập nhật ThoiGianRa hoặc MaCuaRa (logic nằm trong SP10).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"HV_NO_IN\",\n  \"MaCuaRa\": \"CUA_RA_01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Không có lượt mở trả HTTP 200 kèm KetQua=0 hoặc HTTP 400', function () {",
+                  "    pm.expect([200, 400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('KetQua = 0, ThoiLuongTap = null và có thông báo', function () {",
+                  "    const json = pm.response.json();",
+                  "    const data = json.data || {};",
+                  "    const ketQua = data.KetQua !== undefined ? data.KetQua : data.ketQua;",
+                  "    const thoiLuong = data.ThoiLuongTap !== undefined ? data.ThoiLuongTap : data.thoiLuongTap;",
+                  "    const thongBao = data.ThongBao ?? data.thongBao ?? json.message;",
+                  "    if (pm.response.code === 200) {",
+                  "        pm.expect(ketQua).to.eql(0);",
+                  "        pm.expect(thoiLuong == null).to.eql(true);",
+                  "    } else {",
+                  "        pm.expect(json.success).to.eql(false);",
+                  "        if (ketQua !== undefined) pm.expect(ketQua).to.eql(0);",
+                  "    }",
+                  "    pm.expect(thongBao).to.be.a('string').and.not.empty;",
                   "});"
                 ]
               }
@@ -1889,7 +2643,7 @@
                 "occupancy"
               ]
             },
-            "description": "Gọi sp_GiamSatCoMat trả về SucChuaToiDa và SoLuotDangCoMat hiện tại."
+            "description": "Gọi hàm bảng FN_CHECKIN_DemKhachHienTai(@MaCN) (SP14 trong create_sp_2.sql) trả về MaCN, SoKhachHienTai, SucChuaToiDa, TyLeLapDay, CanhBao."
           },
           "response": [],
           "event": [
@@ -1914,7 +2668,7 @@
     },
     {
       "name": "Hóa đơn & Kho",
-      "description": "F26 - F29: Sản phẩm, lập hóa đơn (qua HOA_DON_CN), thanh toán & trừ kho, tra cứu hóa đơn.",
+      "description": "F26 - F29: Sản phẩm, lập hóa đơn (SP11 - SP_HOADON_Lap, lưu trực tiếp HOA_DON.MaCN), thanh toán & trừ kho (SP12 - SP_HOADON_ThanhToanTruKho, tích điểm qua trigger TG02), tra cứu hóa đơn.",
       "item": [
         {
           "name": "F26 - Danh sách sản phẩm (GET /products)",
@@ -2069,10 +2823,10 @@
                 "invoices"
               ]
             },
-            "description": "Gọi sp_LapHoaDon (ghi nhận MaCN qua HOA_DON_CN vì HOA_DON không có MaCN).\nLưu ý: Nếu muốn test tách bước F13 trên cùng hóa đơn này thì đặt \"Goi\": [].",
+            "description": "Gọi SP_HOADON_Lap(@MaNVLap, @MaCN, @MaHV, @TyLeGiamGia DECIMAL(5,4), @ChiTietXML XML) trả OUTPUT @MaHD, @TongThanhToan.\n- Backend chuyển JSON SanPham/Goi thành XML <ChiTiet><SP MaSP=\"...\" SoLuong=\"...\"/><Goi MaGoi=\"...\"/></ChiTiet>.\n- @TyLeGiamGia thuộc [0, 1] (VD 0.05 = giảm 5%).\n- Chi nhánh phát hành lưu trực tiếp trong HOA_DON.MaCN (không dùng HOA_DON_CN).\n- Lưu ý: Nếu muốn test tách bước F13 (SP_GOI_ThemVaoHoaDon) trên cùng hóa đơn này thì đặt \"Goi\": [].",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaCN\": \"{{maCN}}\",\n  \"MaNVLap\": \"{{maNV}}\",\n  \"TyLeGiamGia\": 5,\n  \"SanPham\": [\n    {\n      \"MaSP\": \"{{maSP}}\",\n      \"SoLuong\": 2\n    }\n  ],\n  \"Goi\": [\n    {\n      \"MaGoi\": \"{{maGoi}}\",\n      \"NgayBatDau\": \"2026-12-03\"\n    }\n  ]\n}",
+              "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaCN\": \"{{maCN}}\",\n  \"MaNVLap\": \"{{maNV}}\",\n  \"TyLeGiamGia\": 0.05,\n  \"SanPham\": [\n    {\n      \"MaSP\": \"{{maSP}}\",\n      \"SoLuong\": 2\n    }\n  ],\n  \"Goi\": [\n    {\n      \"MaGoi\": \"{{maGoi}}\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2093,6 +2847,120 @@
                   "pm.test('success phải là true', function () {",
                   "    const json = pm.response.json();",
                   "    pm.expect(json.success).to.eql(true);",
+                  "});",
+                  "pm.test('Trả về MaHD và TongThanhToan hợp lệ', function () {",
+                  "    const { data } = pm.response.json();",
+                  "    const maHD = data.MaHD ?? data.maHD;",
+                  "    const tong = data.TongThanhToan ?? data.tongThanhToan;",
+                  "    pm.expect(maHD).to.be.a('string').and.not.empty;",
+                  "    pm.expect(Number(tong)).to.be.a('number').and.at.least(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F27 - [Xuyên suốt SP11->SP12] Bước 1: Lập hóa đơn 12.345đ giảm 12,34% (TyLeGiamGia=0.1234)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices"
+              ]
+            },
+            "description": "Ca kiểm thử xuyên suốt lập hóa đơn (SP11) -> thanh toán (SP12) với tổng trước giảm 12.345 đồng và giảm 12,34% (@TyLeGiamGia = 0.1234, DECIMAL(5,4)).\n- Phép tính: 12345 * (1 - 0.1234) = 10821.627.\n- Đối chiếu SP thật (dbo.FN_N2_TongHoaDon trong create_sp_2.sql): làm tròn VNĐ nguyên một lần sau giảm giá bằng ROUND(..., 0) -> kết quả thật là 10.822,00 đồng (cả bước lập và bước thanh toán). Lưu ý: review ghi 10.821,63đ nếu làm tròn 2 chữ số thập phân; nếu nhóm đổi FN_N2_TongHoaDon sang ROUND(..., 2) thì cập nhật giá trị kỳ vọng tương ứng.\n- [CẦN CHẠY LẠI VỚI DB/SP THẬT]: Mock SP11 trả tổng cố định theo mã SP_12345 nên không thay thế được việc kiểm chứng công thức FN_N2_TongHoaDon và lưu HOA_DON.MaCN trên SQL Server thật (chuẩn bị sản phẩm có GiaBan = 12345 và tồn kho >= 1 tại {{maCN}}).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaCN\": \"{{maCN}}\",\n  \"MaNVLap\": \"{{maNV}}\",\n  \"TyLeGiamGia\": 0.1234,\n  \"SanPham\": [\n    {\n      \"MaSP\": \"SP_12345\",\n      \"SoLuong\": 1\n    }\n  ],\n  \"Goi\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200 hoặc 201', function () {",
+                  "    pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});",
+                  "pm.test('TongThanhToan bước lập khớp FN_N2_TongHoaDon (ROUND(...,0) = 10822) và lưu MaHD cho bước thanh toán', function () {",
+                  "    const { data } = pm.response.json();",
+                  "    const maHD = data.MaHD ?? data.maHD;",
+                  "    const tong = Number(data.TongThanhToan ?? data.tongThanhToan);",
+                  "    pm.expect(maHD).to.be.a('string').and.not.empty;",
+                  "    pm.expect(tong, 'Theo FN_N2_TongHoaDon (ROUND(...,0)) trong create_sp_2.sql: ROUND(12345*(1-0.1234),0) = 10822').to.eql(10822);",
+                  "    pm.collectionVariables.set('maHDXuyenSuot', maHD);",
+                  "    pm.collectionVariables.set('tongThanhToanXuyenSuot', String(tong));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 400] F27 - Lập hóa đơn với TyLeGiamGia ngoài [0,1]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices"
+              ]
+            },
+            "description": "Kiểm tra ràng buộc @TyLeGiamGia DECIMAL(5,4) phải nằm trong [0, 1] của SP_HOADON_Lap (SP11: THROW 51110 -> HTTP 400). Truyền 5 (thay vì 0.05) phải bị từ chối.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaCN\": \"{{maCN}}\",\n  \"MaNVLap\": \"{{maNV}}\",\n  \"TyLeGiamGia\": 5,\n  \"SanPham\": [\n    {\n      \"MaSP\": \"{{maSP}}\",\n      \"SoLuong\": 1\n    }\n  ],\n  \"Goi\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TyLeGiamGia ngoài [0,1] phải trả HTTP 400', function () {",
+                  "    pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false khi có lỗi', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
                   "});"
                 ]
               }
@@ -2120,10 +2988,10 @@
                 "pay"
               ]
             },
-            "description": "Gọi sp_ThanhToanHoaDon cập nhật trạng thái thanh toán, trừ tồn kho chi nhánh (qua HOA_DON_CN), kích hoạt gói và cộng DiemLoyalty.",
+            "description": "Gọi SP_HOADON_ThanhToanTruKho(@MaHD, @HinhThucTT) (SP12 trong create_sp_2.sql; @HinhThucTT chỉ nhận 'Tiền mặt', 'VNPay', 'Thẻ').\n- SP12 trừ tồn kho tại chi nhánh HOA_DON.MaCN, gọi nội bộ SP17 (SP_GOI_KichHoat), tính lại TongThanhToan qua FN_N2_TongHoaDon và đổi TrangThai -> 'Đã thanh toán'.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT - TRIGGER TG02]: Việc cộng HOI_VIEN.DiemLoyalty (FLOOR(TongThanhToan/100000)) và HOI_VIEN.TongChiTieu12T do trigger dbo.TRG_HOADON_TichDiemVaChiTieu (create_trigger_2.sql) thực hiện khi TrangThai đổi từ 'Chờ thanh toán' sang 'Đã thanh toán', không nằm trong SP12.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"HinhThucThanhToan\": \"Chuyển khoản\"\n}",
+              "raw": "{\n  \"HinhThucThanhToan\": \"Tiền mặt\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2151,6 +3019,65 @@
           ]
         },
         {
+          "name": "F28 - [Xuyên suốt SP11->SP12] Bước 2: Thanh toán hóa đơn 12.345đ giảm 12,34%",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{maHDXuyenSuot}}/pay",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{maHDXuyenSuot}}",
+                "pay"
+              ]
+            },
+            "description": "Chạy nối tiếp Bước 1 (F27 ca xuyên suốt 12.345đ giảm 12,34%). Gọi SP_HOADON_ThanhToanTruKho(@MaHD={{maHDXuyenSuot}}, @HinhThucTT=N'VNPay').\n- SP12 tính lại TongThanhToan từ dbo.FN_N2_TongHoaDon nên giá trị sau giảm phải giữ nhất quán với Bước 1 (10.822,00đ theo ROUND(..., 0) của create_sp_2.sql).\n- [CẦN CHẠY LẠI VỚI DB/SP THẬT]: Kiểm tra HOA_DON.TongThanhToan trước/sau thanh toán khớp nhau, TON_KHO tại HOA_DON.MaCN giảm đúng 1, và trigger TG02 (TRG_HOADON_TichDiemVaChiTieu) cộng đúng TongChiTieu12T (DiemLoyalty cộng 0 vì FLOOR(10822/100000)=0).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"HinhThucThanhToan\": \"VNPay\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code là 200', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});",
+                  "pm.test('Nếu response trả TongThanhToan thì phải khớp bước lập (10822 theo FN_N2_TongHoaDon)', function () {",
+                  "    const { data } = pm.response.json();",
+                  "    if (data && (data.TongThanhToan !== undefined || data.tongThanhToan !== undefined)) {",
+                  "        const expected = Number(pm.collectionVariables.get('tongThanhToanXuyenSuot') || 10822);",
+                  "        const actual = Number(data.TongThanhToan ?? data.tongThanhToan);",
+                  "        pm.expect(actual).to.eql(expected);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "[Error 400] F28 - Thanh toán hóa đơn đã thanh toán",
           "request": {
             "method": "POST",
@@ -2171,7 +3098,7 @@
                 "pay"
               ]
             },
-            "description": "Mô phỏng lỗi hóa đơn đã thanh toán từ sp_ThanhToanHoaDon (THROW 50019 -> HTTP 400).",
+            "description": "Mô phỏng lỗi hóa đơn không còn chờ thanh toán từ SP_HOADON_ThanhToanTruKho (SP12: THROW 51122 -> HTTP 400).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"HinhThucThanhToan\": \"Tiền mặt\"\n}",
@@ -2190,6 +3117,57 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Hóa đơn đã thanh toán trả HTTP 400', function () {",
+                  "    pm.expect([400]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('success phải là false khi có lỗi', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 400] F28 - Thanh toán với hình thức thanh toán không hợp lệ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{maHD}}/pay",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{maHD}}",
+                "pay"
+              ]
+            },
+            "description": "Kiểm tra miền giá trị HinhThucThanhToan của SP_HOADON_ThanhToanTruKho (SP12 trong create_sp_2.sql): chỉ chấp nhận 'Tiền mặt', 'VNPay', 'Thẻ'. Truyền 'Chuyển khoản' -> THROW 51120 -> HTTP 400.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"HinhThucThanhToan\": \"Chuyển khoản\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Hình thức thanh toán ngoài (Tiền mặt, VNPay, Thẻ) trả HTTP 400', function () {",
                   "    pm.expect([400]).to.include(pm.response.code);",
                   "});",
                   "pm.test('success phải là false khi có lỗi', function () {",
@@ -2253,7 +3231,7 @@
     },
     {
       "name": "Báo cáo",
-      "description": "F30 - F35: Doanh thu chi nhánh/hệ thống (JOIN HOA_DON_CN), mật độ check-in, bán chạy, tồn kho thấp, hiệu suất HLV.",
+      "description": "F30 - F35: Doanh thu chi nhánh/hệ thống (theo HOA_DON.MaCN), mật độ check-in, bán chạy, tồn kho thấp, hiệu suất HLV.",
       "item": [
         {
           "name": "F30 - Báo cáo doanh thu chi nhánh (GET /reports/revenue)",
@@ -2292,7 +3270,7 @@
                 }
               ]
             },
-            "description": "Thống kê doanh thu chi nhánh theo kỳ (JOIN qua HOA_DON_CN)."
+            "description": "Thống kê doanh thu chi nhánh theo kỳ (lọc trực tiếp theo HOA_DON.MaCN)."
           },
           "response": [],
           "event": [
@@ -2341,7 +3319,7 @@
                 }
               ]
             },
-            "description": "Tổng hợp doanh thu 12 chi nhánh toàn hệ thống (JOIN qua HOA_DON_CN)."
+            "description": "Tổng hợp doanh thu 12 chi nhánh toàn hệ thống (nhóm trực tiếp theo HOA_DON.MaCN)."
           },
           "response": [],
           "event": [
