@@ -1,24 +1,28 @@
 import { createContext, useContext, useMemo, useState } from 'react';
+import { hasAnyRole, ROLE } from '../constants/roles';
 
 const AuthContext = createContext(null);
+
+function normalizeSession(user, token) {
+  if (!hasAnyRole(user) || typeof token !== 'string' || !token.trim()) {
+    throw new Error('Phiên đăng nhập thiếu vai trò hợp lệ hoặc token.');
+  }
+  const chucVu = user.chucVu ?? user.ChucVu ?? user.role;
+  const isDirector = chucVu === ROLE.CHAIN_MANAGER;
+  return {
+    ...user,
+    chucVu,
+    maNV: isDirector ? null : user.maNV ?? user.MaNV,
+    maCN: isDirector ? null : user.maCN ?? user.MaCN ?? user.maCNMoi ?? user.MaCNMoi,
+  };
+}
 
 function readStoredSession() {
   try {
     const token = localStorage.getItem('token');
     const rawUser = localStorage.getItem('user');
 
-    if (!token || !rawUser) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      return null;
-    }
-
-    const user = JSON.parse(rawUser);
-    if (!user || typeof user !== 'object' || Array.isArray(user)) {
-      throw new Error('Invalid user session');
-    }
-
-    return user;
+    return normalizeSession(JSON.parse(rawUser), token);
   } catch {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
@@ -30,13 +34,10 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(readStoredSession);
 
   const login = (userData, token) => {
-    if (!userData || typeof userData !== 'object' || !token) {
-      throw new Error('Thiếu thông tin người dùng hoặc token đăng nhập.');
-    }
-
+    const session = normalizeSession(userData, token);
     localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(userData));
-    setUser(userData);
+    localStorage.setItem('user', JSON.stringify(session));
+    setUser(session);
   };
 
   const logout = () => {

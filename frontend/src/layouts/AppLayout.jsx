@@ -6,30 +6,28 @@ import {
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { hasAnyRole, ROLE } from '../constants/roles';
+import { ACCESS, hasAnyRole } from '../constants/roles';
 
 const { Header, Sider, Content } = Layout;
 const { Text } = Typography;
-const R = ROLE;
 
 const MENU_ITEMS = [
-  { key: '/dashboard', icon: <DashboardOutlined />, label: 'Tổng quan (SCR-00)', roles: [] },
-  { key: '/branches', icon: <BankOutlined />, label: 'Chi nhánh & Cửa (SCR-11)', roles: [R.BRANCH_MANAGER, R.CHAIN_MANAGER] },
-  { key: '/staff', icon: <TeamOutlined />, label: 'Nhân sự & Công tác (SCR-12)', roles: [R.EMPLOYEE, R.BRANCH_MANAGER, R.CHAIN_MANAGER] },
-  { key: '/payroll', icon: <DollarOutlined />, label: 'Lương & Hoa hồng (SCR-13)', roles: [R.BRANCH_MANAGER, R.CHAIN_MANAGER] },
-  { key: '/members', icon: <UserOutlined />, label: 'Hội viên (SCR-21)', roles: [R.RECEPTIONIST, R.TRAINER, R.BRANCH_MANAGER, R.CHAIN_MANAGER] },
-  { key: '/packages', icon: <AppstoreOutlined />, label: 'Danh mục Gói (SCR-31)', roles: [R.RECEPTIONIST, R.BRANCH_MANAGER, R.CHAIN_MANAGER] },
-  { key: '/subscriptions', icon: <AppstoreOutlined />, label: 'Tra cứu Gói HV (SCR-32)', roles: [R.RECEPTIONIST, R.BRANCH_MANAGER] },
-  { key: '/pt-bookings', icon: <CalendarOutlined />, label: 'Đặt lịch PT (SCR-41)', roles: [R.RECEPTIONIST, R.TRAINER, R.BRANCH_MANAGER, R.CHAIN_MANAGER] },
-  { key: '/pt-sessions', icon: <CalendarOutlined />, label: 'Buổi tập & Đánh giá (SCR-42)', roles: [R.RECEPTIONIST, R.TRAINER, R.BRANCH_MANAGER, R.CHAIN_MANAGER] },
-  // Đây là lối mở kiosk. Sau khi bấm, giao diện chuyển sang full-screen và không còn sidebar.
-  { key: '/kiosk/checkin', icon: <ScanOutlined />, label: 'Kiosk Check-in (SCR-51)', roles: [R.RECEPTIONIST, R.BRANCH_MANAGER, R.CHAIN_MANAGER] },
-  { key: '/live-occupancy', icon: <ScanOutlined />, label: 'Giám sát Có mặt (SCR-52)', roles: [R.RECEPTIONIST, R.BRANCH_MANAGER, R.CHAIN_MANAGER] },
-  { key: '/inventory', icon: <ShoppingCartOutlined />, label: 'Sản phẩm & Kho (SCR-61)', roles: [R.SALES, R.BRANCH_MANAGER, R.CHAIN_MANAGER] },
-  { key: '/pos', icon: <ShoppingCartOutlined />, label: 'Bán hàng POS (SCR-62)', roles: [R.SALES, R.RECEPTIONIST, R.BRANCH_MANAGER] },
-  { key: '/invoices', icon: <FileTextOutlined />, label: 'Hóa đơn (SCR-63)', roles: [R.EMPLOYEE, R.BRANCH_MANAGER] },
-  { key: '/reports/operations', icon: <BarChartOutlined />, label: 'Báo cáo Vận hành (SCR-71)', roles: [R.BRANCH_MANAGER, R.CHAIN_MANAGER] },
-  { key: '/reports/analytics', icon: <BarChartOutlined />, label: 'Báo cáo Phân tích (SCR-72)', roles: [R.BRANCH_MANAGER, R.CHAIN_MANAGER] },
+  { key: '/dashboard', icon: <DashboardOutlined />, label: 'Tổng quan (SCR-00)', roles: ACCESS.dashboard },
+  { key: '/branches', icon: <BankOutlined />, label: 'Chi nhánh & Cửa (SCR-11)', roles: ACCESS.branches },
+  { key: '/staff', icon: <TeamOutlined />, label: 'Nhân sự & Công tác (SCR-12)', roles: ACCESS.staff },
+  { key: '/payroll', icon: <DollarOutlined />, label: 'Lương & Hoa hồng (SCR-13)', roles: ACCESS.payroll },
+  { key: '/members', icon: <UserOutlined />, label: 'Hội viên (SCR-21)', roles: ACCESS.memberRead },
+  { key: '/packages', icon: <AppstoreOutlined />, label: 'Danh mục Gói (SCR-31)', roles: ACCESS.packages },
+  { key: '/subscriptions', icon: <AppstoreOutlined />, label: 'Tra cứu Gói HV (SCR-32)', roles: ACCESS.packages },
+  { key: '/pt-bookings', icon: <CalendarOutlined />, label: 'Đặt lịch PT (SCR-41)', roles: ACCESS.pt },
+  { key: '/pt-sessions', icon: <CalendarOutlined />, label: 'Buổi tập & Đánh giá (SCR-42)', roles: ACCESS.pt },
+  { key: '/kiosk/checkin', icon: <ScanOutlined />, label: 'Kiosk Check-in (SCR-51)', roles: ACCESS.kiosk },
+  { key: '/live-occupancy', icon: <ScanOutlined />, label: 'Giám sát Có mặt (SCR-52)', roles: ACCESS.kiosk },
+  { key: '/inventory', icon: <ShoppingCartOutlined />, label: 'Sản phẩm & Kho (SCR-61)', roles: ACCESS.inventory },
+  { key: '/pos', icon: <ShoppingCartOutlined />, label: 'Bán hàng POS (SCR-62)', roles: ACCESS.pos },
+  { key: '/invoices', icon: <FileTextOutlined />, label: 'Hóa đơn (SCR-63)', roles: ACCESS.invoices },
+  { key: '/reports/operations', icon: <BarChartOutlined />, label: 'Báo cáo Vận hành (SCR-71)', roles: ACCESS.reports },
+  { key: '/reports/analytics', icon: <BarChartOutlined />, label: 'Báo cáo Phân tích (SCR-72)', roles: ACCESS.reports },
 ];
 
 export default function AppLayout() {
@@ -75,9 +73,9 @@ export default function AppLayout() {
         }}>
           <Text strong style={{ fontSize: 16 }}>Operations Portal</Text>
           <Space>
-            <Tag color="blue">{user?.chucVu ?? user?.ChucVu ?? 'Chưa rõ'}</Tag>
+            <Tag color="blue">{user.chucVu}</Tag>
             {user?.maCN && <Tag color="green">CN: {user.maCN}</Tag>}
-            <Text>{user?.hoTen ?? user?.HoTen ?? user?.maNV ?? user?.MaNV}</Text>
+            <Text>{user?.hoTen ?? user?.HoTen ?? user.maNV}</Text>
             <Button icon={<LogoutOutlined />} onClick={handleLogout} size="small">
               Đăng xuất
             </Button>
