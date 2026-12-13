@@ -7,8 +7,11 @@
        đầu vào quy ước.
      - An toàn khi chạy lại nhiều lần (idempotent): chỉ tạo khi chưa tồn tại
        (IF OBJECT_ID(...) IS NULL; KHÔNG dùng DROP hay CREATE OR ALTER để
-       không ghi đè SP thật). Khi nạp file SP thật (CREATE OR ALTER), SP thật
-       sẽ tự thay thế mượt mà Mock SP.
+       tránh ghi đè nhầm nếu lỡ chạy trên DB chứa SP thật).
+       LƯU Ý QUAN TRỌNG: KHÔNG giả định file SP thật sẽ tự ghi đè Mock SP
+       (vì một số thủ tục trong create_sp_1.sql có thể dùng CREATE PROCEDURE
+       thay vì CREATE OR ALTER). Luôn tách riêng DB mock và DB thật theo
+       hướng dẫn bên dưới.
      - Cơ chế báo lỗi mô phỏng đúng từng SP thật:
        + SP06 (SP_LICHHEN_DatLich), SP09 (SP_CHECKIN_QuetVao),
          SP10 (SP_CHECKIN_QuetRa), SP01 (SP_DIEUCHUYEN_NHANSU):
@@ -21,16 +24,31 @@
      - Lưu ý nguồn sự thật từ create_sp_1.sql, create_sp_2.sql, create_trigger_2.sql:
        + Enum LICH_HEN_PT.TrangThai trong SP thật: 'Đã đặt', 'Đã hoàn thành', 'Hủy'.
        + Chi nhánh phát hành hóa đơn lưu trực tiếp tại HOA_DON.MaCN (không dùng HOA_DON_CN).
-       + Tổng tiền hóa đơn trong FN_N2_TongHoaDon làm tròn VNĐ nguyên: ROUND(..., 0).
+       + Tổng tiền hóa đơn trong FN_N2_TongHoaDon làm tròn đến 2 chữ số thập
+         phân sau giảm giá: ROUND(..., 2) (VD: 12.345đ giảm 12,34% = 10.821,63đ).
        + Tích điểm loyalty và TongChiTieu12T khi thanh toán (SP12) nằm ở trigger
          TG02 (TRG_HOADON_TichDiemVaChiTieu), không nằm trong SP12.
        + Quy tắc đặt/hủy/hoàn thành lịch PT (SP06-SP08) và anti-passback/quyền
          vào cổng/check-out (SP09-SP10) nằm trực tiếp trong SP (không có trigger
          tác động lên LICH_HEN_PT, DANG_KY_GOI, CHECK_IN trong create_trigger_2.sql).
 
-   Hướng dẫn chạy:
-     - Mở SQL Server Management Studio (SSMS), chọn database FitLifeHub
-       (hoặc bỏ comment dòng USE FitLifeHub bên dưới) rồi bấm Execute.
+   Hướng dẫn chạy & quản lý môi trường (TRÁNH XUNG ĐỘT VỚI SP THẬT):
+     1. Môi trường kiểm thử bằng Mock SP (tách riêng DB):
+        - Tạo và chọn database riêng, ví dụ FitLifeHub_Mock (bỏ comment dòng
+          CREATE DATABASE / USE FitLifeHub_Mock bên dưới), rồi bấm Execute.
+        - Đổi DB_NAME=FitLifeHub_Mock trong backend/.env khi test API với mock.
+     2. Môi trường kiểm thử tích hợp / nghiệm thu (DB chính thức):
+        - Luôn dùng database FitLifeHub đã cài đặt bộ SP chính thức
+          (create_sp_1.sql, create_sp_2.sql, create_trigger_2.sql).
+        - KHÔNG cài Mock SP vào cùng database FitLifeHub để tránh lỗi trùng tên
+          đối tượng hoặc API gọi nhầm Mock SP lúc nghiệm thu.
+     3. Cách cập nhật phiên bản Mock SP mới khi FitLifeHub_Mock đã có mock cũ:
+        - Do script giữ cơ chế IF OBJECT_ID(...) IS NULL (sẽ [SKIP] nếu object
+          đã tồn tại), khi cần nâng cấp mock trên FitLifeHub_Mock hãy:
+          (a) Tạo mới lại DB FitLifeHub_Mock, HOẶC
+          (b) Chạy khối lệnh DROP dạng comment ở cuối file (CHỈ chạy trên
+              FitLifeHub_Mock, tuyệt đối không chạy trên FitLifeHub) rồi Execute
+              lại file mock_sp_helpers.sql này.
 
    BẢNG QUY ƯỚC GIÁ TRỊ ĐẦU VÀO MÔ PHỎNG LỖI (lưu ý độ dài VARCHAR(10)/VARCHAR(15)):
      SP01 | SP_DIEUCHUYEN_NHANSU        | @MaNV='NV_404' -> MaLoi=50040
@@ -82,7 +100,7 @@
                                         | @MaHV='HV_404' -> THROW 51113
                                         | @MaNVLap='NV_NO_PERM' -> THROW 51114
                                         | XML có SP_HET_KHO hoặc SoLuong=999 -> THROW 51115
-                                        | XML có SP_12345 & @TyLeGiamGia=0.1234 -> TongThanhToan=10822.00
+                                        | XML có SP_12345 & @TyLeGiamGia=0.1234 -> TongThanhToan=10821.63
      SP12 | SP_HOADON_ThanhToanTruKho   | @HinhThucTT ngoài Tiền mặt/VNPay/Thẻ -> THROW 51120
                                         | @MaHD='HD_NO_HV' -> THROW 51121
                                         | @MaHD='HD_DA_TT' -> THROW 51122
@@ -95,7 +113,9 @@
                                         | @MaCN='CN_404' -> THROW 50067
    ============================================================================ */
 
--- USE FitLifeHub;
+-- IF DB_ID(N'FitLifeHub_Mock') IS NULL CREATE DATABASE FitLifeHub_Mock;
+-- GO
+-- USE FitLifeHub_Mock;
 -- GO
 
 /* ============================================================================
@@ -707,10 +727,12 @@ GO
    RS    : Không trả Result Set (trả qua tham số OUTPUT, lỗi dùng THROW)
    Lưu ý :
      - Chi nhánh phát hành lưu trực tiếp tại HOA_DON.MaCN (không có HOA_DON_CN).
-     - Hàm FN_N2_TongHoaDon trong create_sp_2.sql làm tròn VNĐ nguyên bằng ROUND(..., 0):
-       Với tổng trước giảm 12.345đ và @TyLeGiamGia = 0.1234 -> ROUND(10821.627, 0) = 10822.00đ
-       (review ghi 10.821,63đ nếu làm tròn 2 chữ số thập phân; mock áp dụng ROUND(..., 0)
-       đúng theo create_sp_2.sql và ca xuyên suốt bắt buộc phải chạy lại trên SP thật).
+     - Hàm FN_N2_TongHoaDon trong create_sp_2.sql làm tròn đến 2 chữ số thập
+       phân sau khi áp dụng giảm giá bằng ROUND(..., 2):
+       Với tổng trước giảm 12.345đ và @TyLeGiamGia = 0.1234 ->
+       12345 * (1 - 0.1234) = 10821.627 -> ROUND(..., 2) = 10821.63đ
+       (thống nhất ở cả bước lập SP11 và thanh toán SP12; ca xuyên suốt vẫn
+       cần chạy lại trên SP thật vì mock dùng giá gốc cố định theo mã SP_12345).
    ============================================================================ */
 IF OBJECT_ID(N'dbo.SP_HOADON_Lap', N'P') IS NULL
 BEGIN
@@ -760,12 +782,12 @@ BEGIN
         IF @ChiTietXML.exist(''/ChiTiet/SP[@MaSP="SP_12345"]'') = 1
         BEGIN
             SET @MaHD          = ''HD0000000012345'';
-            SET @TongThanhToan = CONVERT(DECIMAL(15,2), ROUND(CONVERT(DECIMAL(26,0), 12345) * (1 - @TyLeGiamGia), 0));
+            SET @TongThanhToan = CONVERT(DECIMAL(15,2), ROUND(CONVERT(DECIMAL(26,0), 12345) * (1 - @TyLeGiamGia), 2));
         END
         ELSE
         BEGIN
             SET @MaHD          = ''HD0000000000001'';
-            SET @TongThanhToan = CONVERT(DECIMAL(15,2), ROUND(CONVERT(DECIMAL(26,0), 1850000) * (1 - @TyLeGiamGia), 0));
+            SET @TongThanhToan = CONVERT(DECIMAL(15,2), ROUND(CONVERT(DECIMAL(26,0), 1850000) * (1 - @TyLeGiamGia), 2));
         END;
     END
     ');
@@ -991,7 +1013,7 @@ GO
 -- EXEC dbo.SP_HOADON_Lap @MaNVLap='NV001', @MaCN='CN01', @MaHV='HV001', @TyLeGiamGia=0.1234,
 --      @ChiTietXML=N'<ChiTiet><SP MaSP="SP_12345" SoLuong="1"/></ChiTiet>',
 --      @MaHD=@MaHD OUTPUT, @TongThanhToan=@Tong OUTPUT;
--- SELECT @MaHD AS MaHD, @Tong AS TongThanhToan; -- Mock: HD0000000012345, 10822.00 (ROUND(..., 0) theo FN_N2_TongHoaDon)
+-- SELECT @MaHD AS MaHD, @Tong AS TongThanhToan; -- Mock: HD0000000012345, 10821.63 (ROUND(..., 2) theo FN_N2_TongHoaDon)
 -- EXEC dbo.SP_HOADON_ThanhToanTruKho @MaHD=@MaHD, @HinhThucTT=N'Tiền mặt', @KetQua=@KQ_TT OUTPUT, @NgayThanhToan=@NgayTT OUTPUT;
 -- SELECT @KQ_TT AS KetQua, @NgayTT AS NgayThanhToan;
 
@@ -1002,5 +1024,17 @@ GO
 -- EXEC dbo.SP_BANGLUONG_Lap @MaCN='CN01', @Thang=11, @Nam=2026, @SoDongCapNhat=@SoDongLuong OUTPUT;
 -- SELECT @SoDongLuong AS SoDongCapNhat;
 -- EXEC dbo.SP_BANGLUONG_Lap @MaCN='CN_CHUA_HH', @Thang=11, @Nam=2026, @SoDongCapNhat=@SoDongLuong OUTPUT; -- THROW 50034
+
+-- [CHỈ DÙNG TRÊN DB FitLifeHub_Mock KHI CẦN CẬP NHẬT LẠI PHIÊN BẢN MOCK MỚI]
+-- (Tuyệt đối KHÔNG chạy khối này trên DB chính thức FitLifeHub!)
+-- USE FitLifeHub_Mock;
+-- DROP PROCEDURE IF EXISTS
+--     dbo.SP_DIEUCHUYEN_NHANSU, dbo.SP_HOAHONG_Tinh, dbo.SP_BANGLUONG_Duyet,
+--     dbo.SP_GOI_ThemVaoHoaDon, dbo.SP_GOI_GiaHan, dbo.SP_LICHHEN_DatLich,
+--     dbo.SP_LICHHEN_HuyLich, dbo.SP_LICHHEN_XacNhanHoanThanh,
+--     dbo.SP_CHECKIN_QuetVao, dbo.SP_CHECKIN_QuetRa, dbo.SP_HOADON_Lap,
+--     dbo.SP_HOADON_ThanhToanTruKho, dbo.SP_BANGLUONG_Lap, dbo.SP_HOAHONG_TinhChiNhanh;
+-- DROP FUNCTION IF EXISTS dbo.FN_CHECKIN_DemKhachHienTai;
+-- Sau đó Execute lại toàn bộ file mock_sp_helpers.sql trên FitLifeHub_Mock.
 
    ============================================================================ */

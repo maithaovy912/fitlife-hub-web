@@ -78,8 +78,23 @@
       "type": "string"
     },
     {
-      "key": "maLH",
+      "key": "maLHHuy",
       "value": "1001",
+      "type": "string"
+    },
+    {
+      "key": "maLHHoanThanh",
+      "value": "1002",
+      "type": "string"
+    },
+    {
+      "key": "maLHDanhGia",
+      "value": "1002",
+      "type": "string"
+    },
+    {
+      "key": "maLHKhacHLV",
+      "value": "1003",
       "type": "string"
     },
     {
@@ -99,7 +114,7 @@
     },
     {
       "key": "maHDXuyenSuot",
-      "value": "HD0000000012345",
+      "value": "",
       "type": "string"
     },
     {
@@ -1595,13 +1610,13 @@
                   "    const json = pm.response.json();",
                   "    pm.expect(json.success).to.eql(true);",
                   "});",
-                  "pm.test('Trả về MaLH khác null (INT) khi đặt lịch thành công', function () {",
+                  "pm.test('Trả về MaLH khác null (INT) khi đặt lịch thành công và lưu vào maLHHuy', function () {",
                   "    const { data } = pm.response.json();",
                   "    pm.expect(data).to.be.an('object');",
                   "    const maLH = data.MaLH !== undefined ? data.MaLH : data.maLH;",
                   "    pm.expect(maLH, 'MaLH không được null khi đặt thành công').to.not.be.null;",
                   "    pm.expect(Number(maLH)).to.be.a('number').and.above(0);",
-                  "    pm.collectionVariables.set('maLH', String(maLH));",
+                  "    pm.collectionVariables.set('maLHHuy', String(maLH));",
                   "});"
                 ]
               }
@@ -1913,22 +1928,22 @@
           ]
         },
         {
-          "name": "F18 - Hủy lịch tập PT hợp lệ >= 24h (PATCH /appointments/{MaLH}/cancel)",
+          "name": "F18 - Hủy lịch tập PT hợp lệ >= 24h (PATCH /appointments/{maLHHuy}/cancel)",
           "request": {
             "method": "PATCH",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/appointments/{{maLH}}/cancel",
+              "raw": "{{baseUrl}}/appointments/{{maLHHuy}}/cancel",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "appointments",
-                "{{maLH}}",
+                "{{maLHHuy}}",
                 "cancel"
               ]
             },
-            "description": "Gọi SP_LICHHEN_HuyLich(@MaLH INT) trả OUTPUT @TrangThai NVARCHAR(50), @HoanBuoi BIT.\nQuy tắc mốc biên chính xác 24 giờ trong SP07 thật:\n- Lịch 09:00:00 thứ Ba, yêu cầu hủy lúc 09:00:00 thứ Hai (@Now <= DATEADD(HOUR, -24, @NgayGioTap)) -> thành công, TrangThai: 'Đã đặt' -> 'Hủy', HoanBuoi = 1, hoàn +1 buổi.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Toàn bộ logic mốc 24h và hoàn buổi nằm trong SP07 (không có trigger trên LICH_HEN_PT/DANG_KY_GOI trong create_trigger_2.sql). Cần đối chiếu LICH_HEN_PT.TrangThai và DANG_KY_GOI.SoBuoiPTConLai trước/sau khi gọi API trên DB thật."
+            "description": "Gọi SP_LICHHEN_HuyLich(@MaLH INT) trả OUTPUT @TrangThai NVARCHAR(50), @HoanBuoi BIT.\n- Dùng biến riêng {{maLHHuy}} (lịch đang ở trạng thái 'Đã đặt', còn >= 24 giờ; tự động nhận MaLH vừa tạo từ F17 hoặc mặc định 1001 khi chạy với Mock SP) để không xung đột với F19/F20 khi chạy tuần tự.\n- Quy tắc mốc biên chính xác 24 giờ trong SP07 thật: lịch 09:00:00 thứ Ba, yêu cầu hủy lúc 09:00:00 thứ Hai (@Now <= DATEADD(HOUR, -24, @NgayGioTap)) -> thành công, TrangThai: 'Đã đặt' -> 'Hủy', HoanBuoi = 1, hoàn +1 buổi.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Toàn bộ logic mốc 24h và hoàn buổi nằm trong SP07 (không có trigger trên LICH_HEN_PT/DANG_KY_GOI trong create_trigger_2.sql). Cần đối chiếu LICH_HEN_PT.TrangThai và DANG_KY_GOI.SoBuoiPTConLai trước/sau khi gọi API trên DB thật."
           },
           "response": [],
           "event": [
@@ -2032,22 +2047,22 @@
           ]
         },
         {
-          "name": "F19 - Xác nhận hoàn thành buổi tập PT (PATCH /appointments/{MaLH}/complete)",
+          "name": "F19 - Xác nhận hoàn thành buổi tập PT (PATCH /appointments/{maLHHoanThanh}/complete)",
           "request": {
             "method": "PATCH",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/appointments/{{maLH}}/complete",
+              "raw": "{{baseUrl}}/appointments/{{maLHHoanThanh}}/complete",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "appointments",
-                "{{maLH}}",
+                "{{maLHHoanThanh}}",
                 "complete"
               ]
             },
-            "description": "Gọi SP_LICHHEN_XacNhanHoanThanh(@MaLH INT) trả OUTPUT @TrangThaiMoi NVARCHAR(50), @SoBuoiConLai INT.\n- Trạng thái mới theo SP thật (SP08, SP02, SP16, SP18): 'Đã hoàn thành'.\n- SP08 KHÔNG trừ số buổi (số buổi đã trừ khi đặt lịch ở SP06), chỉ đọc SoBuoiPTConLai trả ra.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Xác nhận LICH_HEN_PT.TrangThai chuyển thành 'Đã hoàn thành' và DANG_KY_GOI.SoBuoiPTConLai không đổi (logic nằm trong SP08)."
+            "description": "Gọi SP_LICHHEN_XacNhanHoanThanh(@MaLH INT) trả OUTPUT @TrangThaiMoi NVARCHAR(50), @SoBuoiConLai INT.\n- Dùng biến riêng {{maLHHoanThanh}} (mặc định 1002 trên Mock SP). Trên DB thật: chuẩn bị trước 1 lịch ở trạng thái 'Đã đặt' đã qua đủ 60 phút kể từ NgayGioTap và thuộc HLV đang đăng nhập; khi F19 thành công sẽ tự lưu sang {{maLHDanhGia}} để F20 đánh giá nối tiếp.\n- Trạng thái mới theo SP thật (SP08, SP02, SP16, SP18): 'Đã hoàn thành'.\n- SP08 KHÔNG trừ số buổi (số buổi đã trừ khi đặt lịch ở SP06), chỉ đọc SoBuoiPTConLai trả ra.\n- [CẦN KIỂM CHỨNG TRÊN DB/SP THẬT]: Xác nhận LICH_HEN_PT.TrangThai chuyển thành 'Đã hoàn thành' và DANG_KY_GOI.SoBuoiPTConLai không đổi (logic nằm trong SP08)."
           },
           "response": [],
           "event": [
@@ -2063,12 +2078,14 @@
                   "    const json = pm.response.json();",
                   "    pm.expect(json.success).to.eql(true);",
                   "});",
-                  "pm.test('TrangThaiMoi đúng giá trị Đã hoàn thành và có SoBuoiConLai', function () {",
+                  "pm.test('TrangThaiMoi đúng giá trị Đã hoàn thành, có SoBuoiConLai và lưu sang maLHDanhGia', function () {",
                   "    const { data } = pm.response.json();",
                   "    const trangThai = data.TrangThaiMoi ?? data.trangThaiMoi ?? data.TrangThai ?? data.trangThai;",
                   "    const soBuoi = data.SoBuoiConLai ?? data.soBuoiConLai ?? data.SoBuoiPTConLai ?? data.soBuoiPTConLai;",
                   "    pm.expect(trangThai).to.eql('Đã hoàn thành');",
                   "    pm.expect(soBuoi).to.be.a('number').and.at.least(0);",
+                  "    const completedId = data.MaLH ?? data.maLH ?? pm.collectionVariables.get('maLHHoanThanh');",
+                  "    if (completedId) pm.collectionVariables.set('maLHDanhGia', String(completedId));",
                   "});"
                 ]
               }
@@ -2119,17 +2136,17 @@
             "method": "PATCH",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/appointments/{{maLH}}/complete",
+              "raw": "{{baseUrl}}/appointments/{{maLHKhacHLV}}/complete",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "appointments",
-                "{{maLH}}",
+                "{{maLHKhacHLV}}",
                 "complete"
               ]
             },
-            "description": "Kiểm tra phân quyền đúng HLV phụ trách: logic này do tầng BACKEND xử lý (không nằm trong SP_LICHHEN_XacNhanHoanThanh).\nHướng dẫn chạy: đăng nhập tài khoản một HLV khác MaHLV của lịch {{maLH}}, gán JWT vào biến collection {{tokenHLVKhac}} rồi chạy request này.\n- [CẦN KIỂM CHỨNG TRÊN API + DB THẬT]: Trên môi trường mock chưa có bảng LICH_HEN_PT, middleware/controller có thể không tra được MaHLV chủ sở hữu; bắt buộc chạy lại trên DB thật để xác nhận trả HTTP 403 và lịch không đổi trạng thái.",
+            "description": "Kiểm tra phân quyền đúng HLV phụ trách: logic này do tầng BACKEND xử lý (không nằm trong SP_LICHHEN_XacNhanHoanThanh).\n- Dùng biến riêng {{maLHKhacHLV}} (mặc định 1003 trên Mock SP). Trên DB thật: chuẩn bị 1 lịch 'Đã đặt' đã đủ 60 phút nhưng thuộc HLV khác với JWT trong biến {{tokenHLVKhac}}, tránh dùng chung lịch đã hủy/hoàn thành ở F18/F19.\n- [CẦN KIỂM CHỨNG TRÊN API + DB THẬT]: Trên môi trường mock chưa có bảng LICH_HEN_PT, controller có thể không tra được MaHLV chủ sở hữu; bắt buộc chạy lại trên DB thật để xác nhận trả HTTP 403 và lịch không đổi trạng thái.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2162,7 +2179,7 @@
           ]
         },
         {
-          "name": "F20 - Đánh giá buổi tập PT (POST /appointments/{MaLH}/review)",
+          "name": "F20 - Đánh giá buổi tập PT (POST /appointments/{maLHDanhGia}/review)",
           "request": {
             "method": "POST",
             "header": [
@@ -2172,17 +2189,17 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/appointments/{{maLH}}/review",
+              "raw": "{{baseUrl}}/appointments/{{maLHDanhGia}}/review",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "appointments",
-                "{{maLH}}",
+                "{{maLHDanhGia}}",
                 "review"
               ]
             },
-            "description": "Ghi nhận điểm đánh giá và nhận xét sau buổi tập PT hoàn thành.",
+            "description": "Ghi nhận điểm đánh giá và nhận xét sau buổi tập PT ở trạng thái 'Đã hoàn thành'.\n- Dùng biến riêng {{maLHDanhGia}} (mặc định 1002 trên Mock SP; tự động nhận mã lịch vừa hoàn thành thành công từ F19 hoặc chuẩn bị sẵn 1 lịch 'Đã hoàn thành' chưa đánh giá trên DB thật).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"DiemDanhGia\": 5,\n  \"NhanXet\": \"HLV hướng dẫn kỹ thuật chuẩn và đúng giờ.\"\n}",
@@ -2861,7 +2878,7 @@
           ]
         },
         {
-          "name": "F27 - [Xuyên suốt SP11->SP12] Bước 1: Lập hóa đơn 12.345đ giảm 12,34% (TyLeGiamGia=0.1234)",
+          "name": "F27 - [Xuyên suốt SP11->SP12->F29] Bước 1: Lập hóa đơn 12.345đ giảm 12,34% (TyLeGiamGia=0.1234)",
           "request": {
             "method": "POST",
             "header": [
@@ -2879,7 +2896,7 @@
                 "invoices"
               ]
             },
-            "description": "Ca kiểm thử xuyên suốt lập hóa đơn (SP11) -> thanh toán (SP12) với tổng trước giảm 12.345 đồng và giảm 12,34% (@TyLeGiamGia = 0.1234, DECIMAL(5,4)).\n- Phép tính: 12345 * (1 - 0.1234) = 10821.627.\n- Đối chiếu SP thật (dbo.FN_N2_TongHoaDon trong create_sp_2.sql): làm tròn VNĐ nguyên một lần sau giảm giá bằng ROUND(..., 0) -> kết quả thật là 10.822,00 đồng (cả bước lập và bước thanh toán). Lưu ý: review ghi 10.821,63đ nếu làm tròn 2 chữ số thập phân; nếu nhóm đổi FN_N2_TongHoaDon sang ROUND(..., 2) thì cập nhật giá trị kỳ vọng tương ứng.\n- [CẦN CHẠY LẠI VỚI DB/SP THẬT]: Mock SP11 trả tổng cố định theo mã SP_12345 nên không thay thế được việc kiểm chứng công thức FN_N2_TongHoaDon và lưu HOA_DON.MaCN trên SQL Server thật (chuẩn bị sản phẩm có GiaBan = 12345 và tồn kho >= 1 tại {{maCN}}).",
+            "description": "Ca kiểm thử xuyên suốt 3 bước: lập hóa đơn (SP11) -> thanh toán (SP12) -> tra cứu xác minh sau thanh toán (F29) với tổng trước giảm 12.345 đồng và giảm 12,34% (@TyLeGiamGia = 0.1234, DECIMAL(5,4)).\n- Phép tính: 12345 * (1 - 0.1234) = 10821.627 -> làm tròn 2 chữ số thập phân ROUND(..., 2) = 10.821,63 đồng (thống nhất ở cả bước lập SP11 và thanh toán SP12 theo FN_N2_TongHoaDon đã cập nhật).\n- Pre-request script xóa trắng maHDXuyenSuot và tongThanhToanXuyenSuot trước khi gọi để tránh bước 2/3 dùng nhầm dữ liệu cũ nếu bước 1 thất bại.\n- [CẦN CHẠY LẠI VỚI DB/SP THẬT]: Mock SP11 trả tổng cố định theo mã SP_12345 nên không thay thế được việc kiểm chứng công thức FN_N2_TongHoaDon và lưu HOA_DON.MaCN trên SQL Server thật (chuẩn bị sản phẩm có GiaBan = 12345 và tồn kho >= 1 tại {{maCN}}).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"MaHV\": \"{{maHV}}\",\n  \"MaCN\": \"{{maCN}}\",\n  \"MaNVLap\": \"{{maNV}}\",\n  \"TyLeGiamGia\": 0.1234,\n  \"SanPham\": [\n    {\n      \"MaSP\": \"SP_12345\",\n      \"SoLuong\": 1\n    }\n  ],\n  \"Goi\": []\n}",
@@ -2893,6 +2910,17 @@
           "response": [],
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Xóa biến cũ để bước thanh toán & xác minh không bao giờ dùng dữ liệu từ lần chạy trước nếu bước 1 thất bại",
+                  "pm.collectionVariables.unset('maHDXuyenSuot');",
+                  "pm.collectionVariables.unset('tongThanhToanXuyenSuot');"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -2904,12 +2932,14 @@
                   "    const json = pm.response.json();",
                   "    pm.expect(json.success).to.eql(true);",
                   "});",
-                  "pm.test('TongThanhToan bước lập khớp FN_N2_TongHoaDon (ROUND(...,0) = 10822) và lưu MaHD cho bước thanh toán', function () {",
+                  "pm.test('TongThanhToan bước lập bằng 10821.63 (ROUND(...,2)) và lưu biến cho bước thanh toán', function () {",
                   "    const { data } = pm.response.json();",
                   "    const maHD = data.MaHD ?? data.maHD;",
-                  "    const tong = Number(data.TongThanhToan ?? data.tongThanhToan);",
-                  "    pm.expect(maHD).to.be.a('string').and.not.empty;",
-                  "    pm.expect(tong, 'Theo FN_N2_TongHoaDon (ROUND(...,0)) trong create_sp_2.sql: ROUND(12345*(1-0.1234),0) = 10822').to.eql(10822);",
+                  "    const rawTong = data.TongThanhToan ?? data.tongThanhToan;",
+                  "    pm.expect(maHD, 'Thiếu MaHD từ bước lập hóa đơn').to.be.a('string').and.not.empty;",
+                  "    pm.expect(rawTong, 'Thiếu TongThanhToan từ bước lập hóa đơn').to.not.be.undefined;",
+                  "    const tong = Number(rawTong);",
+                  "    pm.expect(tong, 'ROUND(12345 * (1 - 0.1234), 2) phải bằng 10821.63').to.eql(10821.63);",
                   "    pm.collectionVariables.set('maHDXuyenSuot', maHD);",
                   "    pm.collectionVariables.set('tongThanhToanXuyenSuot', String(tong));",
                   "});"
@@ -3019,7 +3049,7 @@
           ]
         },
         {
-          "name": "F28 - [Xuyên suốt SP11->SP12] Bước 2: Thanh toán hóa đơn 12.345đ giảm 12,34%",
+          "name": "F28 - [Xuyên suốt SP11->SP12->F29] Bước 2: Thanh toán hóa đơn 12.345đ giảm 12,34%",
           "request": {
             "method": "POST",
             "header": [
@@ -3039,7 +3069,7 @@
                 "pay"
               ]
             },
-            "description": "Chạy nối tiếp Bước 1 (F27 ca xuyên suốt 12.345đ giảm 12,34%). Gọi SP_HOADON_ThanhToanTruKho(@MaHD={{maHDXuyenSuot}}, @HinhThucTT=N'VNPay').\n- SP12 tính lại TongThanhToan từ dbo.FN_N2_TongHoaDon nên giá trị sau giảm phải giữ nhất quán với Bước 1 (10.822,00đ theo ROUND(..., 0) của create_sp_2.sql).\n- [CẦN CHẠY LẠI VỚI DB/SP THẬT]: Kiểm tra HOA_DON.TongThanhToan trước/sau thanh toán khớp nhau, TON_KHO tại HOA_DON.MaCN giảm đúng 1, và trigger TG02 (TRG_HOADON_TichDiemVaChiTieu) cộng đúng TongChiTieu12T (DiemLoyalty cộng 0 vì FLOOR(10822/100000)=0).",
+            "description": "Chạy nối tiếp Bước 1 (F27 ca xuyên suốt 12.345đ giảm 12,34%). Gọi SP_HOADON_ThanhToanTruKho(@MaHD={{maHDXuyenSuot}}, @HinhThucTT=N'VNPay').\n- Không dùng giá trị mặc định cho biến maHDXuyenSuot / tongThanhToanXuyenSuot: nếu Bước 1 chưa chạy hoặc thất bại thì Bước 2 sẽ FAIL ngay.\n- Phụ thuộc API POS: SP12 chỉ trả OUTPUT @KetQua và @NgayThanhToan. Nếu API F28 có trả TongThanhToan thì test kiểm chứng trực tiếp bằng 10821.63; nếu API F28 không trả TongThanhToan thì Bước 3 (F29 - Tra cứu lại hóa đơn) ngay sau đây BẮT BUỘC kiểm chứng cứng TongThanhToan = 10821.63 (không bỏ qua).\n- [CẦN CHẠY LẠI VỚI DB/SP THẬT - QA-02]: Kiểm tra HOA_DON.TongThanhToan sau thanh toán vẫn bằng 10821.63, TON_KHO tại HOA_DON.MaCN giảm đúng 1, và trigger TG02 (TRG_HOADON_TichDiemVaChiTieu) cộng đúng TongChiTieu12T (DiemLoyalty cộng 0 vì FLOOR(10821.63/100000)=0).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"HinhThucThanhToan\": \"VNPay\"\n}",
@@ -3057,6 +3087,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('Đã có đủ dữ liệu maHDXuyenSuot và tongThanhToanXuyenSuot từ Bước 1 (không dùng mặc định)', function () {",
+                  "    const maHD = pm.collectionVariables.get('maHDXuyenSuot');",
+                  "    const rawExpected = pm.collectionVariables.get('tongThanhToanXuyenSuot');",
+                  "    pm.expect(maHD, 'Thiếu maHDXuyenSuot: cần chạy thành công Bước 1 (F27) trước').to.be.a('string').and.not.empty;",
+                  "    pm.expect(rawExpected, 'Thiếu tongThanhToanXuyenSuot từ Bước 1 (F27)').to.be.a('string').and.not.empty;",
+                  "    pm.expect(Number(rawExpected)).to.eql(10821.63);",
+                  "});",
                   "pm.test('Status code là 200', function () {",
                   "    pm.expect([200]).to.include(pm.response.code);",
                   "});",
@@ -3064,12 +3101,74 @@
                   "    const json = pm.response.json();",
                   "    pm.expect(json.success).to.eql(true);",
                   "});",
-                  "pm.test('Nếu response trả TongThanhToan thì phải khớp bước lập (10822 theo FN_N2_TongHoaDon)', function () {",
+                  "pm.test('Kiểm tra TongThanhToan nếu F28 trả về (nếu không có, Bước 3 F29 bắt buộc đối chiếu)', function () {",
                   "    const { data } = pm.response.json();",
-                  "    if (data && (data.TongThanhToan !== undefined || data.tongThanhToan !== undefined)) {",
-                  "        const expected = Number(pm.collectionVariables.get('tongThanhToanXuyenSuot') || 10822);",
-                  "        const actual = Number(data.TongThanhToan ?? data.tongThanhToan);",
-                  "        pm.expect(actual).to.eql(expected);",
+                  "    const expected = Number(pm.collectionVariables.get('tongThanhToanXuyenSuot'));",
+                  "    const rawActual = data ? (data.TongThanhToan !== undefined ? data.TongThanhToan : data.tongThanhToan) : undefined;",
+                  "    if (rawActual !== undefined && rawActual !== null) {",
+                  "        pm.expect(Number(rawActual), 'TongThanhToan ở bước thanh toán phải khớp bước lập (10821.63)').to.eql(expected);",
+                  "    } else {",
+                  "        console.info('API F28 không trả TongThanhToan (SP12 chỉ có OUTPUT @KetQua, @NgayThanhToan) -> chuyển kiểm chứng bắt buộc sang Bước 3 (F29).');",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F29 - [Xuyên suốt SP11->SP12->F29] Bước 3: Tra cứu hóa đơn xác minh TongThanhToan = 10821.63 sau thanh toán",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/invoices?MaHD={{maHDXuyenSuot}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices"
+              ],
+              "query": [
+                {
+                  "key": "MaHD",
+                  "value": "{{maHDXuyenSuot}}",
+                  "description": "Mã hóa đơn vừa lập ở Bước 1 và thanh toán ở Bước 2"
+                }
+              ]
+            },
+            "description": "Bước xác minh bắt buộc (phương án 2 khi SP12 không có OUTPUT @TongThanhToan): gọi F29 tra cứu lại hóa đơn {{maHDXuyenSuot}} vừa thanh toán ở Bước 2.\n- Bắt buộc tồn tại biến maHDXuyenSuot và tongThanhToanXuyenSuot từ Bước 1 (không có giá trị mặc định).\n- Assert cứng trường TongThanhToan phải tồn tại và bằng đúng 10821.63 (khớp Bước 1); nếu thiếu trường hoặc sai lệch -> TEST FAIL (không cho phép silent-pass).\n- [CẦN CHẠY LẠI VỚI API POS & DB THẬT - QA-02]: Kiểm chứng đầy đủ cùng API F27/F28/F29 chính thức."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Đã có đủ dữ liệu maHDXuyenSuot và tongThanhToanXuyenSuot từ Bước 1', function () {",
+                  "    const maHD = pm.collectionVariables.get('maHDXuyenSuot');",
+                  "    const rawExpected = pm.collectionVariables.get('tongThanhToanXuyenSuot');",
+                  "    pm.expect(maHD, 'Thiếu maHDXuyenSuot từ Bước 1 (F27)').to.be.a('string').and.not.empty;",
+                  "    pm.expect(rawExpected, 'Thiếu tongThanhToanXuyenSuot từ Bước 1 (F27)').to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('Status code là 200 và success là true', function () {",
+                  "    pm.expect([200]).to.include(pm.response.code);",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "});",
+                  "pm.test('Bắt buộc có TongThanhToan = 10821.63 (khớp bước lập) và trạng thái Đã thanh toán', function () {",
+                  "    const { data } = pm.response.json();",
+                  "    const expected = Number(pm.collectionVariables.get('tongThanhToanXuyenSuot'));",
+                  "    const invoice = Array.isArray(data) ? data[0] : (Array.isArray(data?.items) ? data.items[0] : data);",
+                  "    pm.expect(invoice, 'Không tìm thấy hóa đơn vừa thanh toán từ F29').to.be.an('object');",
+                  "    const rawTong = invoice.TongThanhToan !== undefined ? invoice.TongThanhToan : invoice.tongThanhToan;",
+                  "    pm.expect(rawTong, 'Thiếu trường TongThanhToan trong kết quả tra cứu F29 - không thể xác minh').to.not.be.undefined.and.not.be.null;",
+                  "    pm.expect(Number(rawTong), 'Tổng tiền sau thanh toán phải giữ nguyên 10821.63 như bước lập').to.eql(expected);",
+                  "    pm.expect(Number(rawTong)).to.eql(10821.63);",
+                  "    const trangThai = invoice.TrangThai ?? invoice.trangThai;",
+                  "    if (trangThai !== undefined) {",
+                  "        pm.expect(trangThai).to.eql('Đã thanh toán');",
                   "    }",
                   "});"
                 ]
