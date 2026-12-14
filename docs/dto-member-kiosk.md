@@ -29,3 +29,21 @@
 | SP `THROW` lỗi nghiệp vụ (mssql `err.number` 51000–51999 cho SP04/SP05, 50xxx cho nhóm khác) | 400, `message` = `err.message`; riêng `51040` → 403, `51041` → 404 | false |
 | Lỗi hệ thống khác | 500 | false |
 | **Kiosk bị chặn theo nghiệp vụ** (hết hạn, anti-passback...) | **200**, `success:false` | false |
+
+### F11 — Tích điểm Loyalty & xét hạng *(tầng DB, không có endpoint Web)*
+Web chỉ **hiển thị** `diemLoyalty`, `tongChiTieu12T`, `tenHang` ở F10. Hai phần chạy trong DB:
+
+**(a) Cộng điểm khi thanh toán — trigger TG02 trên `HOA_DON`.** Khi một hóa đơn chuyển sang 'Đã thanh toán' (do `SP_HOADON_ThanhToanTruKho`), trigger cộng `DiemLoyalty += FLOOR(TongThanhToan / 100000)` (làm tròn **từng hóa đơn**), `TongChiTieu12T += TongThanhToan`, cập nhật `NgayCapNhatChiTieu`. Không cộng khi sửa các cột khác, khi gán lại cùng trạng thái, hay khi hủy (theo `test_sp_triggers_2.sql`, nhóm TG02).
+
+**(b) Xét hạng — `dbo.SP_JOB_XetHangHoiVien`** (SQL Agent Job 01:00).
+
+| SP | Kiểu |
+|---|---|
+| IN `@MaHV` | VARCHAR(10) = NULL (NULL = mọi hội viên, xử lý theo lô 500) |
+| OUT `@SoHoiVienCapNhat` | INT |
+| OUT `@SoHoiVienChuyenHang` | INT |
+
+Truy vấn lõi của SP: chi tiêu = tổng `TongThanhToan` của hóa đơn 'Đã thanh toán' trong 365 ngày gần nhất; hạng = dòng `HANG_HOI_VIEN` thỏa `Tien >= NCTToiThieu AND (NCTToiDa IS NULL OR Tien <= NCTToiDa)`, ưu tiên Gold khi trùng biên (đúng 15 triệu và 35 triệu → Gold). Ghi lại `TongChiTieu12T`, `NgayCapNhatChiTieu`, `MaHang`; đổi hạng thì trigger TG01 ghi `LICH_SU_HANG_HOI_VIEN`. Lỗi `51003` nếu bộ ngưỡng không bao phủ số chi tiêu.
+Chạy thử: `EXEC dbo.SP_JOB_XetHangHoiVien @MaHV = 'HV001';`
+
+---
