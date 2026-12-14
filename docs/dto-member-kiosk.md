@@ -186,3 +186,16 @@ FROM dbo.FN_CHECKIN_DemKhachHienTai(@MaCN);   -- @MaCN VARCHAR(10); NULL = mọi
 Output: `{ "maCN":"CN01","soKhachHienTai":9,"sucChuaToiDa":10,"tyLeLapDay":90.00,"canhBao":"Sắp đầy" }`
 
 `canhBao`: `null` (dưới 90%) · `"Sắp đầy"` (≥ 90%) · `"Vượt sức chứa"` (≥ 100%). Chỉ **cảnh báo**, không chặn cổng (GĐ-11). Hàm không trả dòng (mã chi nhánh sai) → 404 "Chi nhánh không tồn tại".
+
+### F24 — Tự chốt check-out quên quẹt *(job, không có endpoint Web)*
+`dbo.SP_JOB_AutoCheckOut` (SQL Agent Job cuối ngày).
+
+| SP | Kiểu |
+|---|---|
+| IN `@MaCN` | VARCHAR(10) = NULL (NULL = mọi chi nhánh) |
+| OUT `@SoLuotDaDong` | INT |
+
+Với mỗi lượt chưa ra, SP đặt `ThoiGianRa = ngày của ThoiGianVao + GioDong của chi nhánh` (nếu mốc đó đã qua), `MaCuaRa = NULL`, xử lý theo lô 500. Lượt có `ThoiGianVao` từ giờ đóng cửa trở đi được **để nguyên để đối soát** và SP ném lỗi `51130` (sau khi đã xử lý các chi nhánh khác). Chạy thử: `EXEC dbo.SP_JOB_AutoCheckOut @MaCN = 'CN01', @SoLuotDaDong = @n OUTPUT;`
+Ý nghĩa với kiosk: nếu job chưa chạy, hội viên quên quẹt ra hôm trước sẽ bị chặn bởi anti-passback (50212).
+
+---
