@@ -24,6 +24,7 @@ app.get('/api/health', async (req, res, next) => {
 
 // TODO: Các thành viên sẽ gắn route phân hệ vào đây sau khi merge
 // app.use('/api/auth', require('./routes/auth.routes'));
+app.use('/api/reports', require('./routes/report.routes'));
 
 app.use((req, res) => {
   return sendError(req, res, `Không tìm thấy đường dẫn: ${req.method} ${req.originalUrl}`, 404);

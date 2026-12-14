@@ -4,7 +4,8 @@ import PrivateRoute from './components/PrivateRoute';
 import AppLayout from './layouts/AppLayout';
 import LoginPage from './pages/auth/LoginPage';
 import PlaceholderPage from './pages/PlaceholderPage';
-import { ACCESS, hasAnyRole, ROLE } from './constants/roles';
+import OperationsReportPage from './pages/reports/OperationsReportPage';
+import { ACCESS, hasAnyRole } from './constants/roles';
 
 function Screen({ roles, ...props }) {
   return (
@@ -23,10 +24,10 @@ function MemberDetails() {
 }
 
 function OperationsReport() {
-  const { user } = useAuth();
   return (
-    <Screen roles={ACCESS.reports} screenCode="SCR-71" title="Báo cáo Doanh thu & Tỷ lệ Lấp đầy"
-      functions={user.chucVu === ROLE.CHAIN_MANAGER ? 'F30, F31, F32' : 'F30, F32'} />
+    <PrivateRoute roles={ACCESS.reports}>
+      <OperationsReportPage />
+    </PrivateRoute>
   );
 }
 
