@@ -175,3 +175,14 @@ Input: `{ "maHV":"HV001", "maCuaRa":"CUA02" }`
 
 Output: `{ "success":true, "data":{ "ketQua":1, "thoiLuongTap":75 }, "message":"Mời ra", "latencyMs":11 }`
 Cũng tự bắt lỗi, `KetQua = 0` kèm `ThongBao`: 50220 cửa ra không hợp lệ · 50221 chưa check-in · 50222 cửa ra không thuộc chi nhánh của lượt vào · 50223 thời điểm ra không hợp lệ · 50224 không cập nhật được. Thông báo bắt đầu bằng "Lỗi hệ thống" → HTTP 500.
+
+### F25 — Số khách đang có mặt (`dbo.FN_CHECKIN_DemKhachHienTai`)
+`GET /api/branches/:maCN/occupancy` · Quyền: Lễ tân, Quản lý chi nhánh
+
+```sql
+SELECT MaCN, SoKhachHienTai, SucChuaToiDa, TyLeLapDay, CanhBao
+FROM dbo.FN_CHECKIN_DemKhachHienTai(@MaCN);   -- @MaCN VARCHAR(10); NULL = mọi chi nhánh
+```
+Output: `{ "maCN":"CN01","soKhachHienTai":9,"sucChuaToiDa":10,"tyLeLapDay":90.00,"canhBao":"Sắp đầy" }`
+
+`canhBao`: `null` (dưới 90%) · `"Sắp đầy"` (≥ 90%) · `"Vượt sức chứa"` (≥ 100%). Chỉ **cảnh báo**, không chặn cổng (GĐ-11). Hàm không trả dòng (mã chi nhánh sai) → 404 "Chi nhánh không tồn tại".
