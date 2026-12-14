@@ -30,6 +30,135 @@
 | Lỗi hệ thống khác | 500 | false |
 | **Kiosk bị chặn theo nghiệp vụ** (hết hạn, anti-passback...) | **200**, `success:false` | false |
 
+### 0.3 Map lỗi trùng dữ liệu hội viên
+Đọc `err.message`/`err.originalError.info.message` tìm tên constraint:
+
+| Constraint | Thông báo trả về |
+|---|---|
+| `UQ_HV_CCCD` | "CCCD đã tồn tại" |
+| `UQ_HV_SDT` | "Số điện thoại đã tồn tại" |
+| `UX_HV_Email` | "Email đã tồn tại" |
+| `UQ_GOI_TenGoi` | "Tên gói đã tồn tại" |
+
+### 0.4 Vai trò (RBAC)
+Middleware `requireRoles(...)` so sánh với `req.user.chucVu` trong JWT, nên dùng đúng giá trị `ChucVu`:
+
+| Ký hiệu trong tài liệu | Giá trị `chucVu` |
+|---|---|
+| LT | `'Lễ tân'` |
+| BH | `'Nhân viên bán hàng'` |
+| HLV | `'HLV'` |
+| QLCN | `'Quản lý chi nhánh'` |
+| QLCC (Ban Giám đốc) | **chưa có giá trị riêng** trong `chucVu` (JWT chỉ có thêm cờ `laQuanLy`); chờ Lead chốt |
+
+### 0.5 Kiểu tham số mssql
+
+| Cột | Kiểu Node |
+|---|---|
+| MaHV, MaGoi, MaCN, MaCua, MaNV | `sql.VarChar(10)` |
+| **MaHD** | `sql.VarChar(15)` (cột là VARCHAR(15)) |
+| HoTen, DiaChi, TenGoi | `sql.NVarChar(n)` |
+| SDT | `sql.VarChar(10)` · CCCD `sql.VarChar(12)` · Email `sql.VarChar(100)` |
+| Ngày (NgaySinh, NgayBatDau...) | `sql.Date` |
+| Tiền | `sql.Decimal(15,0)` |
+| Chuỗi tiếng Việt trong WHERE (`N'Đang hiệu lực'`) | `sql.NVarChar` hoặc literal `N'...'` |
+
+### 0.6 Định dạng dữ liệu
+Ngày: `"YYYY-MM-DD"`. Thời điểm: ISO 8601. Tiền: số nguyên (VNĐ). Tên field JSON dùng **camelCase** (`maHV`, `tongChiTieu12T`).
+
+---
+
+## 1. HỘI VIÊN
+
+### F09 — Tìm kiếm hội viên
+`GET /api/members/search?q=&page=1&size=20` · Quyền: LT, BH, QLCN, QLCC, HLV
+
+```sql
+SELECT hv.MaHV, hv.HoTen, hv.SDT, hv.Email, hv.CCCD,
+       h.TenHang, hv.DiemLoyalty,
+       COUNT(*) OVER() AS Total
+FROM HOI_VIEN hv
+JOIN HANG_HOI_VIEN h ON h.MaHang = hv.MaHang
+WHERE hv.MaHV = @q OR hv.SDT = @q OR hv.CCCD = @q
+   OR hv.HoTen LIKE N'%' + @q + N'%'
+ORDER BY hv.HoTen
+OFFSET @offset ROWS FETCH NEXT @size ROWS ONLY;
+```
+`@offset = (page-1)*size`. SDT/CCCD/MaHV so khớp chính xác (có UNIQUE/PK → index seek); chỉ họ tên dùng LIKE.
+
+Output:
+```json
+{ "items": [ { "maHV":"HV00000001","hoTen":"Nguyễn Văn A","sdt":"0901234567",
+               "email":"a@mail.com","cccd":"079200000001","tenHang":"Silver","diemLoyalty":0 } ],
+  "total": 1, "page": 1, "size": 20 }
+```
+Lỗi: `q` rỗng → 400.
+
+### F07 — Đăng ký hội viên mới
+`POST /api/members` · Quyền: LT, QLCN, QLCC
+
+Input:
+```json
+{ "hoTen":"Nguyễn Văn A", "sdt":"0901234567", "email":"a@mail.com",
+  "cccd":"079200000001", "gioiTinh":"Nam", "ngaySinh":"2000-05-20", "diaChi":"Q1, TP.HCM" }
+```
+Validate backend (DB cũng có CHECK): SDT `^0\d{9}$` · CCCD `^\d{12}$` · GioiTinh ∈ {Nam, Nữ, Khác} · tuổi ≥ 12 tính đến hôm nay · email có thể null.
+
+Transaction:
+```sql
+-- (1) sinh MaHV: 'HV' + 8 chữ số (VARCHAR(10))
+SELECT 'HV' + RIGHT('00000000' + CAST(ISNULL(MAX(CAST(SUBSTRING(MaHV, 3, 8) AS INT)), 0) + 1 AS VARCHAR(8)), 8)
+FROM HOI_VIEN WITH (UPDLOCK, HOLDLOCK);
+
+-- (2) tạo hồ sơ — hạng Silver, điểm 0, chi tiêu 0, ngày đăng ký lấy DEFAULT
+INSERT INTO HOI_VIEN (MaHV, HoTen, SDT, Email, CCCD, GioiTinh, NgaySinh, DiaChi, MaHang)
+VALUES (@MaHV, @HoTen, @SDT, @Email, @CCCD, @GioiTinh, @NgaySinh, @DiaChi,
+        (SELECT MaHang FROM HANG_HOI_VIEN WHERE TenHang = 'Silver'));
+```
+Không SELECT kiểm tra trùng trước; cứ INSERT rồi bắt lỗi 2627/2601 (mục 0.3) để tránh race.
+
+Output (201): `{ "maHV":"HV00000001", "tenHang":"Silver", "diemLoyalty":0 }`
+
+### F08 — Cập nhật hồ sơ
+`PUT /api/members/:id` · Quyền: LT, QLCN, QLCC
+
+Input (chỉ 3 trường): `{ "sdt":"...", "email":"...", "diaChi":"..." }`
+```sql
+UPDATE HOI_VIEN SET SDT = @SDT, Email = @Email, DiaChi = @DiaChi WHERE MaHV = @MaHV;
+```
+`@@ROWCOUNT = 0` → 404. **Từ chối** nếu body có `maHang`, `diemLoyalty`, `tongChiTieu12T` (cột dẫn xuất DA-01..03, chỉ SP/job được ghi).
+
+### F10 — Chi tiết hồ sơ & dịch vụ
+`GET /api/members/:id` · Quyền: LT, BH, HLV, QLCN, QLCC
+
+`DANG_KY_GOI` không có MaHV → đi qua `HOA_DON.MaHV`.
+```sql
+-- (1) hồ sơ + hạng
+SELECT hv.MaHV, hv.HoTen, hv.SDT, hv.Email, hv.CCCD, hv.GioiTinh, hv.NgaySinh, hv.DiaChi,
+       hv.NgayDangKy, hv.DiemLoyalty, hv.TongChiTieu12T, hv.NgayCapNhatChiTieu, h.TenHang
+FROM HOI_VIEN hv JOIN HANG_HOI_VIEN h ON h.MaHang = hv.MaHang
+WHERE hv.MaHV = @MaHV;
+
+-- (2) gói sở hữu
+SELECT d.MaHD, d.STT, g.TenGoi, g.LoaiGoi, d.NgayBatDau, d.NgayHetHan,
+       d.SoBuoiPTConLai, d.DaSuDungSpa, d.TrangThai
+FROM DANG_KY_GOI d
+JOIN HOA_DON hd ON hd.MaHD = d.MaHD
+JOIN GOI_DICH_VU g ON g.MaGoi = d.MaGoi
+WHERE hd.MaHV = @MaHV
+ORDER BY d.NgayHetHan DESC;
+```
+Output:
+```json
+{ "maHV":"HV00000001","hoTen":"...","sdt":"...","email":"...","cccd":"...","gioiTinh":"Nam",
+  "ngaySinh":"2000-05-20","diaChi":"...","ngayDangKy":"2026-12-03T09:00:00",
+  "tenHang":"Silver","diemLoyalty":120,"tongChiTieu12T":12500000,
+  "goiSoHuu":[ { "maHD":"HD0001","stt":1,"tenGoi":"Gym 6 tháng","loaiGoi":"Gym",
+                 "ngayBatDau":"2026-12-01","ngayHetHan":"2027-06-01",
+                 "soBuoiPTConLai":null,"daSuDungSpa":false,"trangThai":"Đang hiệu lực" } ] }
+```
+Query (1) rỗng → 404.
+
 ### F11 — Tích điểm Loyalty & xét hạng *(tầng DB, không có endpoint Web)*
 Web chỉ **hiển thị** `diemLoyalty`, `tongChiTieu12T`, `tenHang` ở F10. Hai phần chạy trong DB:
 
@@ -47,6 +176,66 @@ Truy vấn lõi của SP: chi tiêu = tổng `TongThanhToan` của hóa đơn '�
 Chạy thử: `EXEC dbo.SP_JOB_XetHangHoiVien @MaHV = 'HV001';`
 
 ---
+
+## 2. GÓI DỊCH VỤ
+
+### F12 — CRUD danh mục gói
+`GET /api/packages?loai=` (mọi role đăng nhập) · `POST`, `PUT /api/packages/:id` (chỉ **QLCC**)
+
+```sql
+-- GET
+SELECT MaGoi, TenGoi, LoaiGoi, ThoiHan, SoBuoiPT, Gia
+FROM GOI_DICH_VU
+WHERE (@Loai IS NULL OR LoaiGoi = @Loai)
+ORDER BY LoaiGoi, ThoiHan, TenGoi;
+
+-- POST (MaGoi do server sinh: 'GD' + 6 chữ số, cùng cách sinh MaHV)
+INSERT INTO GOI_DICH_VU (MaGoi, TenGoi, LoaiGoi, ThoiHan, SoBuoiPT, Gia)
+VALUES (@MaGoi, @TenGoi, @LoaiGoi, @ThoiHan, @SoBuoiPT, @Gia);
+
+-- PUT
+UPDATE GOI_DICH_VU
+SET TenGoi = @TenGoi, LoaiGoi = @LoaiGoi, ThoiHan = @ThoiHan, SoBuoiPT = @SoBuoiPT, Gia = @Gia
+WHERE MaGoi = @MaGoi;
+```
+Input (POST/PUT):
+```json
+{ "tenGoi":"PT 12 buổi", "loaiGoi":"PT 1-1", "thoiHan":3, "soBuoiPT":12, "gia":3600000 }
+```
+Validate (khớp CHECK trong DB):
+- `loaiGoi` ∈ {Gym, Yoga, GroupX, PT 1-1, Spa}
+- `thoiHan` ∈ {3, 6, 12} hoặc null/0 (vé Spa lẻ)
+- `loaiGoi = 'PT 1-1'` ⇒ `soBuoiPT > 0`; loại khác ⇒ `soBuoiPT` null hoặc 0
+- `gia > 0`
+
+Không làm DELETE (FK `DANG_KY_GOI → GOI_DICH_VU` là NO ACTION, bảng không có cột trạng thái). Đổi giá chỉ ảnh hưởng đăng ký tạo sau đó (`DANG_KY_GOI.DonGia` đã chốt).
+
+### F15 — Tra cứu trạng thái & hạn gói
+`GET /api/subscriptions?maHV=&status=&page=&size=` · Quyền: LT, BH, QLCN, QLCC
+
+`status` ∈ `pending` | `active` | `expiring` (≤ 7 ngày) | bỏ trống = tất cả.
+```sql
+SELECT hd.MaHV, hv.HoTen, g.TenGoi, g.LoaiGoi, d.MaHD, d.STT,
+       d.NgayBatDau, d.NgayHetHan, d.SoBuoiPTConLai, d.DaSuDungSpa, d.TrangThai,
+       COUNT(*) OVER() AS Total
+FROM DANG_KY_GOI d
+JOIN HOA_DON hd  ON hd.MaHD = d.MaHD
+JOIN HOI_VIEN hv ON hv.MaHV = hd.MaHV
+JOIN GOI_DICH_VU g ON g.MaGoi = d.MaGoi
+WHERE (@MaHV IS NULL OR hd.MaHV = @MaHV)
+  AND ( @Status IS NULL
+     OR (@Status = 'pending'  AND d.TrangThai = N'Chờ kích hoạt')
+     OR (@Status = 'active'   AND d.TrangThai = N'Đang hiệu lực'
+                              AND d.NgayHetHan >= CAST(GETDATE() AS DATE))
+     OR (@Status = 'expiring' AND d.TrangThai = N'Đang hiệu lực'
+                              AND d.NgayHetHan BETWEEN CAST(GETDATE() AS DATE)
+                                                   AND DATEADD(DAY, 7, CAST(GETDATE() AS DATE))) )
+ORDER BY d.NgayHetHan
+OFFSET @offset ROWS FETCH NEXT @size ROWS ONLY;
+```
+Điều kiện `NgayHetHan >= hôm nay` ở `active` là cần thiết: chưa có job nào đổi trạng thái sang "Hết hạn".
+
+Output: `{ "items":[ {..cột trên, camelCase..} ], "total":n, "page":1, "size":20 }`
 
 ### F13 — Thêm gói vào hóa đơn (`dbo.SP_GOI_ThemVaoHoaDon`)
 `POST /api/subscriptions/activate` · Quyền: Lễ tân, Quản lý chi nhánh
@@ -199,3 +388,25 @@ Với mỗi lượt chưa ra, SP đặt `ThoiGianRa = ngày của ThoiGianVao + 
 Ý nghĩa với kiosk: nếu job chưa chạy, hội viên quên quẹt ra hôm trước sẽ bị chặn bởi anti-passback (50212).
 
 ---
+
+## 4. Điểm cần xác nhận với nhóm (không tự sửa)
+
+| # | Vấn đề | Cách xử lý tạm |
+|---|---|---|
+| 1 | Không có job đổi 'Đang hiệu lực' → 'Hết hạn' | F15 lọc thêm `NgayHetHan >= hôm nay` |
+| 2 | Ban Giám đốc (QLCC) không có giá trị `chucVu` riêng nên `requireRoles` không cấp quyền riêng cho QLCC được (vd. F12 thêm/sửa gói) | Hỏi Lead cách biểu diễn; tạm cho 'Quản lý chi nhánh' |
+| 3 | Kiosk bị chặn theo nghiệp vụ trả HTTP 200 + `success:false` (SP tự bắt lỗi nên không có exception) | Đề xuất; Lead xác nhận để benchmark đếm đúng. Message "Lỗi hệ thống..." trả 500 |
+| 4 | SP check-in/check-out nuốt mọi lỗi thành `KetQua = 0`, nên lỗi hạ tầng (mất kết nối SP, deadlock) khó phân biệt với chặn nghiệp vụ | Chỉ bắt tiền tố "Lỗi hệ thống"; báo M2 nếu cần mã lỗi riêng |
+| 5 | Route `/subscriptions/activate` thực chất gọi SP thêm gói vào hóa đơn (trạng thái 'Chờ kích hoạt'), kích hoạt thật nằm trong luồng thanh toán | Giữ tên route theo Postman, ghi rõ trong mô tả |
+| 6 | Gia hạn nối tiếp: `SP_GOI_KichHoat` bắt đầu từ ngày hết hạn gói cũ **+ 1 ngày**; BR_GD_04 ghi "từ ngày hết hạn của gói cũ" | Theo SP; báo nhóm xác nhận |
+| 7 | Trigger TG01/TG02 (`TRG_HOIVIEN_LuuLichSuHang`, trigger tích điểm trên `HOA_DON`) không có trong 5 file SQL đã nhận | Đối chiếu F11 với file trigger khi có |
+
+---
+
+## 5. Checklist cho MEM-01 / MEM-02 / KIOSK-01
+
+- [ ] Mọi route qua `auth` + `rbac(...)` đúng bảng quyền ở trên
+- [ ] Mọi response đúng format mục 0.1; lỗi qua error handler chuẩn
+- [ ] Không ghi trực tiếp các cột dẫn xuất (`MaHang`, `DiemLoyalty`, `TongChiTieu12T`, `SoBuoiPTConLai`)
+- [ ] Dùng tham số (`.input`) cho mọi câu SQL, không nối chuỗi
+- [ ] Kiosk dùng pool dùng chung; kiểm tra `latencyMs` thực tế
