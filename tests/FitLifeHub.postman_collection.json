@@ -3137,7 +3137,7 @@
                 }
               ]
             },
-            "description": "Bước xác minh bắt buộc (phương án 2 khi SP12 không có OUTPUT @TongThanhToan): gọi F29 tra cứu lại hóa đơn {{maHDXuyenSuot}} vừa thanh toán ở Bước 2.\n- Bắt buộc tồn tại biến maHDXuyenSuot và tongThanhToanXuyenSuot từ Bước 1 (không có giá trị mặc định).\n- Assert cứng trường TongThanhToan phải tồn tại và bằng đúng 10821.63 (khớp Bước 1); nếu thiếu trường hoặc sai lệch -> TEST FAIL (không cho phép silent-pass).\n- [CẦN CHẠY LẠI VỚI API POS & DB THẬT - QA-02]: Kiểm chứng đầy đủ cùng API F27/F28/F29 chính thức."
+            "description": "Bước xác minh bắt buộc (phương án 2 khi SP12 không có OUTPUT @TongThanhToan): gọi F29 tra cứu lại hóa đơn {{maHDXuyenSuot}} vừa thanh toán ở Bước 2.\n- Bắt buộc tồn tại biến maHDXuyenSuot và tongThanhToanXuyenSuot từ Bước 1 (không có giá trị mặc định).\n- Nếu API trả danh sách (data hoặc data.items), tìm đúng phần tử có MaHD/maHD trùng với maHDXuyenSuot thay vì lấy phần tử đầu tiên.\n- Assert cứng: MaHD trùng maHDXuyenSuot, TrangThai phải tồn tại và bằng 'Đã thanh toán', TongThanhToan phải tồn tại, bằng 10821.63 và khớp bước lập (F27). Thiếu bất kỳ dữ liệu bắt buộc nào -> TEST FAIL.\n- [CẦN CHẠY LẠI VỚI API POS & DB THẬT - QA-02]: Kiểm chứng đầy đủ cùng API F27/F28/F29 chính thức."
           },
           "response": [],
           "event": [
@@ -3157,19 +3157,27 @@
                   "    const json = pm.response.json();",
                   "    pm.expect(json.success).to.eql(true);",
                   "});",
-                  "pm.test('Bắt buộc có TongThanhToan = 10821.63 (khớp bước lập) và trạng thái Đã thanh toán', function () {",
+                  "pm.test('Bắt buộc tìm đúng MaHD, TrangThai = Đã thanh toán và TongThanhToan = 10821.63 khớp bước lập', function () {",
                   "    const { data } = pm.response.json();",
-                  "    const expected = Number(pm.collectionVariables.get('tongThanhToanXuyenSuot'));",
-                  "    const invoice = Array.isArray(data) ? data[0] : (Array.isArray(data?.items) ? data.items[0] : data);",
-                  "    pm.expect(invoice, 'Không tìm thấy hóa đơn vừa thanh toán từ F29').to.be.an('object');",
+                  "    const expectedMaHD = pm.collectionVariables.get('maHDXuyenSuot');",
+                  "    const expectedTong = Number(pm.collectionVariables.get('tongThanhToanXuyenSuot'));",
+                  "    pm.expect(expectedMaHD, 'Thiếu maHDXuyenSuot từ Bước 1').to.be.a('string').and.not.empty;",
+                  "    pm.expect(Number.isNaN(expectedTong), 'tongThanhToanXuyenSuot không hợp lệ').to.eql(false);",
+                  "    const list = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : null);",
+                  "    const invoice = list",
+                  "        ? list.find((item) => item && (item.MaHD ?? item.maHD) === expectedMaHD)",
+                  "        : data;",
+                  "    pm.expect(invoice, `Không tìm thấy hóa đơn có MaHD = ${expectedMaHD} trong kết quả F29`).to.be.an('object');",
+                  "    const actualMaHD = invoice.MaHD ?? invoice.maHD;",
+                  "    pm.expect(actualMaHD, 'Thiếu trường MaHD trong kết quả F29').to.be.a('string').and.not.empty;",
+                  "    pm.expect(actualMaHD, 'MaHD trả về từ F29 không khớp maHDXuyenSuot từ F27').to.eql(expectedMaHD);",
+                  "    const trangThai = invoice.TrangThai !== undefined ? invoice.TrangThai : invoice.trangThai;",
+                  "    pm.expect(trangThai, 'Thiếu trường TrangThai trong kết quả F29 - không thể xác minh').to.not.be.undefined.and.not.be.null;",
+                  "    pm.expect(trangThai, 'Trạng thái hóa đơn sau thanh toán phải là Đã thanh toán').to.eql('Đã thanh toán');",
                   "    const rawTong = invoice.TongThanhToan !== undefined ? invoice.TongThanhToan : invoice.tongThanhToan;",
-                  "    pm.expect(rawTong, 'Thiếu trường TongThanhToan trong kết quả tra cứu F29 - không thể xác minh').to.not.be.undefined.and.not.be.null;",
-                  "    pm.expect(Number(rawTong), 'Tổng tiền sau thanh toán phải giữ nguyên 10821.63 như bước lập').to.eql(expected);",
-                  "    pm.expect(Number(rawTong)).to.eql(10821.63);",
-                  "    const trangThai = invoice.TrangThai ?? invoice.trangThai;",
-                  "    if (trangThai !== undefined) {",
-                  "        pm.expect(trangThai).to.eql('Đã thanh toán');",
-                  "    }",
+                  "    pm.expect(rawTong, 'Thiếu trường TongThanhToan trong kết quả F29 - không thể xác minh').to.not.be.undefined.and.not.be.null;",
+                  "    pm.expect(Number(rawTong), 'Tổng tiền sau thanh toán phải khớp bước lập (F27)').to.eql(expectedTong);",
+                  "    pm.expect(Number(rawTong), 'Tổng tiền sau thanh toán phải bằng 10821.63').to.eql(10821.63);",
                   "});"
                 ]
               }
