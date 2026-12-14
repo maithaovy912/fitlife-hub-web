@@ -102,3 +102,76 @@ Ngày bắt đầu/hết hạn **không trả ở bước này**: `SP_GOI_KichHo
 ## 3. KIOSK CHECK-IN / CHECK-OUT
 
 > Mục tiêu benchmark: `POST /api/kiosk/checkin` < 50 ms. Dùng **một** connection pool dùng chung; không `new ConnectionPool` mỗi request.
+
+### F21 + F23 — Check-in (`dbo.SP_CHECKIN_QuetVao`)
+`POST /api/kiosk/checkin` · Quyền: Lễ tân, Quản lý chi nhánh
+
+Input: `{ "maHV":"HV001", "maCuaVao":"CUA01", "loaiVao":"Gym" }`
+`loaiVao` ∈ `Gym`, `Yoga`, `GroupX`, `PT 1-1`, `Spa` (hội viên chọn loại dịch vụ khi quét; sai giá trị → SP trả lỗi 50216).
+
+| SP | Kiểu |
+|---|---|
+| IN `@MaHV` | VARCHAR(10) |
+| IN `@MaCuaVao` | VARCHAR(10) |
+| IN `@LoaiVao` | NVARCHAR(10) |
+| OUT `@KetQua` | INT (1 = mở cổng, 0 = chặn) |
+| OUT `@ThongBao` | NVARCHAR(255) |
+| OUT `@TenHoiVien` | NVARCHAR(100) |
+
+**Quyền vào cổng theo `loaiVao`:** `Gym` / `Yoga` / `GroupX` → có gói đúng loại 'Đang hiệu lực' hôm nay; `PT 1-1` → có lịch PT 'Đã đặt' tại chi nhánh của cửa, vào sớm tối đa 30 phút; `Spa` → có vé Spa hôm nay chưa dùng (SP đánh dấu `DaSuDungSpa = 1` trong cùng giao dịch).
+
+```js
+const r = await pool.request()
+  .input('MaHV',     sql.VarChar(10),  maHV)
+  .input('MaCuaVao', sql.VarChar(10),  maCuaVao)
+  .input('LoaiVao',  sql.NVarChar(10), loaiVao)
+  .output('KetQua',     sql.Int)
+  .output('ThongBao',   sql.NVarChar(255))
+  .output('TenHoiVien', sql.NVarChar(100))
+  .execute('dbo.SP_CHECKIN_QuetVao');
+const o = r.output;   // SP cũng trả 1 result set cùng nội dung
+```
+Output (HTTP 200):
+```json
+{ "success": true,  "data": { "ketQua":1, "tenHoiVien":"Nguyễn Văn A" }, "message": "Mời vào", "latencyMs": 18 }
+{ "success": false, "data": { "ketQua":0, "tenHoiVien":"Nguyễn Văn A" }, "message": "Quét lại quá nhanh, vui lòng chờ đủ 5 phút", "latencyMs": 9 }
+```
+`success = (KetQua === 1)`. SP **tự bắt mọi lỗi** và trả `KetQua = 0` kèm `ThongBao`, nên không có exception mssql. Nếu `ThongBao` bắt đầu bằng "Lỗi hệ thống" thì backend trả HTTP 500.
+
+Mã lỗi trong SP (không ném ra ngoài, chỉ để tham khảo `ThongBao`):
+
+| Mã | Thông báo |
+|---|---|
+| 50210 | Không tìm thấy hội viên |
+| 50211 | Cửa vào không hợp lệ hoặc chi nhánh ngừng hoạt động |
+| 50212 | Hội viên đang có lượt vào chưa quét ra |
+| 50213 | Quét lại quá nhanh (dưới 5 phút) |
+| 50214 | Không có gói / lịch PT / vé Spa hợp lệ |
+| 50215 | Vé Spa đã được sử dụng |
+| 50216 | Loại dịch vụ không hợp lệ |
+
+### F23 — Kiểm tra Anti-Passback *(trong SP check-in, không có endpoint riêng)*
+Chạy trong `SP_CHECKIN_QuetVao` trước khi kiểm tra quyền:
+```sql
+-- (a) đang có lượt vào chưa ra  → 50212
+SELECT 1 FROM CHECK_IN WHERE MaHV = @MaHV AND ThoiGianRa IS NULL;
+-- (b) lượt vào gần nhất cách dưới 300 giây → 50213
+SELECT TOP 1 ThoiGianVao FROM CHECK_IN WHERE MaHV = @MaHV ORDER BY ThoiGianVao DESC;
+```
+Lớp bảo vệ cuối ở DB: unique index `UX_CI_LuotDangMo` (`CHECK_IN(MaHV) WHERE ThoiGianRa IS NULL`). Phía Web chỉ nhận `ketQua = 0` + `message` từ F21 và hiển thị đỏ.
+
+### F22 — Check-out (`dbo.SP_CHECKIN_QuetRa`)
+`POST /api/kiosk/checkout` · Quyền: Lễ tân, Quản lý chi nhánh
+
+Input: `{ "maHV":"HV001", "maCuaRa":"CUA02" }`
+
+| SP | Kiểu |
+|---|---|
+| IN `@MaHV` | VARCHAR(10) |
+| IN `@MaCuaRa` | VARCHAR(10) |
+| OUT `@KetQua` | INT (1 = mở, 0 = chặn) |
+| OUT `@ThoiLuongTap` | INT (phút; NULL khi bị chặn) |
+| OUT `@ThongBao` | NVARCHAR(255) |
+
+Output: `{ "success":true, "data":{ "ketQua":1, "thoiLuongTap":75 }, "message":"Mời ra", "latencyMs":11 }`
+Cũng tự bắt lỗi, `KetQua = 0` kèm `ThongBao`: 50220 cửa ra không hợp lệ · 50221 chưa check-in · 50222 cửa ra không thuộc chi nhánh của lượt vào · 50223 thời điểm ra không hợp lệ · 50224 không cập nhật được. Thông báo bắt đầu bằng "Lỗi hệ thống" → HTTP 500.
