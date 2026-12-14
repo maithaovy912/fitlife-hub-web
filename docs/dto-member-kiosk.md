@@ -47,3 +47,34 @@ Truy vấn lõi của SP: chi tiêu = tổng `TongThanhToan` của hóa đơn '�
 Chạy thử: `EXEC dbo.SP_JOB_XetHangHoiVien @MaHV = 'HV001';`
 
 ---
+
+### F13 — Thêm gói vào hóa đơn (`dbo.SP_GOI_ThemVaoHoaDon`)
+`POST /api/subscriptions/activate` · Quyền: Lễ tân, Quản lý chi nhánh
+
+Input: `{ "maHD":"HD0000000000001", "maGoi":"G101" }`
+
+| SP | Kiểu |
+|---|---|
+| IN `@MaHD` | VARCHAR(15) |
+| IN `@MaGoi` | VARCHAR(10) |
+| OUT `@STT` | SMALLINT |
+| OUT `@DonGia` | DECIMAL(15,0) |
+
+```js
+const r = await pool.request()
+  .input('MaHD',  sql.VarChar(15), maHD)
+  .input('MaGoi', sql.VarChar(10), maGoi)
+  .output('STT',    sql.SmallInt)
+  .output('DonGia', sql.Decimal(15, 0))
+  .execute('dbo.SP_GOI_ThemVaoHoaDon');
+```
+Output (201): `{ "maHD":"HD0000000000001", "stt":2, "donGia":1500000 }`
+
+Lỗi (SP `THROW`):
+| `err.number` | Ý nghĩa | HTTP |
+|---|---|---|
+| 51004 | Hóa đơn không tồn tại hoặc không còn 'Chờ thanh toán' | 400 |
+| 51040 | Người lập hóa đơn không có quyền bán gói (chỉ Lễ tân, QL chi nhánh) | 403 |
+| 51041 | Mã gói không tồn tại | 404 |
+
+> SP chỉ thêm dòng **'Chờ kích hoạt'** (chưa có ngày) và cập nhật `HOA_DON.TongThanhToan`. Việc kích hoạt và tính ngày nằm trong `SP_GOI_KichHoat`, được gọi bởi `SP_HOADON_ThanhToanTruKho`. Vì thế tên route `/activate` dễ gây hiểu nhầm; giữ nguyên để khớp Postman, và ghi rõ trong mô tả endpoint. Để test cần sẵn một `HOA_DON` trạng thái 'Chờ thanh toán' (do Lễ tân lập).
