@@ -78,3 +78,27 @@ Lỗi (SP `THROW`):
 | 51041 | Mã gói không tồn tại | 404 |
 
 > SP chỉ thêm dòng **'Chờ kích hoạt'** (chưa có ngày) và cập nhật `HOA_DON.TongThanhToan`. Việc kích hoạt và tính ngày nằm trong `SP_GOI_KichHoat`, được gọi bởi `SP_HOADON_ThanhToanTruKho`. Vì thế tên route `/activate` dễ gây hiểu nhầm; giữ nguyên để khớp Postman, và ghi rõ trong mô tả endpoint. Để test cần sẵn một `HOA_DON` trạng thái 'Chờ thanh toán' (do Lễ tân lập).
+
+### F14 — Gia hạn gói (`dbo.SP_GOI_GiaHan`)
+`POST /api/subscriptions/renew` · Quyền: Lễ tân, Quản lý chi nhánh
+
+Input: `{ "maHV":"HV001", "maHD":"HD0000000000002", "maGoi":"G101" }`
+
+| SP | Kiểu |
+|---|---|
+| IN `@MaHV` | VARCHAR(10) |
+| IN `@MaHD` | VARCHAR(15) |
+| IN `@MaGoi` | VARCHAR(10) |
+| OUT `@STT` | SMALLINT |
+| OUT `@DonGia` | DECIMAL(15,0) |
+
+Output (201): `{ "maHD":"...", "stt":3, "donGia":1500000 }`
+
+Lỗi: `51005` (hóa đơn không thuộc hội viên hoặc đã đóng) → 400; `51050` (chỉ gia hạn được gói có thời hạn, không phải Spa) → 400; cộng thêm các lỗi 51004/51040/51041 của SP04 (SP05 gọi SP04 bên trong).
+Ngày bắt đầu/hết hạn **không trả ở bước này**: `SP_GOI_KichHoat` tính khi thanh toán, nối tiếp từ ngày hết hạn lớn nhất của gói cùng loại còn hiệu lực + 1 ngày.
+
+---
+
+## 3. KIOSK CHECK-IN / CHECK-OUT
+
+> Mục tiêu benchmark: `POST /api/kiosk/checkin` < 50 ms. Dùng **một** connection pool dùng chung; không `new ConnectionPool` mỗi request.
