@@ -4,7 +4,7 @@ Hệ thống Web nội bộ & REST API quản lý chuỗi 12 phòng tập **FitL
 
 ## 1. Tech Stack
 - **Backend:** Node.js, Express, `mssql`, `bcryptjs`, `jsonwebtoken`, `cors`, `dotenv`
-- **Frontend:** React (Vite), TailwindCSS, Ant Design, Axios
+- **Frontend:** React (Vite), React Router, Ant Design, Axios
 - **Database:** Microsoft SQL Server 2019+
 
 ## 2. Cấu trúc thư mục
@@ -53,11 +53,18 @@ npm install
 npm run dev
 ```
 
-## 4. Quy ước kỹ thuật bắt buộc
-1. **Format API Response:** Mọi API đều trả về `{ success, data, message, latencyMs }`.
-2. **Bảng `HOA_DON_CN`:** `HOA_DON` không có `MaCN`. Mọi thao tác lập hóa đơn (`F27`), trừ kho (`F28`), hủy hóa đơn (`UC-HD-05`), tra cứu (`F29`) và báo cáo doanh thu (`F30`, `F31`) bắt buộc `INSERT`/`JOIN` qua `HOA_DON_CN(MaHD, MaCN)`.
-3. **Enum `LICH_HEN_PT.TrangThai`:** Chỉ dùng 3 giá trị: `'Đã đặt'`, `'Hoàn thành'`, `'Hủy'`.
-4. **Quy trình làm việc:** Đọc kỹ [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md) trước khi code.
+## 4. Phân quyền và quy ước tích hợp
+
+CORE-02 dùng phiên demo để kiểm tra menu và đường dẫn trực tiếp. Đăng xuất để thử vai trò khác. Token demo chỉ dùng trong giao diện. AUTH-01 sẽ xác thực nhân viên qua SQL Server và tài khoản Ban Giám đốc riêng qua `BGD_USERNAME`, `BGD_PASSWORD_HASH` (bcrypt) trong môi trường backend.
+
+Menu và route dùng chung [bảng quyền](frontend/src/constants/roles.js). Backend phải kiểm tra lại quyền và phạm vi dữ liệu từ phiên đã xác thực.
+
+- Ban Giám đốc (`Quản lý cấp cao`) có `maNV = null`, `maCN = null`. Chỉ mở Tổng quan và hai màn hình báo cáo SCR-71, SCR-72. API chỉ cho phép đọc báo cáo, gồm so sánh toàn chuỗi (F31).
+- Quản lý chi nhánh xem báo cáo trong chi nhánh phụ trách. Khi duyệt lương, lấy người duyệt từ phiên và từ chối yêu cầu khác chi nhánh.
+- Bốn chức vụ nhân viên được tìm và xem hồ sơ hội viên. Lễ tân và quản lý chi nhánh được tạo, sửa hồ sơ và dùng kiosk. Gói GroupX còn hiệu lực được vào cổng như Gym và Yoga.
+- Hóa đơn và doanh thu dùng `HOA_DON.MaCN`. Làm tròn tổng sau giảm giá đến hai chữ số thập phân. Chặn hủy hóa đơn đã thanh toán. SCR-63 chỉ tra cứu và in lại.
+- Lịch PT dùng `Đã đặt`, `Đã hoàn thành`, `Hủy`. Còn ít nhất 24 giờ được hủy và hoàn một buổi. Muộn một giây phải trả lỗi, giữ lịch và số buổi.
+- API trả `{ success, data, message, latencyMs }`. Xem [quy trình review](docs/GIT_WORKFLOW.md) khi mở PR.
 
 ## 5. Lưu ý cấu hình SQL Server để chạy Backend
 Trước khi chạy `backend`, đảm bảo SQL Server trên máy bạn đã bật:
