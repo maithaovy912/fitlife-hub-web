@@ -23,4 +23,11 @@ router.get(
   reportController.getSystemRevenue
 );
 
+// F32: Báo cáo mật độ check-in & tỷ lệ lấp đầy theo khung giờ (Quản lý chi nhánh & Quản lý cấp cao)
+router.get(
+  '/occupancy',
+  requireRoles(ROLE_BRANCH_MANAGER, ROLE_CHAIN_MANAGER),
+  reportController.getOccupancyReport
+);
+
 module.exports = router;

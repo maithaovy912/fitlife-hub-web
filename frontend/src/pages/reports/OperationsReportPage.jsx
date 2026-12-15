@@ -40,6 +40,17 @@ const PERIOD_OPTIONS = [
   { value: 'nam', label: 'Theo năm' },
 ];
 
+const TIME_SLOT_OPTIONS = [
+  { value: '05:00-09:00', label: '05:00 - 09:00 (Sáng sớm)' },
+  { value: '09:00-12:00', label: '09:00 - 12:00 (Buổi sáng)' },
+  { value: '12:00-17:00', label: '12:00 - 17:00 (Buổi chiều)' },
+  { value: '17:00-19:00', label: '17:00 - 19:00 (Cao điểm chiều)' },
+  { value: '17:00-21:00', label: '17:00 - 21:00 (Buổi tối)' },
+  { value: '19:00-22:00', label: '19:00 - 22:00 (Tối muộn)' },
+];
+
+const MAX_OCCUPANCY_DAYS = 92;
+
 const currencyFormatter = new Intl.NumberFormat('vi-VN', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
@@ -78,10 +89,20 @@ export default function OperationsReportPage() {
   const [systemError, setSystemError] = useState('');
   const [systemLatencyMs, setSystemLatencyMs] = useState(null);
 
+  // Bộ lọc & dữ liệu Tab "Lấp đầy" (F32)
+  const [occupancyRange, setOccupancyRange] = useState(getDefaultDateRange);
+  const [occupancyMaCN, setOccupancyMaCN] = useState(lockedMaCN);
+  const [khungGio, setKhungGio] = useState(undefined);
+  const [occupancyRows, setOccupancyRows] = useState([]);
+  const [occupancyLoading, setOccupancyLoading] = useState(false);
+  const [occupancyError, setOccupancyError] = useState('');
+  const [occupancyLatencyMs, setOccupancyLatencyMs] = useState(null);
+
   // Đồng bộ chi nhánh bị khóa khi đổi tài khoản
   useEffect(() => {
     if (!isChainManager) {
       setSelectedMaCN(lockedMaCN);
+      setOccupancyMaCN(lockedMaCN);
       setBranchOptions(lockedMaCN ? [{ value: lockedMaCN, label: lockedMaCN }] : []);
     }
   }, [isChainManager, lockedMaCN]);
@@ -109,6 +130,7 @@ export default function OperationsReportPage() {
       }));
       setBranchOptions(options);
       setSelectedMaCN((prev) => prev || options[0]?.value || '');
+      setOccupancyMaCN((prev) => prev || options[0]?.value || '');
     } catch (err) {
       setSystemRows([]);
       setSystemLatencyMs(typeof err?.latencyMs === 'number' ? err.latencyMs : null);
@@ -148,6 +170,42 @@ export default function OperationsReportPage() {
     }
   }, [isChainManager, lockedMaCN, selectedMaCN, kyThongKe, revenueRange]);
 
+  // Gọi F32 (Mật độ check-in & tỷ lệ lấp đầy theo khung giờ)
+  const fetchOccupancy = useCallback(async () => {
+    const targetMaCN = isChainManager ? occupancyMaCN : lockedMaCN;
+    if (!targetMaCN || !occupancyRange?.[0] || !occupancyRange?.[1]) return;
+
+    const totalDays = occupancyRange[1].startOf('day').diff(occupancyRange[0].startOf('day'), 'day') + 1;
+    if (totalDays > MAX_OCCUPANCY_DAYS) {
+      setOccupancyRows([]);
+      setOccupancyLatencyMs(null);
+      setOccupancyError(`Khoảng ngày báo cáo lấp đầy tối đa là ${MAX_OCCUPANCY_DAYS} ngày (đang chọn ${totalDays} ngày).`);
+      return;
+    }
+
+    setOccupancyLoading(true);
+    setOccupancyError('');
+    try {
+      const params = {
+        MaCN: targetMaCN,
+        tuNgay: occupancyRange[0].format('YYYY-MM-DD'),
+        denNgay: occupancyRange[1].format('YYYY-MM-DD'),
+      };
+      if (khungGio) {
+        params.khungGio = khungGio;
+      }
+      const res = await api.get('/reports/occupancy', { params });
+      setOccupancyRows(Array.isArray(res.data) ? res.data : []);
+      setOccupancyLatencyMs(typeof res.latencyMs === 'number' ? res.latencyMs : null);
+    } catch (err) {
+      setOccupancyRows([]);
+      setOccupancyLatencyMs(typeof err?.latencyMs === 'number' ? err.latencyMs : null);
+      setOccupancyError(err?.message || 'Không thể tải báo cáo mật độ check-in & tỷ lệ lấp đầy.');
+    } finally {
+      setOccupancyLoading(false);
+    }
+  }, [isChainManager, lockedMaCN, occupancyMaCN, occupancyRange, khungGio]);
+
   useEffect(() => {
     if (isChainManager) {
       fetchSystemRevenue();
@@ -157,6 +215,12 @@ export default function OperationsReportPage() {
   useEffect(() => {
     fetchBranchRevenue();
   }, [fetchBranchRevenue]);
+
+  useEffect(() => {
+    if (activeTab === 'occupancy') {
+      fetchOccupancy();
+    }
+  }, [activeTab, fetchOccupancy]);
 
   const branchSummary = useMemo(() => {
     const totalRevenue = revenueData.theoKy.reduce((acc, item) => acc + Number(item.DoanhThu || 0), 0);
@@ -169,6 +233,100 @@ export default function OperationsReportPage() {
     const totalInvoices = systemRows.reduce((acc, item) => acc + Number(item.SoHoaDon || 0), 0);
     return { totalRevenue: Number(totalRevenue.toFixed(2)), totalInvoices };
   }, [systemRows]);
+
+  const occupancySummary = useMemo(() => {
+    const capacity = occupancyRows[0]?.SucChuaToiDa || 0;
+    const totalEntries = occupancyRows.reduce((acc, item) => acc + Number(item.SoLuotVao || 0), 0);
+    const peakRow = occupancyRows.reduce(
+      (best, item) => (Number(item.TyLeLapDayCaoNhat || 0) > Number(best?.TyLeLapDayCaoNhat || -1) ? item : best),
+      null
+    );
+    return {
+      capacity,
+      totalEntries,
+      peakRate: Number(peakRow?.TyLeLapDayCaoNhat || 0),
+      peakSlot: peakRow?.KhungGio || '-',
+    };
+  }, [occupancyRows]);
+
+  const renderOccupancyProgress = (val) => {
+    const percent = Number(val || 0);
+    const isOverload = percent >= 90;
+    return (
+      <Progress
+        percent={Math.min(percent, 100)}
+        size="small"
+        strokeColor={isOverload ? '#ff4d4f' : undefined}
+        status={isOverload ? 'exception' : 'normal'}
+        format={() => (
+          <Text strong={isOverload} type={isOverload ? 'danger' : undefined}>
+            {percent.toFixed(2)}%
+          </Text>
+        )}
+      />
+    );
+  };
+
+  const occupancyColumns = [
+    {
+      title: 'Khung giờ',
+      dataIndex: 'KhungGio',
+      key: 'KhungGio',
+      width: 130,
+      render: (val) => <Text strong>{val}</Text>,
+    },
+    {
+      title: 'Sức chứa',
+      dataIndex: 'SucChuaToiDa',
+      key: 'SucChuaToiDa',
+      align: 'right',
+      width: 100,
+    },
+    {
+      title: 'Tổng lượt vào',
+      dataIndex: 'SoLuotVao',
+      key: 'SoLuotVao',
+      align: 'right',
+      width: 120,
+    },
+    {
+      title: 'Lượt vào TB/ngày',
+      dataIndex: 'LuotVaoTBMoiNgay',
+      key: 'LuotVaoTBMoiNgay',
+      align: 'right',
+      width: 140,
+      render: (val) => Number(val || 0).toFixed(2),
+    },
+    {
+      title: 'Khách có mặt TB',
+      dataIndex: 'KhachTrungBinh',
+      key: 'KhachTrungBinh',
+      align: 'right',
+      width: 140,
+      render: (val) => Number(val || 0).toFixed(2),
+    },
+    {
+      title: 'Khách có mặt cao nhất',
+      dataIndex: 'KhachCaoNhat',
+      key: 'KhachCaoNhat',
+      align: 'right',
+      width: 155,
+    },
+    {
+      title: 'Tỷ lệ lấp đầy TB',
+      dataIndex: 'TyLeLapDayTB',
+      key: 'TyLeLapDayTB',
+      width: 185,
+      render: renderOccupancyProgress,
+    },
+    {
+      title: 'Tỷ lệ lấp đầy cao nhất',
+      dataIndex: 'TyLeLapDayCaoNhat',
+      key: 'TyLeLapDayCaoNhat',
+      width: 195,
+      render: renderOccupancyProgress,
+    },
+  ];
 
   const periodColumns = [
     { title: 'Kỳ bắt đầu', dataIndex: 'KyBatDau', key: 'KyBatDau', width: 140 },
@@ -437,9 +595,112 @@ export default function OperationsReportPage() {
         </span>
       ),
       children: (
-        <Card>
-          <Empty description="Báo cáo mật độ check-in & tỷ lệ lấp đầy theo khung giờ (F32) sẽ được triển khai ở task RPT-02." />
-        </Card>
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Alert
+            type="info"
+            showIcon
+            message="Phân biệt hai chỉ số trong báo cáo lấp đầy (F32)"
+            description={
+              <span>
+                <strong>Lượt vào</strong> đếm số lượt check-in mới bắt đầu trong khung giờ đó (theo giờ <code>ThoiGianVao</code>).{' '}
+                <strong>Đang có mặt</strong> (khách TB / cao nhất &amp; tỷ lệ lấp đầy) đếm số hội viên thực tế đang ở trong phòng tập trong khung giờ (gồm cả khách đã vào từ khung trước và chưa quét ra). Tỷ lệ lấp đầy từ <strong>90% trở lên</strong> được tô đỏ cảnh báo.
+              </span>
+            }
+          />
+
+          <Space wrap align="center" style={{ justifyContent: 'space-between', width: '100%' }}>
+            <Space wrap>
+              <RangePicker
+                value={occupancyRange}
+                onChange={(dates) => {
+                  if (dates && dates[0] && dates[1]) setOccupancyRange(dates);
+                }}
+                format="DD/MM/YYYY"
+                allowClear={false}
+              />
+              <Select
+                value={occupancyMaCN || undefined}
+                onChange={setOccupancyMaCN}
+                options={branchOptions}
+                disabled={!isChainManager}
+                showSearch
+                optionFilterProp="label"
+                placeholder="Chọn chi nhánh"
+                style={{ width: 240 }}
+              />
+              <Select
+                value={khungGio}
+                onChange={setKhungGio}
+                options={TIME_SLOT_OPTIONS}
+                allowClear
+                placeholder="Tất cả khung giờ mở cửa"
+                style={{ width: 230 }}
+              />
+              <Button
+                type="primary"
+                icon={<ReloadOutlined />}
+                onClick={fetchOccupancy}
+                loading={occupancyLoading}
+                disabled={!(isChainManager ? occupancyMaCN : lockedMaCN)}
+              >
+                Xem lấp đầy
+              </Button>
+            </Space>
+            {occupancyLatencyMs !== null && (
+              <Tag icon={<ClockCircleOutlined />} color="cyan">
+                latencyMs: {occupancyLatencyMs} ms
+              </Tag>
+            )}
+          </Space>
+
+          {occupancyError && <Alert type="error" showIcon message={occupancyError} />}
+
+          <Row gutter={16}>
+            <Col xs={24} sm={8}>
+              <Card size="small">
+                <Statistic
+                  title="Sức chứa tối đa chi nhánh"
+                  value={occupancySummary.capacity}
+                  suffix="khách"
+                />
+              </Card>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Card size="small">
+                <Statistic
+                  title="Tổng lượt check-in vào"
+                  value={occupancySummary.totalEntries}
+                  suffix="lượt"
+                />
+              </Card>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Card size="small">
+                <Statistic
+                  title={`Tỷ lệ lấp đầy cao nhất (${occupancySummary.peakSlot})`}
+                  value={occupancySummary.peakRate}
+                  precision={2}
+                  suffix="%"
+                  valueStyle={occupancySummary.peakRate >= 90 ? { color: '#cf1322' } : undefined}
+                />
+              </Card>
+            </Col>
+          </Row>
+
+          <Card size="small" title="Mật độ check-in & tỷ lệ lấp đầy theo khung giờ">
+            <Table
+              rowKey="KhungGio"
+              columns={occupancyColumns}
+              dataSource={occupancyRows}
+              loading={occupancyLoading}
+              pagination={false}
+              scroll={{ x: 1100 }}
+              locale={{
+                emptyText: <Empty description="Không có khung giờ mở cửa hoặc dữ liệu phù hợp" />,
+              }}
+            />
+          </Card>
+        </Space>
       ),
     },
   ];

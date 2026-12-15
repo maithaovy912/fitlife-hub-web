@@ -12,6 +12,53 @@ const PERIOD_SQL_MAP = {
 };
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const KHUNG_GIO_REGEX = /^(\d{2}):00-(\d{2}):00$/;
+const MAX_OCCUPANCY_DAYS = 92;
+
+function resolveBranchAccess(req) {
+  const { chucVu } = req.user || {};
+  const requestedMaCN = String(req.query.MaCN ?? req.query.maCN ?? '').trim();
+
+  if (chucVu === ROLE_BRANCH_MANAGER) {
+    const userMaCN = String(req.user.maCN ?? req.user.MaCN ?? '').trim();
+    if (!userMaCN) {
+      return { status: 403, error: 'Tài khoản quản lý chi nhánh chưa được gắn mã chi nhánh' };
+    }
+    if (requestedMaCN && requestedMaCN !== userMaCN) {
+      return { status: 403, error: 'Quản lý chi nhánh không được xem báo cáo của chi nhánh khác' };
+    }
+    return { maCN: userMaCN };
+  }
+
+  if (chucVu === ROLE_CHAIN_MANAGER) {
+    if (!requestedMaCN) {
+      return { status: 400, error: 'Vui lòng cung cấp mã chi nhánh (MaCN)' };
+    }
+    if (requestedMaCN.length > 10) {
+      return { status: 400, error: 'Mã chi nhánh (MaCN) không hợp lệ (tối đa 10 ký tự)' };
+    }
+    return { maCN: requestedMaCN };
+  }
+
+  return { status: 403, error: 'Bạn không có quyền xem báo cáo này' };
+}
+
+function parseKhungGio(rawKhungGio) {
+  if (rawKhungGio === undefined || rawKhungGio === null || String(rawKhungGio).trim() === '') {
+    return { gioTu: null, gioDen: null };
+  }
+  const value = String(rawKhungGio).trim();
+  const match = KHUNG_GIO_REGEX.exec(value);
+  if (!match) {
+    return { error: 'khungGio phải có định dạng giờ chẵn HH:00-HH:00 (ví dụ 17:00-19:00)' };
+  }
+  const gioTu = Number(match[1]);
+  const gioDen = Number(match[2]);
+  if (gioTu < 0 || gioTu > 23 || gioDen < 1 || gioDen > 24 || gioTu >= gioDen) {
+    return { error: 'khungGio không hợp lệ (yêu cầu 00:00 <= giờ bắt đầu < giờ kết thúc <= 24:00)' };
+  }
+  return { gioTu, gioDen };
+}
 
 function parseIsoDate(rawValue, fieldName) {
   if (typeof rawValue !== 'string' || !ISO_DATE_REGEX.test(rawValue.trim())) {
@@ -203,7 +250,174 @@ async function getSystemRevenue(req, res, next) {
   }
 }
 
+// F32: Báo cáo mật độ check-in & tỷ lệ lấp đầy theo khung giờ
+// GET /api/reports/occupancy?MaCN=&tuNgay=&denNgay=&khungGio=17:00-19:00
+async function getOccupancyReport(req, res, next) {
+  try {
+    const branchCheck = resolveBranchAccess(req);
+    if (branchCheck.error) {
+      return sendError(req, res, branchCheck.error, branchCheck.status);
+    }
+
+    const range = validateDateRange(req.query.tuNgay, req.query.denNgay);
+    if (range.error) {
+      return sendError(req, res, range.error, 400);
+    }
+
+    const totalDays = Math.round((range.denNgay.dateObj - range.tuNgay.dateObj) / 86400000) + 1;
+    if (totalDays > MAX_OCCUPANCY_DAYS) {
+      return sendError(req, res, `Khoảng thời gian thống kê tối đa là ${MAX_OCCUPANCY_DAYS} ngày`, 400);
+    }
+
+    const slot = parseKhungGio(req.query.khungGio);
+    if (slot.error) {
+      return sendError(req, res, slot.error, 400);
+    }
+
+    const pool = await getPool();
+
+    const branchResult = await pool
+      .request()
+      .input('MaCN', sql.VarChar(10), branchCheck.maCN)
+      .query(`
+        SELECT MaCN, TenCN, SucChuaToiDa, GioMo, GioDong
+        FROM dbo.CHI_NHANH
+        WHERE MaCN = @MaCN
+      `);
+
+    if (!branchResult.recordset || branchResult.recordset.length === 0) {
+      return sendError(req, res, `Không tìm thấy chi nhánh ${branchCheck.maCN}`, 404);
+    }
+
+    const result = await pool
+      .request()
+      .input('MaCN', sql.VarChar(10), branchCheck.maCN)
+      .input('tuNgay', sql.Date, range.tuNgay.dateObj)
+      .input('denNgay', sql.Date, range.denNgay.dateObj)
+      .input('gioTu', sql.Int, slot.gioTu)
+      .input('gioDen', sql.Int, slot.gioDen)
+      .query(`
+        WITH ChiNhanhInfo AS (
+            SELECT
+                MaCN,
+                SucChuaToiDa,
+                DATEPART(HOUR, GioMo) AS GioMoInt,
+                CASE
+                    WHEN DATEPART(MINUTE, GioDong) = 0 AND DATEPART(SECOND, GioDong) = 0
+                    THEN DATEPART(HOUR, GioDong) - 1
+                    ELSE DATEPART(HOUR, GioDong)
+                END AS GioDongInt
+            FROM dbo.CHI_NHANH
+            WHERE MaCN = @MaCN
+        ),
+        DanhSachNgay AS (
+            SELECT @tuNgay AS Ngay
+            UNION ALL
+            SELECT DATEADD(DAY, 1, Ngay)
+            FROM DanhSachNgay
+            WHERE Ngay < @denNgay
+        ),
+        DanhSachGio AS (
+            SELECT
+                CASE
+                    WHEN @gioTu IS NOT NULL AND @gioTu > cn.GioMoInt THEN @gioTu
+                    ELSE cn.GioMoInt
+                END AS Gio,
+                CASE
+                    WHEN @gioDen IS NOT NULL AND (@gioDen - 1) < cn.GioDongInt THEN (@gioDen - 1)
+                    ELSE cn.GioDongInt
+                END AS GioKetThuc,
+                cn.SucChuaToiDa
+            FROM ChiNhanhInfo cn
+            WHERE (CASE WHEN @gioTu IS NOT NULL AND @gioTu > cn.GioMoInt THEN @gioTu ELSE cn.GioMoInt END)
+               <= (CASE WHEN @gioDen IS NOT NULL AND (@gioDen - 1) < cn.GioDongInt THEN (@gioDen - 1) ELSE cn.GioDongInt END)
+            UNION ALL
+            SELECT Gio + 1, GioKetThuc, SucChuaToiDa
+            FROM DanhSachGio
+            WHERE Gio < GioKetThuc
+        ),
+        LichNgayGio AS (
+            SELECT
+                n.Ngay,
+                CAST(n.Ngay AS DATETIME2(0)) AS DauNgay,
+                g.Gio,
+                g.SucChuaToiDa,
+                DATEADD(HOUR, g.Gio, CAST(n.Ngay AS DATETIME2(0))) AS TuGio,
+                DATEADD(HOUR, g.Gio + 1, CAST(n.Ngay AS DATETIME2(0))) AS DenGio
+            FROM DanhSachNgay n
+            CROSS JOIN DanhSachGio g
+        ),
+        CheckInLoc AS (
+            SELECT MaCheckIn, MaHV, ThoiGianVao, ThoiGianRa
+            FROM dbo.CHECK_IN
+            WHERE MaCN = @MaCN
+              AND ThoiGianVao >= @tuNgay
+              AND ThoiGianVao < DATEADD(DAY, 1, @denNgay)
+        ),
+        ThongKeTheoNgayGio AS (
+            SELECT
+                l.Ngay,
+                l.Gio,
+                l.SucChuaToiDa,
+                SUM(
+                    CASE
+                        WHEN ci.MaCheckIn IS NOT NULL
+                         AND DATEPART(HOUR, ci.ThoiGianVao) = l.Gio
+                        THEN 1 ELSE 0
+                    END
+                ) AS LuotVaoNgay,
+                COUNT(DISTINCT ci.MaHV) AS KhachCoMatNgay
+            FROM LichNgayGio l
+            LEFT JOIN CheckInLoc ci
+                ON  ci.ThoiGianVao >= l.DauNgay
+                AND ci.ThoiGianVao < l.DenGio
+                AND (ci.ThoiGianRa IS NULL OR ci.ThoiGianRa > l.TuGio)
+            GROUP BY l.Ngay, l.Gio, l.SucChuaToiDa
+        )
+        SELECT
+            RIGHT('0' + CAST(Gio AS VARCHAR(2)), 2) + ':00-' + RIGHT('0' + CAST(Gio + 1 AS VARCHAR(2)), 2) + ':00' AS KhungGio,
+            SucChuaToiDa,
+            SUM(LuotVaoNgay) AS SoLuotVao,
+            CAST(ROUND(AVG(CAST(LuotVaoNgay AS DECIMAL(18, 4))), 2) AS DECIMAL(10, 2)) AS LuotVaoTBMoiNgay,
+            CAST(ROUND(AVG(CAST(KhachCoMatNgay AS DECIMAL(18, 4))), 2) AS DECIMAL(10, 2)) AS KhachTrungBinh,
+            MAX(KhachCoMatNgay) AS KhachCaoNhat,
+            CAST(
+                ISNULL(
+                    ROUND(AVG(CAST(KhachCoMatNgay AS DECIMAL(18, 4))) * 100.0 / NULLIF(SucChuaToiDa, 0), 2),
+                    0
+                ) AS DECIMAL(6, 2)
+            ) AS TyLeLapDayTB,
+            CAST(
+                ISNULL(
+                    ROUND(MAX(KhachCoMatNgay) * 100.0 / NULLIF(SucChuaToiDa, 0), 2),
+                    0
+                ) AS DECIMAL(6, 2)
+            ) AS TyLeLapDayCaoNhat
+        FROM ThongKeTheoNgayGio
+        GROUP BY Gio, SucChuaToiDa
+        ORDER BY Gio ASC
+        OPTION (MAXRECURSION 100);
+      `);
+
+    const rows = (result.recordset || []).map((row) => ({
+      KhungGio: row.KhungGio,
+      SucChuaToiDa: Number(row.SucChuaToiDa),
+      SoLuotVao: Number(row.SoLuotVao),
+      LuotVaoTBMoiNgay: Number(row.LuotVaoTBMoiNgay),
+      KhachTrungBinh: Number(row.KhachTrungBinh),
+      KhachCaoNhat: Number(row.KhachCaoNhat),
+      TyLeLapDayTB: Number(row.TyLeLapDayTB),
+      TyLeLapDayCaoNhat: Number(row.TyLeLapDayCaoNhat),
+    }));
+
+    return sendSuccess(req, res, rows, 'Lấy báo cáo mật độ check-in & tỷ lệ lấp đầy thành công');
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   getBranchRevenue,
   getSystemRevenue,
+  getOccupancyReport,
 };
