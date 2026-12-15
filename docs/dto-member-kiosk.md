@@ -107,7 +107,7 @@ Validate backend (DB cũng có CHECK): SDT `^0\d{9}$` · CCCD `^\d{12}$` · Gioi
 Transaction:
 ```sql
 -- (1) sinh MaHV: 'HV' + 8 chữ số (VARCHAR(10))
-SELECT 'HV' + RIGHT('00000000' + TRY_CAST(ISNULL(MAX(CAST(SUBSTRING(MaHV, 3, 8) AS INT)), 0) + 1 AS VARCHAR(8)), 8)
+SELECT 'HV' + RIGHT('00000000' + CAST(ISNULL(MAX(TRY_CAST(SUBSTRING(MaHV, 3, 8) AS INT)), 0) + 1 AS VARCHAR(8)), 8) AS MaHV
 FROM HOI_VIEN WITH (UPDLOCK, HOLDLOCK);
 
 -- (2) tạo hồ sơ — hạng Silver, điểm 0, chi tiêu 0, ngày đăng ký lấy DEFAULT
@@ -180,7 +180,7 @@ Chạy thử: `EXEC dbo.SP_JOB_XetHangHoiVien @MaHV = 'HV001';`
 ## 2. GÓI DỊCH VỤ
 
 ### F12 — CRUD danh mục gói
-`GET /api/packages?loai=` (mọi role đăng nhập) · `POST`, `PUT /api/packages/:id` (chỉ **QLCN**)
+`GET /api/packages?loai=` (LT, QLCN) · `POST`, `PUT /api/packages/:id` (chỉ **QLCN**)
 
 ```sql
 -- GET
