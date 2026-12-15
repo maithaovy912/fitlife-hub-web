@@ -7,7 +7,6 @@ const ROLES = {
   RECEPTIONIST: 'Lễ tân',
   TRAINER: 'HLV',
   BRANCH_MANAGER: 'Quản lý chi nhánh',
-  CHAIN_MANAGER: 'Quản lý cấp cao',
 };
 
 const PT_STATUS = {
@@ -48,19 +47,13 @@ function pad2(n) {
 
 function resolveBranchScope(user, requestedMaCN) {
   const cleanReq = typeof requestedMaCN === 'string' ? requestedMaCN.trim() : requestedMaCN;
-  if (user.chucVu === ROLES.CHAIN_MANAGER) {
-    if (!cleanReq && !user.maCN) {
-      throw createHttpError(400, 'Vui lòng cung cấp mã chi nhánh (maCN)');
-    }
-    return cleanReq || user.maCN;
+  if (!user.maCN) {
+    throw createHttpError(403, 'Không xác định được chi nhánh công tác của nhân viên');
   }
-  if (cleanReq && user.maCN && cleanReq !== user.maCN) {
+  if (cleanReq && cleanReq !== user.maCN) {
     throw createHttpError(403, 'Bạn không có quyền thao tác dữ liệu của chi nhánh khác');
   }
-  if (!user.maCN && !cleanReq) {
-    throw createHttpError(400, 'Không xác định được chi nhánh công tác của nhân viên');
-  }
-  return user.maCN || cleanReq;
+  return user.maCN;
 }
 
 function getTodayVNDateStr() {
@@ -199,7 +192,7 @@ async function checkBookingAccess(pool, maLH, user, { trainerSelfOnly = false, a
       return booking;
     }
 
-    if (user.chucVu !== ROLES.CHAIN_MANAGER && user.maCN && booking.MaCN !== user.maCN) {
+    if (!user.maCN || booking.MaCN !== user.maCN) {
       throw createHttpError(403, 'Bạn không có quyền thao tác lịch hẹn của chi nhánh khác');
     }
 
@@ -364,10 +357,8 @@ async function listBookings(req, res, next) {
 
     if (req.user.chucVu === ROLES.TRAINER) {
       scopedMaHLV = req.user.maNV;
-    } else if (req.user.chucVu !== ROLES.CHAIN_MANAGER) {
+    } else {
       scopedMaCN = resolveBranchScope(req.user, rawMaCN);
-    } else if (rawMaCN) {
-      scopedMaCN = rawMaCN;
     }
 
     const pool = await getPool();

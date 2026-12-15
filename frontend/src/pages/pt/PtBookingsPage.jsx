@@ -39,10 +39,7 @@ import { ROLE } from '../../constants/roles';
 
 const { Title, Text } = Typography;
 
-const BRANCH_OPTIONS = Array.from({ length: 12 }, (_, idx) => {
-  const code = `CN${String(idx + 1).padStart(2, '0')}`;
-  return { value: code, label: code };
-});
+const PT_DURATION_MINUTES = 60;
 
 const STATUS_COLOR = {
   'Đã đặt': 'processing',
@@ -68,10 +65,38 @@ function formatWallClockDisplay(isoStr) {
   return timePart ? `${d}/${m}/${y} ${timePart.slice(0, 8)}` : `${d}/${m}/${y}`;
 }
 
-function extractHourSlot(isoStr) {
-  if (!isoStr) return '';
-  const m = String(isoStr).match(/[T ](\d{2}):(\d{2})/);
-  return m ? `${m[1]}:${m[2]}` : '';
+function parseMinutesOfDay(timeOrIso) {
+  if (!timeOrIso) return null;
+  const str = String(timeOrIso).trim();
+  const isoMatch = str.match(/[T ](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (isoMatch) {
+    return Number(isoMatch[1]) * 60 + Number(isoMatch[2]) + Number(isoMatch[3] || 0) / 60;
+  }
+  const hmMatch = str.match(/^(\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (hmMatch) {
+    return Number(hmMatch[1]) * 60 + Number(hmMatch[2]) + Number(hmMatch[3] || 0) / 60;
+  }
+  return null;
+}
+
+function formatMinutesRange(startMin) {
+  const s = Math.floor(startMin);
+  const e = s + PT_DURATION_MINUTES;
+  return `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}–${pad2(Math.floor(e / 60))}:${pad2(e % 60)}`;
+}
+
+// Kiểm tra giao nhau khoảng 60 phút giữa 1 buổi tập [bookStart, bookStart+60) và khung giờ [slotStart, slotStart+60)
+// Khớp tuyệt đối logic chống trùng của SP_LICHHEN_DatLich: hai buổi chỉ giao nhau khi |bookStart - slotStart| < 60 phút.
+function findOverlappingBookings(trainerBookings, slotStr) {
+  const slotStart = parseMinutesOfDay(slotStr);
+  if (slotStart === null || !Array.isArray(trainerBookings)) return [];
+  const slotEnd = slotStart + PT_DURATION_MINUTES;
+  return trainerBookings.filter((b) => {
+    const bookStart = parseMinutesOfDay(b.ngayGioTap);
+    if (bookStart === null) return false;
+    const bookEnd = bookStart + PT_DURATION_MINUTES;
+    return bookStart < slotEnd && slotStart < bookEnd;
+  });
 }
 
 function getHoursUntilSession(isoStr) {
@@ -86,16 +111,14 @@ function getHoursUntilSession(isoStr) {
 
 export default function PtBookingsPage() {
   const { user } = useAuth();
-  const isChainManager = user?.chucVu === ROLE.CHAIN_MANAGER;
   const isTrainer = user?.chucVu === ROLE.TRAINER;
-  const canBook = [ROLE.RECEPTIONIST, ROLE.BRANCH_MANAGER, ROLE.CHAIN_MANAGER].includes(user?.chucVu);
+  const canBook = [ROLE.RECEPTIONIST, ROLE.BRANCH_MANAGER].includes(user?.chucVu);
 
   const [activeTab, setActiveTab] = useState('schedule');
   const [lastLatencyMs, setLastLatencyMs] = useState(null);
 
   // ---------- F16: Lưới lịch HLV ----------
   const [scheduleDate, setScheduleDate] = useState(() => getDateOffsetStr(2));
-  const [selectedBranch, setSelectedBranch] = useState(() => user?.maCN || 'CN01');
   const [selectedTrainer, setSelectedTrainer] = useState(undefined);
   const [scheduleData, setScheduleData] = useState(null);
   const [scheduleLoading, setScheduleLoading] = useState(false);
@@ -129,7 +152,7 @@ export default function PtBookingsPage() {
   // ---------- Chi tiết nhanh 1 lịch khi click trên lưới ----------
   const [inspectBooking, setInspectBooking] = useState(null);
 
-  const effectiveMaCN = isChainManager ? selectedBranch : (user?.maCN || selectedBranch);
+  const effectiveMaCN = user?.maCN || '';
 
   const fetchSchedule = useCallback(async () => {
     setScheduleLoading(true);
@@ -180,13 +203,12 @@ export default function PtBookingsPage() {
     fetchBookings();
   }, [fetchBookings]);
 
-  // Bản đồ tra cứu nhanh: trainerId -> { '09:00': bookingObj }
-  const bookingMap = useMemo(() => {
+  // Gom các buổi tập chưa hủy theo từng HLV để xét giao nhau khoảng 60 phút với từng ô khung giờ
+  const bookingsByTrainer = useMemo(() => {
     const map = {};
     (scheduleData?.lichDaDat || []).forEach((b) => {
-      const slot = extractHourSlot(b.ngayGioTap);
-      if (!map[b.maHLV]) map[b.maHLV] = {};
-      if (slot) map[b.maHLV][slot] = b;
+      if (!map[b.maHLV]) map[b.maHLV] = [];
+      map[b.maHLV].push(b);
     });
     return map;
   }, [scheduleData]);
@@ -304,10 +326,10 @@ export default function PtBookingsPage() {
   const canCancelRow = (record) => {
     if (record.trangThai !== 'Đã đặt') return false;
     if (isTrainer) return record.maHLV === user?.maNV;
-    return [ROLE.RECEPTIONIST, ROLE.BRANCH_MANAGER, ROLE.CHAIN_MANAGER].includes(user?.chucVu);
+    return [ROLE.RECEPTIONIST, ROLE.BRANCH_MANAGER].includes(user?.chucVu);
   };
 
-  // Cột lưới lịch HLV theo khung giờ 60 phút
+  // Cột lưới lịch HLV theo khung giờ 60 phút (chặn cả các lịch giao nhau lệch phút như 09:30–10:30)
   const scheduleColumns = useMemo(() => {
     const slots = scheduleData?.khungGio || [];
     const baseCols = [
@@ -331,22 +353,37 @@ export default function PtBookingsPage() {
     const slotCols = slots.map((slot) => ({
       title: slot,
       key: slot,
-      width: 118,
+      width: 126,
       align: 'center',
       render: (_, trainer) => {
-        const booked = bookingMap[trainer.maHLV]?.[slot];
-        if (booked) {
-          const isCompleted = booked.trangThai === 'Đã hoàn thành';
+        const overlaps = findOverlappingBookings(bookingsByTrainer[trainer.maHLV], slot);
+        if (overlaps.length > 0) {
+          const primary = overlaps[0];
+          const slotStartMin = parseMinutesOfDay(slot);
+          const bookStartMin = parseMinutesOfDay(primary.ngayGioTap);
+          const isExactStart = overlaps.length === 1 && bookStartMin === slotStartMin;
+          const isCompleted = overlaps.every((b) => b.trangThai === 'Đã hoàn thành');
+          const tooltipText = overlaps
+            .map((b) => {
+              const bm = parseMinutesOfDay(b.ngayGioTap);
+              const rangeLabel = bm !== null ? formatMinutesRange(bm) : formatWallClockDisplay(b.ngayGioTap);
+              return `MaLH #${b.maLH} · ${rangeLabel} · ${b.tenHoiVien} (${b.maHV}) · ${b.trangThai}`;
+            })
+            .join(' | ');
+          const label = isExactStart
+            ? primary.maHV
+            : (overlaps.length > 1
+              ? `Bận (${overlaps.length} lịch)`
+              : `Bận ${formatMinutesRange(bookStartMin)}`);
+
           return (
-            <Tooltip
-              title={`MaLH #${booked.maLH} · ${booked.tenHoiVien} (${booked.maHV}) · ${formatWallClockDisplay(booked.ngayGioTap)} · ${booked.trangThai}`}
-            >
+            <Tooltip title={tooltipText}>
               <Tag
-                color={isCompleted ? 'success' : 'blue'}
+                color={isCompleted ? 'success' : (isExactStart ? 'blue' : 'orange')}
                 style={{ cursor: 'pointer', marginInlineEnd: 0, width: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}
-                onClick={() => setInspectBooking({ ...booked, tenHLV: trainer.hoTen, maCN: scheduleData?.maCN })}
+                onClick={() => setInspectBooking({ ...primary, tenHLV: trainer.hoTen, maCN: scheduleData?.maCN })}
               >
-                {booked.maHV}
+                {label}
               </Tag>
             </Tooltip>
           );
@@ -375,7 +412,7 @@ export default function PtBookingsPage() {
     }));
 
     return [...baseCols, ...slotCols];
-  }, [bookingMap, canBook, effectiveMaCN, scheduleData, scheduleDate]);
+  }, [bookingsByTrainer, canBook, effectiveMaCN, scheduleData, scheduleDate]);
 
   // Cột bảng danh sách lịch hẹn PT (F18)
   const bookingColumns = [
@@ -544,20 +581,6 @@ export default function PtBookingsPage() {
               <div>
                 <Card size="small" style={{ marginBottom: 16 }}>
                   <Row gutter={[12, 12]} align="middle">
-                    {isChainManager && (
-                      <Col xs={24} sm={6} md={4}>
-                        <Text type="secondary" style={{ fontSize: 12 }}>Chi nhánh</Text>
-                        <Select
-                          style={{ width: '100%' }}
-                          value={selectedBranch}
-                          options={BRANCH_OPTIONS}
-                          onChange={(val) => {
-                            setSelectedBranch(val);
-                            setSelectedTrainer(undefined);
-                          }}
-                        />
-                      </Col>
-                    )}
                     <Col xs={24} sm={8} md={5}>
                       <Text type="secondary" style={{ fontSize: 12 }}>Ngày xem lịch</Text>
                       <Input
@@ -566,7 +589,7 @@ export default function PtBookingsPage() {
                         onChange={(e) => setScheduleDate(e.target.value)}
                       />
                     </Col>
-                    <Col xs={24} sm={10} md={7}>
+                    <Col xs={24} sm={16} md={9}>
                       <Text type="secondary" style={{ fontSize: 12 }}>Lọc theo HLV</Text>
                       <Select
                         allowClear
@@ -579,7 +602,7 @@ export default function PtBookingsPage() {
                         onChange={setSelectedTrainer}
                       />
                     </Col>
-                    <Col xs={24} md={8}>
+                    <Col xs={24} md={10}>
                       <Row gutter={12}>
                         <Col span={8}>
                           <Statistic
@@ -841,9 +864,9 @@ export default function PtBookingsPage() {
               <Form.Item
                 label="Chi nhánh (MaCN)"
                 name="maCN"
-                rules={[{ required: true, message: 'Chọn chi nhánh' }]}
+                rules={[{ required: true, message: 'Thiếu chi nhánh' }]}
               >
-                <Select disabled={!isChainManager} options={BRANCH_OPTIONS} />
+                <Input disabled />
               </Form.Item>
             </Col>
             <Col span={14}>
