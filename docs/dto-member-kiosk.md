@@ -49,7 +49,7 @@ Middleware `requireRoles(...)` so sánh với `req.user.chucVu` trong JWT, nên 
 | BH | `'Nhân viên bán hàng'` |
 | HLV | `'HLV'` |
 | QLCN | `'Quản lý chi nhánh'` |
-| QLCC (Ban Giám đốc) | **chưa có giá trị riêng** trong `chucVu` (JWT chỉ có thêm cờ `laQuanLy`); chờ Lead chốt |
+| QLCC (Ban Giám đốc) | Chỉ xem dashboard và báo cáo |
 
 ### 0.5 Kiểu tham số mssql
 
@@ -71,7 +71,7 @@ Ngày: `"YYYY-MM-DD"`. Thời điểm: ISO 8601. Tiền: số nguyên (VNĐ). T�
 ## 1. HỘI VIÊN
 
 ### F09 — Tìm kiếm hội viên
-`GET /api/members/search?q=&page=1&size=20` · Quyền: LT, BH, QLCN, QLCC, HLV
+`GET /api/members/search?q=&page=1&size=20` · Quyền: LT, BH, QLCN, HLV
 
 ```sql
 SELECT hv.MaHV, hv.HoTen, hv.SDT, hv.Email, hv.CCCD,
@@ -95,7 +95,7 @@ Output:
 Lỗi: `q` rỗng → 400.
 
 ### F07 — Đăng ký hội viên mới
-`POST /api/members` · Quyền: LT, QLCN, QLCC
+`POST /api/members` · Quyền: LT, QLCN
 
 Input:
 ```json
@@ -107,7 +107,7 @@ Validate backend (DB cũng có CHECK): SDT `^0\d{9}$` · CCCD `^\d{12}$` · Gioi
 Transaction:
 ```sql
 -- (1) sinh MaHV: 'HV' + 8 chữ số (VARCHAR(10))
-SELECT 'HV' + RIGHT('00000000' + CAST(ISNULL(MAX(CAST(SUBSTRING(MaHV, 3, 8) AS INT)), 0) + 1 AS VARCHAR(8)), 8)
+SELECT 'HV' + RIGHT('00000000' + TRY_CAST(ISNULL(MAX(CAST(SUBSTRING(MaHV, 3, 8) AS INT)), 0) + 1 AS VARCHAR(8)), 8)
 FROM HOI_VIEN WITH (UPDLOCK, HOLDLOCK);
 
 -- (2) tạo hồ sơ — hạng Silver, điểm 0, chi tiêu 0, ngày đăng ký lấy DEFAULT
@@ -120,7 +120,7 @@ Không SELECT kiểm tra trùng trước; cứ INSERT rồi bắt lỗi 2627/260
 Output (201): `{ "maHV":"HV00000001", "tenHang":"Silver", "diemLoyalty":0 }`
 
 ### F08 — Cập nhật hồ sơ
-`PUT /api/members/:id` · Quyền: LT, QLCN, QLCC
+`PUT /api/members/:id` · Quyền: LT, QLCN
 
 Input (chỉ 3 trường): `{ "sdt":"...", "email":"...", "diaChi":"..." }`
 ```sql
@@ -129,7 +129,7 @@ UPDATE HOI_VIEN SET SDT = @SDT, Email = @Email, DiaChi = @DiaChi WHERE MaHV = @M
 `@@ROWCOUNT = 0` → 404. **Từ chối** nếu body có `maHang`, `diemLoyalty`, `tongChiTieu12T` (cột dẫn xuất DA-01..03, chỉ SP/job được ghi).
 
 ### F10 — Chi tiết hồ sơ & dịch vụ
-`GET /api/members/:id` · Quyền: LT, BH, HLV, QLCN, QLCC
+`GET /api/members/:id` · Quyền: LT, BH, HLV, QLCN
 
 `DANG_KY_GOI` không có MaHV → đi qua `HOA_DON.MaHV`.
 ```sql
@@ -180,7 +180,7 @@ Chạy thử: `EXEC dbo.SP_JOB_XetHangHoiVien @MaHV = 'HV001';`
 ## 2. GÓI DỊCH VỤ
 
 ### F12 — CRUD danh mục gói
-`GET /api/packages?loai=` (mọi role đăng nhập) · `POST`, `PUT /api/packages/:id` (chỉ **QLCC**)
+`GET /api/packages?loai=` (mọi role đăng nhập) · `POST`, `PUT /api/packages/:id` (chỉ **QLCN**)
 
 ```sql
 -- GET
@@ -211,7 +211,7 @@ Validate (khớp CHECK trong DB):
 Không làm DELETE (FK `DANG_KY_GOI → GOI_DICH_VU` là NO ACTION, bảng không có cột trạng thái). Đổi giá chỉ ảnh hưởng đăng ký tạo sau đó (`DANG_KY_GOI.DonGia` đã chốt).
 
 ### F15 — Tra cứu trạng thái & hạn gói
-`GET /api/subscriptions?maHV=&status=&page=&size=` · Quyền: LT, BH, QLCN, QLCC
+`GET /api/subscriptions?maHV=&status=&page=&size=` · Quyền: LT, BH, QLCN
 
 `status` ∈ `pending` | `active` | `expiring` (≤ 7 ngày) | bỏ trống = tất cả.
 ```sql
@@ -394,12 +394,12 @@ Với mỗi lượt chưa ra, SP đặt `ThoiGianRa = ngày của ThoiGianVao + 
 | # | Vấn đề | Cách xử lý tạm |
 |---|---|---|
 | 1 | Không có job đổi 'Đang hiệu lực' → 'Hết hạn' | F15 lọc thêm `NgayHetHan >= hôm nay` |
-| 2 | Ban Giám đốc (QLCC) không có giá trị `chucVu` riêng nên `requireRoles` không cấp quyền riêng cho QLCC được (vd. F12 thêm/sửa gói) | Hỏi Lead cách biểu diễn; tạm cho 'Quản lý chi nhánh' |
+| 2 | Phân quyền QLCC (Ban Giám đốc) theo CORE-02 | Chỉ xem dashboard và báo cáo; không cấp quyền thao tác trên các endpoint F07–F15, F21–F25 |
 | 3 | Kiosk bị chặn theo nghiệp vụ trả HTTP 200 + `success:false` (SP tự bắt lỗi nên không có exception) | Đề xuất; Lead xác nhận để benchmark đếm đúng. Message "Lỗi hệ thống..." trả 500 |
 | 4 | SP check-in/check-out nuốt mọi lỗi thành `KetQua = 0`, nên lỗi hạ tầng (mất kết nối SP, deadlock) khó phân biệt với chặn nghiệp vụ | Chỉ bắt tiền tố "Lỗi hệ thống"; báo M2 nếu cần mã lỗi riêng |
 | 5 | Route `/subscriptions/activate` thực chất gọi SP thêm gói vào hóa đơn (trạng thái 'Chờ kích hoạt'), kích hoạt thật nằm trong luồng thanh toán | Giữ tên route theo Postman, ghi rõ trong mô tả |
 | 6 | Gia hạn nối tiếp: `SP_GOI_KichHoat` bắt đầu từ ngày hết hạn gói cũ **+ 1 ngày**; BR_GD_04 ghi "từ ngày hết hạn của gói cũ" | Theo SP; báo nhóm xác nhận |
-| 7 | Trigger TG01/TG02 (`TRG_HOIVIEN_LuuLichSuHang`, trigger tích điểm trên `HOA_DON`) không có trong 5 file SQL đã nhận | Đối chiếu F11 với file trigger khi có |
+
 
 ---
 
