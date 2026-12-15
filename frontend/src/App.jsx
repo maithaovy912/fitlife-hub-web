@@ -5,6 +5,7 @@ import AppLayout from './layouts/AppLayout';
 import LoginPage from './pages/auth/LoginPage';
 import PlaceholderPage from './pages/PlaceholderPage';
 import OperationsReportPage from './pages/reports/OperationsReportPage';
+import AnalyticsReportPage from './pages/reports/AnalyticsReportPage';
 import { ACCESS, hasAnyRole } from './constants/roles';
 
 function Screen({ roles, ...props }) {
@@ -27,6 +28,14 @@ function OperationsReport() {
   return (
     <PrivateRoute roles={ACCESS.reports}>
       <OperationsReportPage />
+    </PrivateRoute>
+  );
+}
+
+function AnalyticsReport() {
+  return (
+    <PrivateRoute roles={ACCESS.reports}>
+      <AnalyticsReportPage />
     </PrivateRoute>
   );
 }
@@ -129,10 +138,7 @@ export default function App() {
             } />
 
             <Route path="reports/operations" element={<OperationsReport />} />
-            <Route path="reports/analytics" element={
-              <Screen roles={ACCESS.reports}
-                screenCode="SCR-72" title="Top Gói/SP, Cảnh báo Kho & Hiệu suất HLV" functions="F33, F34, F35" />
-            } />
+            <Route path="reports/analytics" element={<AnalyticsReport />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

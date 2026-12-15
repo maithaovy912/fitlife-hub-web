@@ -30,4 +30,25 @@ router.get(
   reportController.getOccupancyReport
 );
 
+// F33: Báo cáo sản phẩm & gói dịch vụ bán chạy (Quản lý chi nhánh & Quản lý cấp cao)
+router.get(
+  '/best-sellers',
+  requireRoles(ROLE_BRANCH_MANAGER, ROLE_CHAIN_MANAGER),
+  reportController.getBestSellers
+);
+
+// F34: Báo cáo cảnh báo tồn kho thấp (Quản lý chi nhánh & Quản lý cấp cao)
+router.get(
+  '/low-stock',
+  requireRoles(ROLE_BRANCH_MANAGER, ROLE_CHAIN_MANAGER),
+  reportController.getLowStock
+);
+
+// F35: Báo cáo hiệu suất huấn luyện viên (Quản lý chi nhánh & Quản lý cấp cao)
+router.get(
+  '/trainer-performance',
+  requireRoles(ROLE_BRANCH_MANAGER, ROLE_CHAIN_MANAGER),
+  reportController.getTrainerPerformance
+);
+
 module.exports = router;
