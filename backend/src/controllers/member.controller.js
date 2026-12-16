@@ -5,6 +5,8 @@ const { sendSuccess, sendError } = require('../utils/response');
 
 const SDT_RE = /^0\d{9}$/;
 const CCCD_RE = /^\d{12}$/;
+const MAHV_RE = /^HV/i;
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const GIOI_TINH = ['Nam', 'Nữ', 'Khác'];
 const FORBIDDEN_UPDATE = ['maHang', 'diemLoyalty', 'tongChiTieu12T']; // cột dẫn xuất DA-01..03
 
@@ -28,11 +30,33 @@ function mapDbError(err) {
 }
 
 function duTuoi(ngaySinh, tuoiToiThieu) {
-  const d = new Date(ngaySinh);
-  if (Number.isNaN(d.getTime())) return false;
-  const moc = new Date(d);
-  moc.setFullYear(moc.getFullYear() + tuoiToiThieu);
-  return moc <= new Date();
+  const m = DATE_RE.exec(String(ngaySinh || '').trim());
+  if (!m) return false;
+
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+
+  // Kiểm tra ngày lịch hợp lệ (tránh JS tự cuốn 2000-02-31 -> 2000-03-02)
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    utcDate.getUTCFullYear() !== year ||
+    utcDate.getUTCMonth() !== month - 1 ||
+    utcDate.getUTCDate() !== day
+  ) {
+    return false;
+  }
+
+  // Lấy ngày hiện tại theo giờ địa phương VN (UTC+7)
+  const vnNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const curYear = vnNow.getUTCFullYear();
+  const curMonth = vnNow.getUTCMonth() + 1;
+  const curDay = vnNow.getUTCDate();
+
+  const targetYear = year + tuoiToiThieu;
+  if (targetYear !== curYear) return targetYear < curYear;
+  if (month !== curMonth) return month < curMonth;
+  return day <= curDay;
 }
 
 function validateCreate(b) {
@@ -41,7 +65,7 @@ function validateCreate(b) {
   if (!SDT_RE.test(b.sdt || '')) errs.push('SĐT phải gồm 10 chữ số, bắt đầu bằng 0');
   if (!CCCD_RE.test(b.cccd || '')) errs.push('CCCD phải gồm đúng 12 chữ số');
   if (!GIOI_TINH.includes(b.gioiTinh)) errs.push('Giới tính phải là Nam, Nữ hoặc Khác');
-  if (!b.ngaySinh || !duTuoi(b.ngaySinh, 12)) errs.push('Hội viên phải đủ 12 tuổi');
+  if (!b.ngaySinh || !duTuoi(b.ngaySinh, 12)) errs.push('Ngày sinh không hợp lệ (YYYY-MM-DD) hoặc hội viên chưa đủ 12 tuổi');
   if (b.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) errs.push('Email không hợp lệ');
   return errs;
 }
@@ -62,24 +86,37 @@ exports.search = async (req, res, next) => {
     if (!q) return fail(req, res, 400, 'Thiếu từ khóa tìm kiếm (q)');
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const size = Math.min(Math.max(parseInt(req.query.size, 10) || 20, 1), 100);
-    const like = q.replace(/[\[%_]/g, (c) => '[' + c + ']'); // escape ký tự đặc biệt của LIKE
 
     const pool = await getPool();
-    const r = await pool.request()
-      // VARCHAR cho so khớp chính xác (tránh ép kiểu cột → mất index seek); NVARCHAR cho tên
-      .input('qExact', sql.VarChar(100), q)
-      .input('qName', sql.NVarChar(100), '%' + like + '%')
+    const rq = pool.request()
       .input('offset', sql.Int, (page - 1) * size)
-      .input('size', sql.Int, size)
-      .query(`
-        SELECT hv.MaHV, hv.HoTen, hv.SDT, hv.Email, hv.CCCD, h.TenHang, hv.DiemLoyalty,
-               COUNT(*) OVER() AS Total
-        FROM HOI_VIEN hv
-        JOIN HANG_HOI_VIEN h ON h.MaHang = hv.MaHang
-        WHERE hv.MaHV = @qExact OR hv.SDT = @qExact OR hv.CCCD = @qExact
-           OR hv.HoTen LIKE @qName
-        ORDER BY hv.HoTen
-        OFFSET @offset ROWS FETCH NEXT @size ROWS ONLY`);
+      .input('size', sql.Int, size);
+
+    // Tách nhánh để SQL Server dùng Index Seek khi tìm theo MaHV / SDT / CCCD
+    let whereClause;
+    if (MAHV_RE.test(q)) {
+      rq.input('qExact', sql.VarChar(10), q.toUpperCase());
+      whereClause = 'hv.MaHV = @qExact';
+    } else if (SDT_RE.test(q)) {
+      rq.input('qExact', sql.VarChar(10), q);
+      whereClause = 'hv.SDT = @qExact';
+    } else if (CCCD_RE.test(q)) {
+      rq.input('qExact', sql.VarChar(12), q);
+      whereClause = 'hv.CCCD = @qExact';
+    } else {
+      const like = q.replace(/[\[%_]/g, (c) => '[' + c + ']'); // escape ký tự đặc biệt của LIKE
+      rq.input('qName', sql.NVarChar(200), '%' + like + '%');
+      whereClause = 'hv.HoTen LIKE @qName';
+    }
+
+    const r = await rq.query(`
+      SELECT hv.MaHV, hv.HoTen, hv.SDT, hv.Email, hv.CCCD, h.TenHang, hv.DiemLoyalty,
+             COUNT(*) OVER() AS Total
+      FROM HOI_VIEN hv
+      JOIN HANG_HOI_VIEN h ON h.MaHang = hv.MaHang
+      WHERE ${whereClause}
+      ORDER BY hv.HoTen, hv.MaHV
+      OFFSET @offset ROWS FETCH NEXT @size ROWS ONLY`);
 
     const rows = r.recordset;
     return ok(req, res, {
@@ -149,7 +186,7 @@ exports.create = async (req, res, next) => {
       .input('Email', sql.VarChar(100), b.email ? String(b.email).trim() : null)
       .input('CCCD', sql.VarChar(12), b.cccd)
       .input('GioiTinh', sql.NVarChar(5), b.gioiTinh)
-      .input('NgaySinh', sql.Date, new Date(b.ngaySinh))
+      .input('NgaySinh', sql.Date, b.ngaySinh)
       .input('DiaChi', sql.NVarChar(255), b.diaChi || null)
       .query(`
         INSERT INTO HOI_VIEN (MaHV, HoTen, SDT, Email, CCCD, GioiTinh, NgaySinh, DiaChi, MaHang)
