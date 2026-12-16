@@ -3,6 +3,7 @@
 - **Người thực hiện:** Lê Văn Quốc · **Reviewer:** Minh · **Nhánh:** `feat/prep-02`
 - **Phạm vi:** `F16`, `F17`, `F18`, `F19`, `F20` (Lịch hẹn PT & Đánh giá); `F26`, `F39` (Danh mục Sản phẩm & Tồn kho chi nhánh); `F27`, `F28`, `F29` (Lập hóa đơn, Thanh toán trừ kho, Tra cứu & In lại hóa đơn)
 - **Căn cứ:** `database/create_tables.sql` (20 bảng — bỏ `HOA_DON_CN`), `database/create_sp.sql`, `database/create_triggers.sql` (PR `#12`), `README.md`, `frontend/src/constants/roles.js` (`CORE-02`), `backend/src/routes/pt.routes.js` & `backend/src/controllers/pt.controller.js` (PR `#11` / `PT-02`–`PT-03`), `docs/dto-member-kiosk.md` (`PREP-01`), `backend/src/utils/response.js`, `backend/src/middlewares/auth.js`, `backend/src/middlewares/errorHandler.js`.
+- **Lưu ý:** Các giá trị trong DTO mẫu chỉ mang tính minh họa cho cấu trúc request/response. Khi kiểm thử, sử dụng mã và dữ liệu thực tế trong database `FitLifeHub`.
 
 ---
 
