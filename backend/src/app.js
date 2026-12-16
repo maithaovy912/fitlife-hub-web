@@ -22,7 +22,9 @@ app.get('/api/health', async (req, res, next) => {
   }
 });
 
-// TODO: Các thành viên sẽ gắn route phân hệ vào đây sau khi merge
+app.use('/api/members', require('./routes/member.routes'));
+
+// TODO: Gắn route xác thực khi phân hệ này được triển khai.
 // app.use('/api/auth', require('./routes/auth.routes'));
 
 app.use((req, res) => {

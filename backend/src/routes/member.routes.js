@@ -1,5 +1,4 @@
-// MEM-01 – Route Hội viên.
-// Mount trong app.js (do Lead): app.use('/api/members', require('./routes/member.routes'));
+// MEM-02 – Route hồ sơ hội viên.
 const router = require('express').Router();
 const ctrl = require('../controllers/member.controller');
 const { verifyToken, requireRoles } = require('../middlewares/auth');
