@@ -174,9 +174,11 @@ async function checkBookingAccess(pool, maLH, user, { trainerSelfOnly = false, a
       .request()
       .input('MaLH', sql.Int, maLH)
       .query(`
-        SELECT MaLH, MaHD, STT, MaHLV, MaCN, NgayGioTap, TrangThai, DiemDanhGia
-        FROM LICH_HEN_PT
-        WHERE MaLH = @MaLH
+        SELECT lh.MaLH, lh.MaHD, lh.STT, lh.MaHLV, lh.MaCN, lh.NgayGioTap,
+               lh.TrangThai, lh.DiemDanhGia, dkg.SoBuoiPTConLai
+        FROM LICH_HEN_PT lh
+        LEFT JOIN DANG_KY_GOI dkg ON dkg.MaHD = lh.MaHD AND dkg.STT = lh.STT
+        WHERE lh.MaLH = @MaLH
       `);
 
     const booking = result.recordset[0];
@@ -337,10 +339,26 @@ async function listBookings(req, res, next) {
     const trangThai = pickField(req.query, 'trangThai', 'TrangThai') || null;
     const tuNgayRaw = pickField(req.query, 'tuNgay', 'TuNgay');
     const denNgayRaw = pickField(req.query, 'denNgay', 'DenNgay');
+    const rawChuaDanhGia = pickField(req.query, 'chuaDanhGia', 'ChuaDanhGia');
+    const rawSort = String(pickField(req.query, 'sort', 'Sort') || 'desc').trim().toLowerCase();
 
     if (trangThai && !VALID_STATUS_SET.has(trangThai)) {
       return sendError(req, res, "Trạng thái phải thuộc {'Đã đặt', 'Đã hoàn thành', 'Hủy'}", 400);
     }
+
+    let filterChuaDanhGia = null;
+    if (rawChuaDanhGia !== undefined) {
+      const normalized = String(rawChuaDanhGia).trim().toLowerCase();
+      if (normalized === 'true' || normalized === '1') {
+        filterChuaDanhGia = 1;
+      } else if (normalized === 'false' || normalized === '0') {
+        filterChuaDanhGia = 0;
+      } else {
+        return sendError(req, res, 'chuaDanhGia phải là true hoặc false', 400);
+      }
+    }
+
+    const orderDir = rawSort === 'asc' ? 'ASC' : 'DESC';
 
     const tuNgay = tuNgayRaw ? parseDateOnly(tuNgayRaw) : null;
     const denNgay = denNgayRaw ? parseDateOnly(denNgayRaw) : null;
@@ -370,6 +388,7 @@ async function listBookings(req, res, next) {
       .input('TrangThai', sql.NVarChar(20), trangThai)
       .input('TuNgay', sql.Date, tuNgay)
       .input('DenNgay', sql.Date, denNgay)
+      .input('ChuaDanhGia', sql.Bit, filterChuaDanhGia)
       .input('Offset', sql.Int, offset)
       .input('Size', sql.Int, size)
       .query(`
@@ -391,7 +410,12 @@ async function listBookings(req, res, next) {
           AND (@TrangThai IS NULL OR lh.TrangThai = @TrangThai)
           AND (@TuNgay IS NULL OR lh.NgayGioTap >= CAST(@TuNgay AS DATETIME2(0)))
           AND (@DenNgay IS NULL OR lh.NgayGioTap < DATEADD(DAY, 1, CAST(@DenNgay AS DATETIME2(0))))
-        ORDER BY lh.NgayGioTap DESC, lh.MaLH DESC
+          AND (
+                @ChuaDanhGia IS NULL
+             OR (@ChuaDanhGia = 1 AND lh.DiemDanhGia IS NULL)
+             OR (@ChuaDanhGia = 0 AND lh.DiemDanhGia IS NOT NULL)
+          )
+        ORDER BY lh.NgayGioTap ${orderDir}, lh.MaLH ${orderDir}
         OFFSET @Offset ROWS FETCH NEXT @Size ROWS ONLY
       `);
 
@@ -622,6 +646,7 @@ async function completePT(req, res, next) {
       trangThai: trangThaiMoi,
       maHD: booking?.MaHD ?? null,
       stt: booking?.STT ?? null,
+      soBuoiPTConLaiTruoc: booking?.SoBuoiPTConLai ?? null,
       soBuoiPTConLai: soBuoiConLai,
     }, 'Xác nhận hoàn thành buổi tập PT thành công');
   } catch (err) {
@@ -636,7 +661,7 @@ async function reviewPT(req, res, next) {
 
     const rawScore = pickField(req.body, 'diemDanhGia', 'DiemDanhGia');
     const score = Number(rawScore);
-    if (!Number.isInteger(score) || score < 1 || score > 5) {
+    if (typeof rawScore === 'boolean' || !Number.isInteger(score) || score < 1 || score > 5) {
       return sendError(req, res, 'diemDanhGia phải là số nguyên từ 1 đến 5', 400);
     }
 
