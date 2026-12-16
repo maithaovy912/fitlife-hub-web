@@ -84,7 +84,7 @@ WHERE hv.MaHV = @q OR hv.SDT = @q OR hv.CCCD = @q
 ORDER BY hv.HoTen
 OFFSET @offset ROWS FETCH NEXT @size ROWS ONLY;
 ```
-`@offset = (page-1)*size`. SDT/CCCD/MaHV so khớp chính xác (có UNIQUE/PK → index seek); chỉ họ tên dùng LIKE.
+`@offset = (page-1)*size`. API tách nhánh theo định dạng để MaHV/SDT/CCCD so khớp chính xác bằng tham số đúng kiểu (có UNIQUE/PK → index seek); chỉ họ tên dùng LIKE. `page` mặc định 1, `size` mặc định 20 và giới hạn 1–100; `q` rỗng/space-only → 400. Tổng số bản ghi được truy vấn độc lập nên vẫn chính xác khi trang vượt quá trang cuối.
 
 Output:
 ```json
@@ -104,19 +104,22 @@ Input:
 ```
 Validate backend (DB cũng có CHECK): SDT `^0\d{9}$` · CCCD `^\d{12}$` · GioiTinh ∈ {Nam, Nữ, Khác} · tuổi ≥ 12 tính đến hôm nay · email có thể null.
 
+Quy tắc tuổi theo schema đang có trong repository là **đủ 12 tuổi** (`CK_HV_Du12Tuoi` trong `database/create_tables.sql`); DTO Web cũng ghi 12 tuổi. Task MEM-02 có nhắc tài liệu thiết kế CSDL quy định 15 tuổi, nhưng tài liệu đó không có trong repository. Nếu triển khai trên DB được tạo từ tài liệu khác, cần đối chiếu constraint thực tế trước khi đổi quy tắc.
+
 Transaction:
 ```sql
--- (1) sinh MaHV: 'HV' + 8 chữ số (VARCHAR(10))
-SELECT 'HV' + RIGHT('00000000' + CAST(ISNULL(MAX(TRY_CAST(SUBSTRING(MaHV, 3, 8) AS INT)), 0) + 1 AS VARCHAR(8)), 8) AS MaHV
+-- (1) Khóa phạm vi, lấy số lớn nhất; ứng dụng sinh MaHV = 'HV' + số kế tiếp, đủ 8 chữ số
+SELECT ISNULL(MAX(TRY_CONVERT(INT, SUBSTRING(MaHV, 3, 8))), 0) AS LastNumber
 FROM HOI_VIEN WITH (UPDLOCK, HOLDLOCK);
 
--- (2) tạo hồ sơ — hạng Silver, điểm 0, chi tiêu 0, ngày đăng ký lấy DEFAULT
-INSERT INTO HOI_VIEN (MaHV, HoTen, SDT, Email, CCCD, GioiTinh, NgaySinh, DiaChi, MaHang)
-VALUES (@MaHV, @HoTen, @SDT, @Email, @CCCD, @GioiTinh, @NgaySinh, @DiaChi,
-        (SELECT MaHang FROM HANG_HOI_VIEN WHERE TenHang = 'Silver'));
+-- (2) Không ghi các cột do DB quản lý; MaHang, DiemLoyalty,
+--     TongChiTieu12T và NgayDangKy nhận DEFAULT từ schema.
+INSERT INTO HOI_VIEN (MaHV, HoTen, SDT, Email, CCCD, GioiTinh, NgaySinh, DiaChi)
+VALUES (@MaHV, @HoTen, @SDT, @Email, @CCCD, @GioiTinh, @NgaySinh, @DiaChi);
 ```
 Không SELECT kiểm tra trùng trước; cứ INSERT rồi bắt lỗi 2627/2601 (mục 0.3) để tránh race.
 
+Hạng và điểm trong response được đọc lại từ bản ghi đã tạo, không hard-code giá trị mặc định.
 Output (201): `{ "maHV":"HV00000001", "tenHang":"Silver", "diemLoyalty":0 }`
 
 ### F08 — Cập nhật hồ sơ
@@ -127,6 +130,7 @@ Input (chỉ 3 trường): `{ "sdt":"...", "email":"...", "diaChi":"..." }`
 UPDATE HOI_VIEN SET SDT = @SDT, Email = @Email, DiaChi = @DiaChi WHERE MaHV = @MaHV;
 ```
 `@@ROWCOUNT = 0` → 404. **Từ chối** nếu body có `maHang`, `diemLoyalty`, `tongChiTieu12T` (cột dẫn xuất DA-01..03, chỉ SP/job được ghi).
+Chỉ chấp nhận `sdt`, `email`, `diaChi`; mọi trường khác đều bị từ chối. Email/SĐT trùng được phát hiện từ UNIQUE constraint/index của DB và trả 409.
 
 ### F10 — Chi tiết hồ sơ & dịch vụ
 `GET /api/members/:id` · Quyền: LT, BH, HLV, QLCN
