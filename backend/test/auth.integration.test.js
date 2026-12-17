@@ -80,6 +80,14 @@ test('AUTH-01 trên SQL Server', { skip: !password && 'Thiếu AUTH_TEST_PASSWOR
   }
 
   const bgd = tokens['Quản lý cấp cao'];
+  await t.test('BGD_USERNAME có khoảng trắng khi đăng nhập và xác minh phiên', { skip: !bgd }, async t => {
+    const original = process.env.BGD_USERNAME;
+    t.after(() => { process.env.BGD_USERNAME = original; });
+    process.env.BGD_USERNAME = '  ' + original.trim() + '  ';
+    const { token, user } = await login(original.trim(), process.env.AUTH_TEST_BGD_PASSWORD);
+    assert.equal(user.chucVu, 'Quản lý cấp cao');
+    assert.deepEqual((await call('/auth/me', 200, token)).user, user);
+  });
   await t.test('Router hội viên', async () => {
     await call('/members/search?q=HV_TESTPT', 401);
     const result = await call('/members/search?q=HV_TESTPT', 200, tokens['Lễ tân']);

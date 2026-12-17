@@ -5,8 +5,9 @@ const director = {
   maCN: null, laHLV: false, laQuanLy: false,
 };
 
-function directorEnabled() {
-  return Boolean(process.env.BGD_USERNAME?.trim() && process.env.BGD_PASSWORD_HASH);
+function isDirectorUsername(username) {
+  const configured = process.env.BGD_USERNAME?.trim();
+  return Boolean(configured && process.env.BGD_PASSWORD_HASH && username === configured);
 }
 
 // Tra theo tên khi đăng nhập, theo mã nhân viên khi xác minh phiên.
@@ -50,4 +51,4 @@ async function recordLogin(maNV) {
   return result.rowsAffected[0] === 1;
 }
 
-module.exports = { director, directorEnabled, findEmployee, recordLogin };
+module.exports = { director, isDirectorUsername, findEmployee, recordLogin };

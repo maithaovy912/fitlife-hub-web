@@ -18,10 +18,14 @@ export default function LoginPage() {
     setSubmitting(true);
     setError('');
     try {
-      const { data } = await api.post('/auth/login', { tenDangNhap: tenDangNhap.trim(), matKhau });
-      login(data.user, data.token);
+      const response = await api.post('/auth/login', { tenDangNhap: tenDangNhap.trim(), matKhau });
+      try {
+        login(response?.data?.user, response?.data?.token);
+      } catch {
+        setError('Không thể tạo phiên đăng nhập. Vui lòng thử lại.');
+      }
     } catch (err) {
-      setError(err.success === false ? err.message : 'Chưa kết nối được máy chủ. Vui lòng thử lại.');
+      setError(err?.success === false ? err.message : 'Chưa kết nối được máy chủ. Vui lòng thử lại.');
     } finally {
       setSubmitting(false);
     }

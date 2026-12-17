@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { sendError } = require('../utils/response');
-const { director, directorEnabled, findEmployee } = require('../services/auth');
+const { director, isDirectorUsername, findEmployee } = require('../services/auth');
 
 if (!process.env.JWT_SECRET?.trim()) {
   throw new Error('Thiếu JWT_SECRET trong backend/.env');
@@ -24,7 +24,7 @@ async function verifyToken(req, res, next) {
   if (!claims.exp) return invalid();
 
   if (claims.chucVu === director.chucVu) {
-    if (!directorEnabled() || claims.sub !== process.env.BGD_USERNAME
+    if (!isDirectorUsername(claims.sub)
       || claims.maNV !== null || claims.maCN !== null) return invalid();
     // Chặn cả khi một router nghiệp vụ vô tình cấp quyền cho Quản lý cấp cao.
     const path = req.originalUrl.split('?')[0];

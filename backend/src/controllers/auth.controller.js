@@ -1,6 +1,6 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { director, directorEnabled, findEmployee, recordLogin } = require('../services/auth');
+const { director, isDirectorUsername, findEmployee, recordLogin } = require('../services/auth');
 const { sendSuccess, sendError } = require('../utils/response');
 
 async function login(req, res) {
@@ -14,7 +14,7 @@ async function login(req, res) {
   try {
     const employee = await findEmployee({ tenDangNhap: username });
     // Không cho tên đăng nhập nhân viên trùng cấu hình BGD được nâng quyền.
-    const isDirector = !employee && directorEnabled() && username === process.env.BGD_USERNAME;
+    const isDirector = !employee && isDirectorUsername(username);
     const hash = isDirector ? process.env.BGD_PASSWORD_HASH : employee?.passwordHash;
     if (!hash || !await bcrypt.compare(matKhau, hash)) {
       return sendError(req, res, 'Tên đăng nhập hoặc mật khẩu không đúng.', 401);
