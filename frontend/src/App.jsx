@@ -3,6 +3,9 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import PrivateRoute from './components/PrivateRoute';
 import AppLayout from './layouts/AppLayout';
 import LoginPage from './pages/auth/LoginPage';
+import DashboardPage from './pages/DashboardPage';
+import PtBookingsPage from './pages/pt/PtBookingsPage';
+import PtSessionsPage from './pages/pt/PtSessionsPage';
 import PlaceholderPage from './pages/PlaceholderPage';
 import { ACCESS, hasAnyRole, ROLE } from './constants/roles';
 
@@ -58,9 +61,7 @@ export default function App() {
           >
             <Route index element={<Navigate to="/dashboard" replace />} />
 
-            <Route path="dashboard" element={
-              <Screen roles={ACCESS.dashboard} screenCode="SCR-00" title="Trang Tổng Quan" functions="F01" />
-            } />
+            <Route path="dashboard" element={<DashboardPage />} />
 
             <Route path="branches" element={
               <Screen roles={ACCESS.branches}
@@ -101,12 +102,10 @@ export default function App() {
             } />
 
             <Route path="pt-bookings" element={
-              <Screen roles={ACCESS.pt}
-                screenCode="SCR-41" title="Lịch trống HLV & Đặt/Hủy Lịch PT" functions="F16, F17, F18" />
+              <PrivateRoute roles={ACCESS.pt}><PtBookingsPage /></PrivateRoute>
             } />
             <Route path="pt-sessions" element={
-              <Screen roles={ACCESS.pt}
-                screenCode="SCR-42" title="Xác nhận Hoàn thành & Đánh giá PT" functions="F19, F20" />
+              <PrivateRoute roles={ACCESS.pt}><PtSessionsPage /></PrivateRoute>
             } />
 
             <Route path="live-occupancy" element={

@@ -37,6 +37,7 @@ git clone <URL_REPO_CUA_BAN>
 cd fitlife-hub-web
 ```
 - Copy `backend/.env.example` thành `backend/.env` và điền thông tin SQL Server của bạn.
+- Khởi tạo `FitLifeHub` và đặt `JWT_SECRET` theo [hướng dẫn AUTH-01](docs/auth-01.md). Nạp dữ liệu mẫu trước khi tạo trigger.
 - Copy `frontend/.env.example` thành `frontend/.env`.
 
 ### Bước 2: Chạy Backend
@@ -55,7 +56,7 @@ npm run dev
 
 ## 4. Phân quyền và quy ước tích hợp
 
-CORE-02 dùng phiên demo để kiểm tra menu và đường dẫn trực tiếp. Đăng xuất để thử vai trò khác. Token demo chỉ dùng trong giao diện. AUTH-01 sẽ xác thực nhân viên qua SQL Server và tài khoản Ban Giám đốc riêng qua `BGD_USERNAME`, `BGD_PASSWORD_HASH` (bcrypt) trong môi trường backend.
+AUTH-01 xác thực nhân viên qua SQL Server và tài khoản Ban Giám đốc riêng qua `BGD_USERNAME`, `BGD_PASSWORD_HASH` (bcrypt) trong môi trường backend. Đăng nhập tại `/login`, chọn Đăng xuất để đổi tài khoản. Xem [API và cách kiểm thử](docs/auth-01.md).
 
 Menu và route dùng chung [bảng quyền](frontend/src/constants/roles.js). Backend phải kiểm tra lại quyền và phạm vi dữ liệu từ phiên đã xác thực.
 
