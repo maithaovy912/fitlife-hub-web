@@ -4,6 +4,7 @@ import PrivateRoute from './components/PrivateRoute';
 import AppLayout from './layouts/AppLayout';
 import LoginPage from './pages/auth/LoginPage';
 import DashboardPage from './pages/DashboardPage';
+import BranchPage from './pages/branches/BranchPage';
 import PtBookingsPage from './pages/pt/PtBookingsPage';
 import PtSessionsPage from './pages/pt/PtSessionsPage';
 import PlaceholderPage from './pages/PlaceholderPage';
@@ -64,8 +65,7 @@ export default function App() {
             <Route path="dashboard" element={<DashboardPage />} />
 
             <Route path="branches" element={
-              <Screen roles={ACCESS.branches}
-                screenCode="SCR-11" title="Quản lý Chi nhánh & Cửa kiểm soát" functions="F02" />
+              <PrivateRoute roles={ACCESS.branches}><BranchPage /></PrivateRoute>
             } />
 
             <Route path="staff" element={
