@@ -5,6 +5,8 @@ const ROLE_BRANCH_MANAGER = 'Quản lý chi nhánh';
 const ROLE_CHAIN_MANAGER = 'Quản lý cấp cao';
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const MIN_SQL_DATE = '1900-01-01';
+const MAX_SQL_DATE = '9999-12-30';
 const INTEGER_REGEX = /^\d+$/;
 const MIN_TOP_N = 1;
 const MAX_TOP_N = 50;
@@ -17,6 +19,9 @@ function parseIsoDate(rawValue, fieldName) {
   const dateObj = new Date(`${value}T00:00:00.000Z`);
   if (Number.isNaN(dateObj.getTime()) || dateObj.toISOString().slice(0, 10) !== value) {
     return { error: `${fieldName} không phải ngày hợp lệ` };
+  }
+  if (value < MIN_SQL_DATE || value > MAX_SQL_DATE) {
+    return { error: `${fieldName} phải nằm trong khoảng từ ${MIN_SQL_DATE} đến ${MAX_SQL_DATE}` };
   }
   return { value, dateObj };
 }
@@ -164,8 +169,8 @@ async function getBestSellers(req, res, next) {
                         * CAST(ct.DonGia AS DECIMAL(18, 2))
                         * (CAST(1 AS DECIMAL(5, 4)) - hd.TyLeGiamGia)
                     ),
-                    0
-                ) AS DECIMAL(18, 0)
+                    2
+                ) AS DECIMAL(18, 2)
             ) AS DoanhThuSauGiam
         FROM #HD_Loc hd
         JOIN dbo.CT_HOA_DON_SP ct ON ct.MaHD = hd.MaHD
@@ -184,8 +189,8 @@ async function getBestSellers(req, res, next) {
                         CAST(dk.DonGia AS DECIMAL(18, 2))
                         * (CAST(1 AS DECIMAL(5, 4)) - hd.TyLeGiamGia)
                     ),
-                    0
-                ) AS DECIMAL(18, 0)
+                    2
+                ) AS DECIMAL(18, 2)
             ) AS DoanhThuSauGiam
         FROM #HD_Loc hd
         JOIN dbo.DANG_KY_GOI dk ON dk.MaHD = hd.MaHD

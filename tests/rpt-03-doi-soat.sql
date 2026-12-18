@@ -14,7 +14,7 @@ DECLARE @topN    INT         = 10;
 -- =============================================================================
 -- 1. ĐỐI SOÁT F33: SẢN PHẨM & GÓI BÁN CHẠY
 --    - Chỉ tính HOA_DON.TrangThai = N'Đã thanh toán', lọc theo NgayThanhToan
---    - ORDER BY số lượng giảm dần, làm tròn doanh thu DECIMAL(18, 0)
+--    - ORDER BY số lượng giảm dần, làm tròn doanh thu DECIMAL(18, 2) (khớp FN_N2_TongHoaDon)
 --    - Loại DANG_KY_GOI.TrangThai = N'Đã hủy'
 -- =============================================================================
 
@@ -31,8 +31,8 @@ SELECT TOP (@topN)
                 * CAST(ct.DonGia AS DECIMAL(18, 2))
                 * (CAST(1 AS DECIMAL(5, 4)) - hd.TyLeGiamGia)
             ),
-            0
-        ) AS DECIMAL(18, 0)
+            2
+        ) AS DECIMAL(18, 2)
     ) AS DoanhThuSauGiam
 FROM dbo.HOA_DON hd
 JOIN dbo.CT_HOA_DON_SP ct ON ct.MaHD = hd.MaHD
@@ -56,8 +56,8 @@ SELECT TOP (@topN)
                 CAST(dk.DonGia AS DECIMAL(18, 2))
                 * (CAST(1 AS DECIMAL(5, 4)) - hd.TyLeGiamGia)
             ),
-            0
-        ) AS DECIMAL(18, 0)
+            2
+        ) AS DECIMAL(18, 2)
     ) AS DoanhThuSauGiam
 FROM dbo.HOA_DON hd
 JOIN dbo.DANG_KY_GOI dk ON dk.MaHD = hd.MaHD
@@ -82,6 +82,17 @@ WHERE hd.MaCN = @MaCN
   AND hd.NgayLap >= @tuNgay
   AND hd.NgayLap < DATEADD(DAY, 1, @denNgay)
 GROUP BY hd.TrangThai;
+
+-- 1D. Kiểm chứng quy tắc làm tròn 2 chữ số thập phân (12.345đ giảm 12,34% = 10.821,63đ)
+SELECT
+    CAST(
+        ROUND(
+            CAST(1 AS DECIMAL(18, 2))
+            * CAST(12345 AS DECIMAL(18, 2))
+            * (CAST(1 AS DECIMAL(5, 4)) - CAST(0.1234 AS DECIMAL(5, 4))),
+            2
+        ) AS DECIMAL(18, 2)
+    ) AS KetQuaLamTron2ChuSo;
 
 -- =============================================================================
 -- 2. ĐỐI SOÁT F34: TỒN KHO THẤP (ĐANG BÁN & SoLuongTon <= SoLuongToiThieu)

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Button,
@@ -38,7 +38,7 @@ const { Title, Text } = Typography;
 
 const currencyFormatter = new Intl.NumberFormat('vi-VN', {
   minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
 
 function formatCurrency(value) {
@@ -83,6 +83,22 @@ export default function AnalyticsReportPage() {
   const [trainerLoading, setTrainerLoading] = useState(false);
   const [trainerError, setTrainerError] = useState('');
   const [trainerLatencyMs, setTrainerLatencyMs] = useState(null);
+
+  // Chống race condition cho cả 3 tab (AbortController + request ID tăng dần)
+  const bestAbortRef = useRef(null);
+  const bestReqIdRef = useRef(0);
+  const stockAbortRef = useRef(null);
+  const stockReqIdRef = useRef(0);
+  const trainerAbortRef = useRef(null);
+  const trainerReqIdRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      bestAbortRef.current?.abort();
+      stockAbortRef.current?.abort();
+      trainerAbortRef.current?.abort();
+    };
+  }, []);
 
   // Nạp danh sách chi nhánh cho Select
   useEffect(() => {
@@ -144,9 +160,17 @@ export default function AnalyticsReportPage() {
 
     const validTopN = Number(topN);
     if (!Number.isInteger(validTopN) || validTopN < 1 || validTopN > 50) {
+      bestAbortRef.current?.abort();
+      bestReqIdRef.current += 1;
+      setBestLoading(false);
       setBestError('topN phải là số nguyên từ 1 đến 50.');
       return;
     }
+
+    bestAbortRef.current?.abort();
+    const controller = new AbortController();
+    bestAbortRef.current = controller;
+    const reqId = ++bestReqIdRef.current;
 
     setBestLoading(true);
     setBestError('');
@@ -159,18 +183,25 @@ export default function AnalyticsReportPage() {
       if (targetMaCN) {
         params.MaCN = targetMaCN;
       }
-      const res = await api.get('/reports/best-sellers', { params });
+      const res = await api.get('/reports/best-sellers', {
+        params,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted || reqId !== bestReqIdRef.current) return;
       setBestData({
         sanPham: Array.isArray(res.data?.sanPham) ? res.data.sanPham : [],
         goi: Array.isArray(res.data?.goi) ? res.data.goi : [],
       });
       setBestLatencyMs(typeof res.latencyMs === 'number' ? res.latencyMs : null);
     } catch (err) {
+      if (controller.signal.aborted || reqId !== bestReqIdRef.current) return;
       setBestData({ sanPham: [], goi: [] });
       setBestLatencyMs(typeof err?.latencyMs === 'number' ? err.latencyMs : null);
       setBestError(err?.message || 'Không thể tải báo cáo bán chạy.');
     } finally {
-      setBestLoading(false);
+      if (!controller.signal.aborted && reqId === bestReqIdRef.current) {
+        setBestLoading(false);
+      }
     }
   }, [isChainManager, lockedMaCN, bestMaCN, bestRange, topN]);
 
@@ -179,20 +210,30 @@ export default function AnalyticsReportPage() {
     const targetMaCN = isChainManager ? stockMaCN : lockedMaCN;
     if (!targetMaCN) return;
 
+    stockAbortRef.current?.abort();
+    const controller = new AbortController();
+    stockAbortRef.current = controller;
+    const reqId = ++stockReqIdRef.current;
+
     setStockLoading(true);
     setStockError('');
     try {
       const res = await api.get('/reports/low-stock', {
         params: { MaCN: targetMaCN },
+        signal: controller.signal,
       });
+      if (controller.signal.aborted || reqId !== stockReqIdRef.current) return;
       setStockRows(Array.isArray(res.data) ? res.data : []);
       setStockLatencyMs(typeof res.latencyMs === 'number' ? res.latencyMs : null);
     } catch (err) {
+      if (controller.signal.aborted || reqId !== stockReqIdRef.current) return;
       setStockRows([]);
       setStockLatencyMs(typeof err?.latencyMs === 'number' ? err.latencyMs : null);
       setStockError(err?.message || 'Không thể tải báo cáo tồn kho thấp.');
     } finally {
-      setStockLoading(false);
+      if (!controller.signal.aborted && reqId === stockReqIdRef.current) {
+        setStockLoading(false);
+      }
     }
   }, [isChainManager, lockedMaCN, stockMaCN]);
 
@@ -201,6 +242,11 @@ export default function AnalyticsReportPage() {
     if (!trainerRange?.[0] || !trainerRange?.[1]) return;
     const targetMaCN = isChainManager ? trainerMaCN : lockedMaCN;
     if (!targetMaCN) return;
+
+    trainerAbortRef.current?.abort();
+    const controller = new AbortController();
+    trainerAbortRef.current = controller;
+    const reqId = ++trainerReqIdRef.current;
 
     setTrainerLoading(true);
     setTrainerError('');
@@ -214,15 +260,22 @@ export default function AnalyticsReportPage() {
       if (cleanMaHLV) {
         params.MaHLV = cleanMaHLV;
       }
-      const res = await api.get('/reports/trainer-performance', { params });
+      const res = await api.get('/reports/trainer-performance', {
+        params,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted || reqId !== trainerReqIdRef.current) return;
       setTrainerRows(Array.isArray(res.data) ? res.data : []);
       setTrainerLatencyMs(typeof res.latencyMs === 'number' ? res.latencyMs : null);
     } catch (err) {
+      if (controller.signal.aborted || reqId !== trainerReqIdRef.current) return;
       setTrainerRows([]);
       setTrainerLatencyMs(typeof err?.latencyMs === 'number' ? err.latencyMs : null);
       setTrainerError(err?.message || 'Không thể tải báo cáo hiệu suất HLV.');
     } finally {
-      setTrainerLoading(false);
+      if (!controller.signal.aborted && reqId === trainerReqIdRef.current) {
+        setTrainerLoading(false);
+      }
     }
   }, [isChainManager, lockedMaCN, trainerMaCN, trainerRange, trainerMaHLV]);
 
@@ -239,7 +292,10 @@ export default function AnalyticsReportPage() {
   const bestSummary = useMemo(() => {
     const productRevenue = bestData.sanPham.reduce((acc, item) => acc + Number(item.DoanhThuSauGiam || 0), 0);
     const packageRevenue = bestData.goi.reduce((acc, item) => acc + Number(item.DoanhThuSauGiam || 0), 0);
-    return { productRevenue, packageRevenue };
+    return {
+      productRevenue: Number(productRevenue.toFixed(2)),
+      packageRevenue: Number(packageRevenue.toFixed(2)),
+    };
   }, [bestData]);
 
   const stockSummary = useMemo(() => {
@@ -461,6 +517,7 @@ export default function AnalyticsReportPage() {
                 <Statistic
                   title={`Doanh thu sau giảm Top ${bestData.sanPham.length} Sản phẩm`}
                   value={bestSummary.productRevenue}
+                  precision={2}
                   prefix={<ShoppingOutlined />}
                   suffix="đ"
                 />
@@ -471,6 +528,7 @@ export default function AnalyticsReportPage() {
                 <Statistic
                   title={`Doanh thu sau giảm Top ${bestData.goi.length} Gói dịch vụ`}
                   value={bestSummary.packageRevenue}
+                  precision={2}
                   prefix={<DollarOutlined />}
                   suffix="đ"
                 />
