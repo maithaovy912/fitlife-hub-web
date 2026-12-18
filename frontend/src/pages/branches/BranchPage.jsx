@@ -70,7 +70,7 @@ export default function BranchPage() {
   const [error, setError] = useState('');
   const [editor, setEditor] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState('');
+  const [saveError, setSaveError] = useState(null);
   const [notice, holder] = message.useMessage();
 
   useEffect(() => {
@@ -91,14 +91,14 @@ export default function BranchPage() {
   }
 
   function openEditor(title, gate) {
-    setSaveError('');
+    setSaveError(null);
     setEditor({ title, gate });
   }
 
   async function save(values) {
     if (saving) return;
     setSaving(true);
-    setSaveError('');
+    setSaveError(null);
     try {
       const code = editor.gate?.maCua;
       const url = editor.gate ? path + '/gates' + (code ? '/' + encodeURIComponent(code) : '') : path;
@@ -108,7 +108,10 @@ export default function BranchPage() {
       setEditor(null);
       notice.success(result.message);
     } catch (err) {
-      setSaveError(err?.message || 'Không thể lưu thay đổi.');
+      setSaveError({
+        message: err?.message || 'Không thể lưu thay đổi.',
+        code: err?.data?.code,
+      });
     } finally {
       setSaving(false);
     }
@@ -185,8 +188,10 @@ export default function BranchPage() {
               <Input maxLength={100} placeholder="Ví dụ: Cổng vào khu tập" />
             </Form.Item>
           </> : <BranchFields />}
-          {saveError && <Alert showIcon type="error" message={saveError}
-            action={<Button size="small" onClick={reload}>Bỏ sửa và tải lại</Button>} />}
+          {saveError && <Alert showIcon type="error" message={saveError.message}
+            action={saveError.code === 'VERSION_CONFLICT' && (
+              <Button size="small" onClick={reload}>Bỏ sửa và tải lại</Button>
+            )} />}
         </Form>}
       </Drawer>
     </section>

@@ -2,8 +2,8 @@ const { createHash } = require('node:crypto');
 const { getPool, sql } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
 
-function fail(status, message) {
-  throw Object.assign(new Error(message), { status });
+function fail(status, message, data = null) {
+  throw Object.assign(new Error(message), { status, data });
 }
 
 function text(value, max) {
@@ -18,7 +18,9 @@ function validate(body, fields) {
       || Object.keys(body).some(key => key !== 'version' && !fields.includes(key))) {
     fail(400, 'Chỉ được gửi các trường cho phép chỉnh sửa.');
   }
-  if (!body.version) fail(400, 'Thiếu phiên bản dữ liệu. Vui lòng tải lại.');
+  if (typeof body.version !== 'string' || !body.version.trim()) {
+    fail(400, 'Phiên bản dữ liệu không hợp lệ.');
+  }
 }
 
 function validateBranch(body) {
@@ -124,7 +126,9 @@ function handle(validateInput, write, message, status = 200) {
       await tx.begin();
       let data = await load(tx, req.user, Boolean(write));
       if (write) {
-        if (req.body.version !== data.version) fail(409, 'Dữ liệu đã thay đổi. Hãy tải lại trước khi sửa.');
+        if (req.body.version !== data.version) {
+          fail(409, 'Dữ liệu đã thay đổi. Hãy tải lại trước khi sửa.', { code: 'VERSION_CONFLICT' });
+        }
         await write(tx, data, input, req.params.maCua);
         data = await load(tx, req.user, false);
       }
@@ -133,7 +137,7 @@ function handle(validateInput, write, message, status = 200) {
       return sendSuccess(req, res, data, message, status);
     } catch (err) {
       if (tx) await tx.rollback().catch(() => {});
-      if (err.status) return sendError(req, res, err.message, err.status);
+      if (err.status) return sendError(req, res, err.message, err.status, err.data);
       if ([2601, 2627].includes(err.number)) {
         return sendError(req, res, 'Địa chỉ, tiện ích hoặc mã cửa bị trùng.', 409);
       }

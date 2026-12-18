@@ -74,6 +74,15 @@ test('HR-01 trên SQL Server', { skip: !password && 'Thiếu AUTH_TEST_PASSWORD'
     await call(path + '/gates', 400, manager, 'POST', { ...gate, maCua: 'CN01-C1' });
     await call(path + '/gates', 400, manager, 'POST', { ...gate, tenThietBi: ' ' });
   });
+  await t.test('Từ chối version không phải chuỗi hoặc chỉ có khoảng trắng trước giao dịch', async () => {
+    const before = pool.transaction.mock.callCount();
+    for (const invalid of [undefined, null, '', '  ', 123, true, {}, []]) {
+      await call(path, 400, manager, 'PUT', { ...body, version: invalid });
+    }
+    await call(path + '/gates', 400, manager, 'POST', { ...gate, version: 1 });
+    await call(path + '/gates/' + gates[0].maCua, 400, manager, 'PUT', { ...gate, version: ' ' });
+    assert.equal(pool.transaction.mock.callCount(), before);
+  });
   await t.test('Đọc lại thông tin và tiện ích trong giao dịch, chặn bản cũ', async () => {
     const updated = await call(path, 200, manager, 'PUT', {
       ...body, gioMo: '06:12', gioDong: '21:45', sucChuaToiDa: 303, tienIch: [' Tủ đồ ', 'Yoga'],
@@ -84,9 +93,13 @@ test('HR-01 trên SQL Server', { skip: !password && 'Thiếu AUTH_TEST_PASSWORD'
     assert.deepEqual(updated.tienIch.sort(), ['Tủ đồ', 'Yoga']);
     assert.equal(updated.trangThai, original.trangThai);
     assert.notEqual(updated.version, version);
-    await call(path, 409, manager, 'PUT', { ...body, version: updated.version });
+    const conflict = await call(path, 409, manager, 'PUT', { ...body, version: updated.version });
+    assert.equal(conflict.code, 'VERSION_CONFLICT');
+  });
+  await t.test('Địa chỉ trùng trả 409 nhưng không báo xung đột phiên bản', async () => {
     const other = (await pool.request().query("SELECT DiaChi FROM dbo.CHI_NHANH WHERE MaCN='CN01'")).recordset[0];
-    await call(path, 409, manager, 'PUT', { ...body, diaChi: other.DiaChi });
+    const duplicate = await call(path, 409, manager, 'PUT', { ...body, diaChi: other.DiaChi });
+    assert.notEqual(duplicate?.code, 'VERSION_CONFLICT');
   });
   await t.test('Sinh mã và đổi tên cửa đúng chi nhánh', async () => {
     const created = await call(path + '/gates', 201, manager, 'POST', gate);
