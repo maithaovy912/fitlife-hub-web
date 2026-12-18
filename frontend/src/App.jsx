@@ -7,6 +7,8 @@ import DashboardPage from './pages/DashboardPage';
 import BranchPage from './pages/branches/BranchPage';
 import PtBookingsPage from './pages/pt/PtBookingsPage';
 import PtSessionsPage from './pages/pt/PtSessionsPage';
+import PosPage from './pages/pos/PosPage';
+import InvoicesPage from './pages/invoices/InvoicesPage';
 import PlaceholderPage from './pages/PlaceholderPage';
 import { ACCESS, hasAnyRole, ROLE } from './constants/roles';
 
@@ -118,12 +120,10 @@ export default function App() {
                 screenCode="SCR-61" title="Danh mục Sản phẩm & Tồn kho" functions="F26, F39" />
             } />
             <Route path="pos" element={
-              <Screen roles={ACCESS.pos}
-                screenCode="SCR-62" title="Lập Hóa đơn & Thanh toán (POS)" functions="F27, F28" />
+              <PrivateRoute roles={ACCESS.pos}><PosPage /></PrivateRoute>
             } />
             <Route path="invoices" element={
-              <Screen roles={ACCESS.invoices}
-                screenCode="SCR-63" title="Tra cứu & In lại Hóa đơn" functions="F29" />
+              <PrivateRoute roles={ACCESS.invoices}><InvoicesPage /></PrivateRoute>
             } />
 
             <Route path="reports/operations" element={<OperationsReport />} />
