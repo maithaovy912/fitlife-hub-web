@@ -7,6 +7,7 @@ import DashboardPage from './pages/DashboardPage';
 import BranchPage from './pages/branches/BranchPage';
 import PtBookingsPage from './pages/pt/PtBookingsPage';
 import PtSessionsPage from './pages/pt/PtSessionsPage';
+import InventoryPage from './pages/inventory/InventoryPage';
 import PlaceholderPage from './pages/PlaceholderPage';
 import { ACCESS, hasAnyRole, ROLE } from './constants/roles';
 
@@ -114,8 +115,7 @@ export default function App() {
             } />
 
             <Route path="inventory" element={
-              <Screen roles={ACCESS.inventory}
-                screenCode="SCR-61" title="Danh mục Sản phẩm & Tồn kho" functions="F26, F39" />
+              <PrivateRoute roles={ACCESS.inventory}><InventoryPage /></PrivateRoute>
             } />
             <Route path="pos" element={
               <Screen roles={ACCESS.pos}
