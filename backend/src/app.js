@@ -31,6 +31,7 @@ app.use('/api/branches', require('./routes/branch.routes'));
 
 app.use('/api/members', require('./routes/member.routes'));
 app.use('/api/pt', require('./routes/pt.routes'));
+app.use('/api/inventory', require('./routes/inventory.routes'));
 
 app.use((req, res) => {
   return sendError(req, res, `Không tìm thấy đường dẫn: ${req.method} ${req.originalUrl}`, 404);
