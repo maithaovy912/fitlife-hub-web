@@ -6,6 +6,7 @@ import LoginPage from './pages/auth/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import PtBookingsPage from './pages/pt/PtBookingsPage';
 import PtSessionsPage from './pages/pt/PtSessionsPage';
+import AnalyticsReportPage from './pages/reports/AnalyticsReportPage';
 import PlaceholderPage from './pages/PlaceholderPage';
 import { ACCESS, hasAnyRole, ROLE } from './constants/roles';
 
@@ -128,8 +129,7 @@ export default function App() {
 
             <Route path="reports/operations" element={<OperationsReport />} />
             <Route path="reports/analytics" element={
-              <Screen roles={ACCESS.reports}
-                screenCode="SCR-72" title="Top Gói/SP, Cảnh báo Kho & Hiệu suất HLV" functions="F33, F34, F35" />
+              <PrivateRoute roles={ACCESS.reports}><AnalyticsReportPage /></PrivateRoute>
             } />
           </Route>
 
