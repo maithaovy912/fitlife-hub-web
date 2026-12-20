@@ -1,0 +1,83 @@
+.login-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: #eef3fa;
+  color: #0e2340;
+}
+
+.login-panel {
+  width: min(940px, 100%);
+  min-height: 540px;
+  display: grid;
+  grid-template-columns: 44% 1fr;
+  border-radius: 22px;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 20px 60px #0f34651a;
+}
+
+.login-brand {
+  position: relative;
+  overflow: hidden;
+  padding: 44px;
+  color: white;
+  background: linear-gradient(145deg, #001a36 15%, #063777 74%, #1051a2);
+}
+
+.login-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.login-caption {
+  margin-top: 58px;
+  position: relative;
+  z-index: 1;
+}
+
+.login-caption span {
+  font-size: 12px;
+  color: #75efd4;
+  font-weight: 600;
+  letter-spacing: 2px;
+}
+
+.login-caption h2 {
+  font-size: clamp(30px, 3.6vw, 41px);
+  line-height: 1.18;
+  margin-top: 14px;
+  letter-spacing: -1px;
+}
+
+.login-track {
+  position: absolute;
+  bottom: -24px;
+  width: 100%;
+  left: 0;
+}
+
+.login-form {
+  padding: 48px clamp(36px, 5vw, 74px);
+  align-self: center;
+}
+
+.login-form h1 { font-size: 32px; letter-spacing: -.7px; }
+.login-form p { color: #576881; margin: 10px 0 32px; }
+.login-form .ant-form-item-label label { font-weight: 600; color: #183458; }
+.login-form .ant-input-prefix { color: #697c95; margin-right: 10px; }
+.login-form .ant-input-affix-wrapper, .login-form .ant-btn { min-height: 46px; }
+.login-form .ant-btn { font-weight: 600; margin-top: 4px; }
+
+@media (max-width: 740px) {
+  .login-page { padding: 16px; }
+  .login-panel { grid-template-columns: 1fr; max-width: 460px; min-height: 0; }
+  .login-caption, .login-track { display: none; }
+  .login-brand { padding: 24px; }
+  .login-form { padding: 32px 24px; }
+}
