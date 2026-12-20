@@ -301,7 +301,7 @@ export default function InventoryPage() {
     setProductModalErr(null);
     setProductModalOpen(false);
     setEditingProduct(null);
-    await fetchProducts();
+    await Promise.all([fetchProducts(), fetchStock()]);
   };
 
   const handleSaveProduct = async (values) => {

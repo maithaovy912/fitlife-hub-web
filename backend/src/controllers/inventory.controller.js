@@ -221,6 +221,9 @@ function handleControllerError(req, res, next, err) {
     if (sqlNum === 547) {
       return sendError(req, res, 'Dữ liệu không thỏa ràng buộc của cơ sở dữ liệu', 400);
     }
+    if (sqlNum === 1205) {
+      return sendError(req, res, 'Xung đột dữ liệu đồng thời, vui lòng thử lại', 409);
+    }
   }
   return next(err);
 }
