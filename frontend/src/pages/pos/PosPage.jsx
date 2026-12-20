@@ -91,9 +91,15 @@ export default function PosPage() {
   const [cartPackages, setCartPackages] = useState([]); // { maGoi, tenGoi, loaiGoi, gia, soLuong }
   const [discountPercent, setDiscountPercent] = useState(0); // 0..100 (vd 12.34 -> 0.1234)
 
-  // ---------- Hóa đơn chờ thanh toán (có thể chọn hóa đơn cũ để thu tiền) ----------
+  // ---------- Hóa đơn chờ thanh toán (phân trang server theo total) ----------
   const [pendingInvoices, setPendingInvoices] = useState([]);
+  const [pendingTotal, setPendingTotal] = useState(0);
+  const [pendingPage, setPendingPage] = useState(1);
+  const [pendingSize, setPendingSize] = useState(10);
   const [pendingLoading, setPendingLoading] = useState(false);
+  const [pendingError, setPendingError] = useState('');
+  const [pendingSearch, setPendingSearch] = useState({ maHD: '', sdt: '' });
+  const [appliedPendingSearch, setAppliedPendingSearch] = useState({ maHD: '', sdt: '' });
 
   // ---------- Trạng thái lập & thanh toán hóa đơn ----------
   const [activeInvoice, setActiveInvoice] = useState(null);
@@ -118,24 +124,51 @@ export default function PosPage() {
     }
   }, []);
 
-  const loadPendingInvoices = useCallback(async () => {
+  const clearMemberSelection = useCallback(() => {
+    setSelectedMember(null);
+    setMemberOptions([]);
+    setMemberKeyword('');
+  }, []);
+
+  const loadPendingInvoices = useCallback(async (pageOverride, sizeOverride, searchOverride) => {
     setPendingLoading(true);
+    setPendingError('');
     try {
-      const res = await api.get('/invoices', {
-        params: { trangThai: 'Chờ thanh toán', page: 1, size: 20 },
-      });
-      setPendingInvoices(res.data?.items || []);
-    } catch {
-      // Giữ im lặng nếu danh sách phụ chưa tải được
+      const page = pageOverride ?? pendingPage;
+      const size = sizeOverride ?? pendingSize;
+      const search = searchOverride ?? appliedPendingSearch;
+      const params = { trangThai: 'Chờ thanh toán', page, size };
+      if (user?.maCN) params.maCN = user.maCN;
+      if (search.maHD.trim()) params.maHD = search.maHD.trim();
+      if (search.sdt.trim()) params.sdt = search.sdt.trim();
+
+      const res = await api.get('/invoices', { params });
+      const items = res.data?.items || [];
+      const total = res.data?.total ?? 0;
+
+      if (items.length === 0 && page > 1 && total > 0) {
+        const lastValidPage = Math.max(1, Math.ceil(total / size));
+        setPendingPage(lastValidPage);
+        return;
+      }
+
+      setPendingInvoices(items);
+      setPendingTotal(total);
+      if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
+    } catch (err) {
+      setPendingError(err?.message || 'Không thể tải danh sách hóa đơn chờ thanh toán');
     } finally {
       setPendingLoading(false);
     }
-  }, []);
+  }, [pendingPage, pendingSize, appliedPendingSearch, user?.maCN]);
 
   useEffect(() => {
     loadCatalog();
+  }, [loadCatalog]);
+
+  useEffect(() => {
     loadPendingInvoices();
-  }, [loadCatalog, loadPendingInvoices]);
+  }, [loadPendingInvoices]);
 
   const handleSearchMember = async (kwOverride) => {
     const q = (kwOverride ?? memberKeyword).trim();
@@ -150,11 +183,16 @@ export default function PosPage() {
       setMemberOptions(items);
       if (items.length === 1) {
         setSelectedMember(items[0]);
-      } else if (items.length === 0) {
-        message.info('Không tìm thấy hội viên phù hợp');
+      } else {
+        setSelectedMember(null);
+        if (items.length === 0) {
+          message.info('Không tìm thấy hội viên phù hợp');
+        }
       }
       if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
     } catch (err) {
+      setMemberOptions([]);
+      setSelectedMember(null);
       message.error(err?.message || 'Không thể tìm kiếm hội viên');
     } finally {
       setMemberSearching(false);
@@ -180,6 +218,10 @@ export default function PosPage() {
       message.warning(`Sản phẩm ${prod.tenSP} đã hết tồn kho tại chi nhánh`);
       return;
     }
+    if (paymentResult) {
+      clearMemberSelection();
+      setDiscountPercent(0);
+    }
     setActiveInvoice(null);
     setPaymentResult(null);
     setActionError('');
@@ -200,6 +242,10 @@ export default function PosPage() {
     if (isSalesOnly) {
       message.error('Nhân viên bán hàng không có quyền bán gói dịch vụ');
       return;
+    }
+    if (paymentResult) {
+      clearMemberSelection();
+      setDiscountPercent(0);
     }
     setActiveInvoice(null);
     setPaymentResult(null);
@@ -261,7 +307,11 @@ export default function PosPage() {
       if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
       setActiveInvoice(res.data);
       message.success(`Đã lập hóa đơn ${res.data.maHD} (Chờ thanh toán · ${formatVnd(res.data.tongThanhToan)})`);
-      loadPendingInvoices();
+      if (pendingPage !== 1) {
+        setPendingPage(1);
+      } else {
+        loadPendingInvoices(1, pendingSize);
+      }
       return res.data;
     } catch (err) {
       const msg = err?.message || 'Không thể lập hóa đơn';
@@ -285,8 +335,10 @@ export default function PosPage() {
       if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
       setPaymentResult(res.data);
       setActiveInvoice((prev) => (prev ? { ...prev, ...res.data, trangThai: 'Đã thanh toán' } : res.data));
+      clearMemberSelection();
       setCartProducts([]);
       setCartPackages([]);
+      setDiscountPercent(0);
       message.success(`Thanh toán thành công hóa đơn ${maHD}!`);
       await Promise.all([loadCatalog(), loadPendingInvoices()]);
     } catch (err) {
@@ -309,6 +361,7 @@ export default function PosPage() {
     if (!maHD) return;
     setActionError('');
     setPaymentResult(null);
+    clearMemberSelection();
     try {
       const res = await api.get(`/invoices/${encodeURIComponent(maHD)}`);
       if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
@@ -320,12 +373,18 @@ export default function PosPage() {
   };
 
   const handleResetPos = () => {
+    clearMemberSelection();
     setCartProducts([]);
     setCartPackages([]);
     setDiscountPercent(0);
     setActiveInvoice(null);
     setPaymentResult(null);
     setActionError('');
+  };
+
+  const handlePendingSearch = () => {
+    setPendingPage(1);
+    setAppliedPendingSearch({ ...pendingSearch });
   };
 
   return (
@@ -367,7 +426,9 @@ export default function PosPage() {
               size="small"
               title={<Space><UserOutlined /><span>1. Chọn hội viên mua hàng</span></Space>}
               extra={selectedMember && (
-                <Tag color="blue">{selectedMember.maHV} · {selectedMember.tenHang} · {selectedMember.diemLoyalty} điểm</Tag>
+                <Tag color="blue" closable onClose={() => setSelectedMember(null)}>
+                  {selectedMember.maHV} · {selectedMember.tenHang} · {selectedMember.diemLoyalty} điểm
+                </Tag>
               )}
             >
               <Space direction="vertical" size="small" style={{ display: 'flex' }}>
@@ -391,12 +452,13 @@ export default function PosPage() {
 
                 {memberOptions.length > 0 && (
                   <Select
+                    allowClear
                     style={{ width: '100%' }}
                     placeholder="Chọn hội viên từ kết quả tìm kiếm"
                     value={selectedMember?.maHV}
                     onChange={(val) => {
-                      const found = memberOptions.find((m) => m.maHV === val);
-                      if (found) setSelectedMember(found);
+                      const found = val ? memberOptions.find((m) => m.maHV === val) : null;
+                      setSelectedMember(found || null);
                     }}
                     options={memberOptions.map((m) => ({
                       value: m.maHV,
@@ -578,34 +640,71 @@ export default function PosPage() {
                   {
                     key: 'pending',
                     label: (
-                      <Badge count={pendingInvoices.length} offset={[8, 0]} size="small">
+                      <Badge count={pendingTotal} overflowCount={9999} offset={[8, 0]} size="small">
                         <span>Hóa đơn chờ thanh toán</span>
                       </Badge>
                     ),
                     children: (
-                      <Table
-                        size="small"
-                        rowKey="maHD"
-                        loading={pendingLoading}
-                        dataSource={pendingInvoices}
-                        pagination={{ pageSize: 6, showSizeChanger: false }}
-                        locale={{ emptyText: <Empty description="Không có hóa đơn chờ thanh toán tại chi nhánh" /> }}
-                        columns={[
-                          { title: 'Mã HĐ', dataIndex: 'maHD', width: 145, render: (v) => <Text strong>{v}</Text> },
-                          { title: 'Hội viên', dataIndex: 'hoTen', render: (v, r) => `${v} (${r.maHV})` },
-                          { title: 'Tổng tiền', dataIndex: 'tongThanhToan', align: 'right', render: (v) => formatVnd(v) },
-                          {
-                            title: '',
-                            key: 'pick',
-                            width: 110,
-                            render: (_, r) => (
-                              <Button size="small" type="primary" onClick={() => handleLoadExistingPending(r.maHD)}>
-                                Thu tiền
-                              </Button>
-                            ),
-                          },
-                        ]}
-                      />
+                      <Space direction="vertical" size="small" style={{ display: 'flex' }}>
+                        <Space wrap>
+                          <Input
+                            allowClear
+                            placeholder="Tìm Mã HĐ (HD...)"
+                            value={pendingSearch.maHD}
+                            onChange={(e) => setPendingSearch((p) => ({ ...p, maHD: e.target.value }))}
+                            onPressEnter={handlePendingSearch}
+                            style={{ width: 175 }}
+                          />
+                          <Input
+                            allowClear
+                            placeholder="SĐT hội viên"
+                            value={pendingSearch.sdt}
+                            onChange={(e) => setPendingSearch((p) => ({ ...p, sdt: e.target.value }))}
+                            onPressEnter={handlePendingSearch}
+                            style={{ width: 140 }}
+                          />
+                          <Button type="primary" icon={<SearchOutlined />} onClick={handlePendingSearch}>
+                            Tìm hóa đơn chờ
+                          </Button>
+                        </Space>
+                        {pendingError && <Alert type="error" showIcon message={pendingError} />}
+                        <Table
+                          size="small"
+                          rowKey="maHD"
+                          loading={pendingLoading}
+                          dataSource={pendingInvoices}
+                          scroll={{ x: 560 }}
+                          pagination={{
+                            current: pendingPage,
+                            pageSize: pendingSize,
+                            total: pendingTotal,
+                            showSizeChanger: true,
+                            pageSizeOptions: [6, 10, 20, 50],
+                            showTotal: (cnt) => `${cnt} hóa đơn chờ`,
+                            onChange: (nextPage, nextSize) => {
+                              setPendingPage(nextSize !== pendingSize ? 1 : nextPage);
+                              setPendingSize(nextSize);
+                            },
+                          }}
+                          locale={{ emptyText: <Empty description="Không có hóa đơn chờ thanh toán tại chi nhánh" /> }}
+                          columns={[
+                            { title: 'Mã HĐ', dataIndex: 'maHD', width: 145, render: (v) => <Text strong>{v}</Text> },
+                            { title: 'Ngày lập', dataIndex: 'ngayLap', width: 145, render: (v) => formatDateTime(v) },
+                            { title: 'Hội viên', dataIndex: 'hoTen', render: (v, r) => `${v} (${r.maHV})` },
+                            { title: 'Tổng tiền', dataIndex: 'tongThanhToan', align: 'right', render: (v) => formatVnd(v) },
+                            {
+                              title: '',
+                              key: 'pick',
+                              width: 105,
+                              render: (_, r) => (
+                                <Button size="small" type="primary" onClick={() => handleLoadExistingPending(r.maHD)}>
+                                  Thu tiền
+                                </Button>
+                              ),
+                            },
+                          ]}
+                        />
+                      </Space>
                     ),
                   },
                 ]}

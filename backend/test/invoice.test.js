@@ -335,4 +335,21 @@ test('POS-01 API & Business Rules Verification (F27–F29)', async (t) => {
     assert.equal(paid.data.goi[0].trangThai, 'Đang hiệu lực');
     assert.equal(paid.data.tonKho[0].soLuongTon, 4);
   });
+
+  await t.test('F29 phân trang server hóa đơn chờ thanh toán (page/size/total)', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      await call('/invoices', 201, tokLT, 'POST', {
+        maHV: 'HV00000001',
+        tyLeGiamGia: 0,
+        sanPham: [{ maSP: 'SP_12345', soLuong: 1 }],
+      });
+    }
+    const page1 = await call('/invoices?trangThai=Ch%E1%BB%9D+thanh+to%C3%A1n&page=1&size=2', 200, tokLT);
+    assert.equal(page1.data.total, 3);
+    assert.equal(page1.data.items.length, 2);
+    const page2 = await call('/invoices?trangThai=Ch%E1%BB%9D+thanh+to%C3%A1n&page=2&size=2', 200, tokLT);
+    assert.equal(page2.data.total, 3);
+    assert.equal(page2.data.page, 2);
+    assert.equal(page2.data.items.length, 1);
+  });
 });
