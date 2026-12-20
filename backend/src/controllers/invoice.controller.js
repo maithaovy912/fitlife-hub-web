@@ -481,9 +481,15 @@ async function listInvoices(req, res, next) {
 
     const rawMaHV = pickField(req.query, 'maHV', 'MaHV');
     const maHV = typeof rawMaHV === 'string' && rawMaHV.trim() ? rawMaHV.trim() : null;
+    if (maHV && maHV.length > 10) {
+      return sendError(req, res, 'Mã hội viên không hợp lệ', 400);
+    }
 
     const rawSdt = pickField(req.query, 'sdt', 'SDT');
     const sdt = typeof rawSdt === 'string' && rawSdt.trim() ? rawSdt.trim() : null;
+    if (sdt && sdt.length > 10) {
+      return sendError(req, res, 'Số điện thoại không hợp lệ', 400);
+    }
 
     const rawTrangThai = pickField(req.query, 'trangThai', 'TrangThai');
     const trangThai = typeof rawTrangThai === 'string' && rawTrangThai.trim() ? rawTrangThai.trim() : null;

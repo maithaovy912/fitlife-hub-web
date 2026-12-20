@@ -351,5 +351,9 @@ test('POS-01 API & Business Rules Verification (F27–F29)', async (t) => {
     assert.equal(page2.data.total, 3);
     assert.equal(page2.data.page, 2);
     assert.equal(page2.data.items.length, 1);
+
+    // Từ chối maHV hoặc sdt vượt quá 10 ký tự -> 400
+    await call('/invoices?maHV=HV0000000001', 400, tokLT);
+    await call('/invoices?sdt=090123456789', 400, tokLT);
   });
 });

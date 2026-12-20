@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Alert,
@@ -109,6 +109,9 @@ export default function PosPage() {
   const [paying, setPaying] = useState(false);
   const [actionError, setActionError] = useState('');
 
+  const memberReqSeqRef = useRef(0);
+  const pendingReqSeqRef = useRef(0);
+
   const loadCatalog = useCallback(async () => {
     setCatalogLoading(true);
     setCatalogError('');
@@ -125,12 +128,15 @@ export default function PosPage() {
   }, []);
 
   const clearMemberSelection = useCallback(() => {
+    memberReqSeqRef.current += 1;
+    setMemberSearching(false);
     setSelectedMember(null);
     setMemberOptions([]);
     setMemberKeyword('');
   }, []);
 
   const loadPendingInvoices = useCallback(async (pageOverride, sizeOverride, searchOverride) => {
+    const reqId = ++pendingReqSeqRef.current;
     setPendingLoading(true);
     setPendingError('');
     try {
@@ -143,11 +149,17 @@ export default function PosPage() {
       if (search.sdt.trim()) params.sdt = search.sdt.trim();
 
       const res = await api.get('/invoices', { params });
+      if (reqId !== pendingReqSeqRef.current) return;
+
       const items = res.data?.items || [];
       const total = res.data?.total ?? 0;
 
-      if (items.length === 0 && page > 1 && total > 0) {
-        const lastValidPage = Math.max(1, Math.ceil(total / size));
+      if (items.length === 0 && page > 1) {
+        const lastValidPage = total > 0 ? Math.max(1, Math.ceil(total / size)) : 1;
+        if (total === 0) {
+          setPendingInvoices([]);
+          setPendingTotal(0);
+        }
         setPendingPage(lastValidPage);
         return;
       }
@@ -156,9 +168,12 @@ export default function PosPage() {
       setPendingTotal(total);
       if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
     } catch (err) {
+      if (reqId !== pendingReqSeqRef.current) return;
       setPendingError(err?.message || 'Không thể tải danh sách hóa đơn chờ thanh toán');
     } finally {
-      setPendingLoading(false);
+      if (reqId === pendingReqSeqRef.current) {
+        setPendingLoading(false);
+      }
     }
   }, [pendingPage, pendingSize, appliedPendingSearch, user?.maCN]);
 
@@ -176,9 +191,12 @@ export default function PosPage() {
       message.warning('Nhập mã hội viên, họ tên, SĐT hoặc CCCD để tìm');
       return;
     }
+    const reqId = ++memberReqSeqRef.current;
     setMemberSearching(true);
     try {
       const res = await api.get('/members/search', { params: { q, page: 1, size: 10 } });
+      if (reqId !== memberReqSeqRef.current) return;
+
       const items = res.data?.items || [];
       setMemberOptions(items);
       if (items.length === 1) {
@@ -191,11 +209,14 @@ export default function PosPage() {
       }
       if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
     } catch (err) {
+      if (reqId !== memberReqSeqRef.current) return;
       setMemberOptions([]);
       setSelectedMember(null);
       message.error(err?.message || 'Không thể tìm kiếm hội viên');
     } finally {
-      setMemberSearching(false);
+      if (reqId === memberReqSeqRef.current) {
+        setMemberSearching(false);
+      }
     }
   };
 
@@ -288,7 +309,7 @@ export default function PosPage() {
     };
   };
 
-  const handleCreateInvoice = async () => {
+  const handleCreateInvoice = async ({ skipPendingRefresh = false } = {}) => {
     if (creating || paying) return null;
     if (!selectedMember?.maHV) {
       setActionError('Vui lòng chọn hội viên trước khi lập hóa đơn');
@@ -306,11 +327,17 @@ export default function PosPage() {
       const res = await api.post('/invoices', buildCreatePayload());
       if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
       setActiveInvoice(res.data);
+      clearMemberSelection();
+      setCartProducts([]);
+      setCartPackages([]);
+      setDiscountPercent(0);
       message.success(`Đã lập hóa đơn ${res.data.maHD} (Chờ thanh toán · ${formatVnd(res.data.tongThanhToan)})`);
-      if (pendingPage !== 1) {
-        setPendingPage(1);
-      } else {
-        loadPendingInvoices(1, pendingSize);
+      if (!skipPendingRefresh) {
+        if (pendingPage !== 1) {
+          setPendingPage(1);
+        } else {
+          loadPendingInvoices(1, pendingSize);
+        }
       }
       return res.data;
     } catch (err) {
@@ -345,13 +372,14 @@ export default function PosPage() {
       const msg = err?.message || 'Thanh toán thất bại';
       setActionError(msg);
       message.error(msg);
+      loadPendingInvoices();
     } finally {
       setPaying(false);
     }
   };
 
   const handleCreateAndPay = async () => {
-    const created = await handleCreateInvoice();
+    const created = await handleCreateInvoice({ skipPendingRefresh: true });
     if (created?.maHD) {
       await handlePayInvoice(created);
     }
@@ -385,6 +413,13 @@ export default function PosPage() {
   const handlePendingSearch = () => {
     setPendingPage(1);
     setAppliedPendingSearch({ ...pendingSearch });
+  };
+
+  const handleResetPendingSearch = () => {
+    const empty = { maHD: '', sdt: '' };
+    setPendingSearch(empty);
+    setPendingPage(1);
+    setAppliedPendingSearch(empty);
   };
 
   return (
@@ -435,7 +470,7 @@ export default function PosPage() {
                 <Space.Compact style={{ width: '100%' }}>
                   <Input
                     allowClear
-                    placeholder="Nhập Mã HV, Họ tên, SĐT hoặc CCCD (vd: HV0000001)"
+                    placeholder="Nhập Mã HV, Họ tên, SĐT hoặc CCCD (vd: HV00000001)"
                     value={memberKeyword}
                     onChange={(e) => setMemberKeyword(e.target.value)}
                     onPressEnter={() => handleSearchMember()}
@@ -666,6 +701,11 @@ export default function PosPage() {
                           <Button type="primary" icon={<SearchOutlined />} onClick={handlePendingSearch}>
                             Tìm hóa đơn chờ
                           </Button>
+                          {(pendingSearch.maHD || pendingSearch.sdt || appliedPendingSearch.maHD || appliedPendingSearch.sdt) && (
+                            <Button onClick={handleResetPendingSearch}>
+                              Xóa lọc
+                            </Button>
+                          )}
                         </Space>
                         {pendingError && <Alert type="error" showIcon message={pendingError} />}
                         <Table
@@ -1025,7 +1065,7 @@ export default function PosPage() {
                       block
                       loading={creating}
                       disabled={paying}
-                      onClick={handleCreateInvoice}
+                      onClick={() => handleCreateInvoice()}
                     >
                       Lập hóa đơn (Chờ TT)
                     </Button>
