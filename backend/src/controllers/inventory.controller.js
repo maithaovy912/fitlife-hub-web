@@ -1,4 +1,5 @@
 // INV-01 – API Danh mục Sản phẩm & Tồn kho chi nhánh (F26, F39)
+const { createHash } = require('node:crypto');
 const { sql, getPool } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
 
@@ -12,6 +13,7 @@ const PRODUCT_TYPES = [
 const STOCK_STATUSES = ['Đang bán', 'Ngừng bán'];
 
 const PRODUCT_BODY_KEYS = new Set(['tenSP', 'TenSP', 'loaiSP', 'LoaiSP', 'giaBan', 'GiaBan']);
+const PRODUCT_UPDATE_KEYS = new Set([...PRODUCT_BODY_KEYS, 'version', 'Version']);
 const STOCK_CREATE_KEYS = new Set([
   'maCN', 'MaCN', 'maSP', 'MaSP',
   'soLuongTon', 'SoLuongTon',
@@ -24,6 +26,7 @@ const STOCK_PATCH_KEYS = new Set([
   'soLuongToiThieu', 'SoLuongToiThieu',
   'soLuongToiDa', 'SoLuongToiDa',
   'trangThai', 'TrangThai',
+  'version', 'Version',
 ]);
 
 function createHttpError(statusCode, message, data = null) {
@@ -113,9 +116,9 @@ function parseIntegerField(val, fieldName, { min = 0, max = 2147483647 } = {}) {
   return num;
 }
 
-function validateProductPayload(body) {
+function validateProductPayload(body, allowedKeys = PRODUCT_BODY_KEYS) {
   ensureObjectBody(body);
-  checkAllowedKeys(body, PRODUCT_BODY_KEYS);
+  checkAllowedKeys(body, allowedKeys);
 
   const rawTen = pickField(body, 'tenSP', 'TenSP');
   const rawLoai = pickField(body, 'loaiSP', 'LoaiSP');
@@ -136,6 +139,67 @@ function validateProductPayload(body) {
 
   const giaBan = parseIntegerField(rawGia, 'giaBan', { min: 1, max: 999999999999999 });
   return { tenSP, loaiSP, giaBan };
+}
+
+function buildVersionHash(payload) {
+  return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+}
+
+function buildProductVersion(row) {
+  return buildVersionHash({
+    maSP: row.MaSP,
+    tenSP: row.TenSP,
+    loaiSP: row.LoaiSP,
+    giaBan: Number(row.GiaBan),
+  });
+}
+
+function buildStockVersion(row) {
+  return buildVersionHash({
+    maCN: row.MaCN,
+    maSP: row.MaSP,
+    soLuongTon: row.SoLuongTon,
+    soLuongToiThieu: row.SoLuongToiThieu,
+    soLuongToiDa: row.SoLuongToiDa,
+    trangThai: row.TrangThai,
+    thoiDiemCapNhat: formatSqlDateTime(row.ThoiDiemCapNhat),
+  });
+}
+
+function requireVersionField(body) {
+  const raw = pickField(body, 'version', 'Version');
+  if (typeof raw !== 'string' || !raw.trim()) {
+    throw createHttpError(400, 'Phiên bản dữ liệu không hợp lệ.');
+  }
+  return raw;
+}
+
+function formatProductDto(row) {
+  return {
+    maSP: row.MaSP,
+    tenSP: row.TenSP,
+    loaiSP: row.LoaiSP,
+    giaBan: Number(row.GiaBan),
+    version: buildProductVersion(row),
+  };
+}
+
+function formatStockDto(row) {
+  return {
+    maCN: row.MaCN,
+    ...(row.TenCN !== undefined ? { tenCN: row.TenCN } : {}),
+    maSP: row.MaSP,
+    ...(row.TenSP !== undefined ? { tenSP: row.TenSP } : {}),
+    ...(row.LoaiSP !== undefined ? { loaiSP: row.LoaiSP } : {}),
+    ...(row.GiaBan !== undefined ? { giaBan: Number(row.GiaBan) } : {}),
+    soLuongTon: row.SoLuongTon,
+    soLuongToiThieu: row.SoLuongToiThieu,
+    soLuongToiDa: row.SoLuongToiDa,
+    thoiDiemCapNhat: formatSqlDateTime(row.ThoiDiemCapNhat),
+    trangThai: row.TrangThai,
+    sapHetHang: row.TrangThai === 'Đang bán' && row.SoLuongTon <= row.SoLuongToiThieu,
+    version: buildStockVersion(row),
+  };
 }
 
 function handleControllerError(req, res, next, err) {
@@ -212,12 +276,7 @@ async function listProducts(req, res, next) {
       buildReq().query(`SELECT COUNT(*) AS Total FROM dbo.SAN_PHAM ${whereClause}`),
     ]);
 
-    const items = (rowsRes.recordset || []).map((r) => ({
-      maSP: r.MaSP,
-      tenSP: r.TenSP,
-      loaiSP: r.LoaiSP,
-      giaBan: Number(r.GiaBan),
-    }));
+    const items = (rowsRes.recordset || []).map(formatProductDto);
     const total = countRes.recordset?.[0]?.Total ?? 0;
 
     return sendSuccess(req, res, { items, total, page, size }, 'Lấy danh mục sản phẩm thành công');
@@ -265,29 +324,48 @@ async function createProduct(req, res, next) {
     tx = null;
 
     const created = insertRes.recordset[0];
-    return sendSuccess(req, res, {
-      maSP: created.MaSP,
-      tenSP: created.TenSP,
-      loaiSP: created.LoaiSP,
-      giaBan: Number(created.GiaBan),
-    }, 'Thêm sản phẩm thành công', 201);
+    return sendSuccess(req, res, formatProductDto(created), 'Thêm sản phẩm thành công', 201);
   } catch (err) {
     if (tx) await tx.rollback().catch(() => {});
     return handleControllerError(req, res, next, err);
   }
 }
 
-// F26 (PUT): Cập nhật thông tin sản phẩm (Chỉ Quản lý chi nhánh)
+// F26 (PUT): Cập nhật thông tin sản phẩm (Chỉ Quản lý chi nhánh, có kiểm tra version)
 async function updateProduct(req, res, next) {
+  let tx;
   try {
     const maSP = String(req.params.maSP || '').trim();
     if (!maSP || maSP.length > 10) {
       return sendError(req, res, 'Mã sản phẩm không hợp lệ', 400);
     }
 
-    const { tenSP, loaiSP, giaBan } = validateProductPayload(req.body);
+    const { tenSP, loaiSP, giaBan } = validateProductPayload(req.body, PRODUCT_UPDATE_KEYS);
+    const clientVersion = requireVersionField(req.body);
+
     const pool = await getPool();
-    const updateRes = await pool.request()
+    tx = new sql.Transaction(pool);
+    await tx.begin();
+
+    const currentRes = await new sql.Request(tx)
+      .input('MaSP', sql.VarChar(10), maSP)
+      .query(`
+        SELECT MaSP, TenSP, LoaiSP, GiaBan
+        FROM dbo.SAN_PHAM WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaSP = @MaSP
+      `);
+
+    const current = currentRes.recordset?.[0];
+    if (!current) {
+      throw createHttpError(404, 'Không tìm thấy sản phẩm');
+    }
+    if (clientVersion !== buildProductVersion(current)) {
+      throw createHttpError(409, 'Dữ liệu sản phẩm đã thay đổi. Hãy tải lại trước khi sửa.', {
+        code: 'VERSION_CONFLICT',
+      });
+    }
+
+    const updateRes = await new sql.Request(tx)
       .input('MaSP', sql.VarChar(10), maSP)
       .input('TenSP', sql.NVarChar(100), tenSP)
       .input('LoaiSP', sql.NVarChar(25), loaiSP)
@@ -301,18 +379,13 @@ async function updateProduct(req, res, next) {
         WHERE MaSP = @MaSP
       `);
 
-    const updated = updateRes.recordset?.[0];
-    if (!updated) {
-      return sendError(req, res, 'Không tìm thấy sản phẩm', 404);
-    }
+    await tx.commit();
+    tx = null;
 
-    return sendSuccess(req, res, {
-      maSP: updated.MaSP,
-      tenSP: updated.TenSP,
-      loaiSP: updated.LoaiSP,
-      giaBan: Number(updated.GiaBan),
-    }, 'Cập nhật sản phẩm thành công');
+    const updated = updateRes.recordset[0];
+    return sendSuccess(req, res, formatProductDto(updated), 'Cập nhật sản phẩm thành công');
   } catch (err) {
+    if (tx) await tx.rollback().catch(() => {});
     return handleControllerError(req, res, next, err);
   }
 }
@@ -406,20 +479,7 @@ async function listStock(req, res, next) {
         `),
     ]);
 
-    const items = (rowsRes.recordset || []).map((row) => ({
-      maCN: row.MaCN,
-      tenCN: row.TenCN,
-      maSP: row.MaSP,
-      tenSP: row.TenSP,
-      loaiSP: row.LoaiSP,
-      giaBan: Number(row.GiaBan),
-      soLuongTon: row.SoLuongTon,
-      soLuongToiThieu: row.SoLuongToiThieu,
-      soLuongToiDa: row.SoLuongToiDa,
-      thoiDiemCapNhat: formatSqlDateTime(row.ThoiDiemCapNhat),
-      trangThai: row.TrangThai,
-      sapHetHang: row.TrangThai === 'Đang bán' && row.SoLuongTon <= row.SoLuongToiThieu,
-    }));
+    const items = (rowsRes.recordset || []).map(formatStockDto);
 
     const summaryRow = summaryRes.recordset?.[0] || {};
     return sendSuccess(req, res, {
@@ -503,16 +563,7 @@ async function createBranchStock(req, res, next) {
     tx = null;
 
     const row = insertRes.recordset[0];
-    return sendSuccess(req, res, {
-      maCN: row.MaCN,
-      maSP: row.MaSP,
-      soLuongTon: row.SoLuongTon,
-      soLuongToiThieu: row.SoLuongToiThieu,
-      soLuongToiDa: row.SoLuongToiDa,
-      trangThai: row.TrangThai,
-      thoiDiemCapNhat: formatSqlDateTime(row.ThoiDiemCapNhat),
-      sapHetHang: row.TrangThai === 'Đang bán' && row.SoLuongTon <= row.SoLuongToiThieu,
-    }, 'Đã thêm sản phẩm vào tồn kho chi nhánh', 201);
+    return sendSuccess(req, res, formatStockDto(row), 'Đã thêm sản phẩm vào tồn kho chi nhánh', 201);
   } catch (err) {
     if (tx) await tx.rollback().catch(() => {});
     return handleControllerError(req, res, next, err);
@@ -551,6 +602,7 @@ async function updateStock(req, res, next) {
       }
       patchStatus = rawTrangThai.trim();
     }
+    const clientVersion = requireVersionField(req.body);
 
     const pool = await getPool();
     tx = new sql.Transaction(pool);
@@ -560,7 +612,7 @@ async function updateStock(req, res, next) {
       .input('MaCN', sql.VarChar(10), targetMaCN)
       .input('MaSP', sql.VarChar(10), maSP)
       .query(`
-        SELECT MaCN, MaSP, SoLuongTon, SoLuongToiThieu, SoLuongToiDa, TrangThai
+        SELECT MaCN, MaSP, SoLuongTon, SoLuongToiThieu, SoLuongToiDa, TrangThai, ThoiDiemCapNhat
         FROM dbo.TON_KHO WITH (UPDLOCK, HOLDLOCK)
         WHERE MaCN = @MaCN AND MaSP = @MaSP
       `);
@@ -568,6 +620,13 @@ async function updateStock(req, res, next) {
     const current = currentRes.recordset?.[0];
     if (!current) {
       throw createHttpError(404, 'Không tìm thấy mặt hàng này trong tồn kho chi nhánh');
+    }
+    if (clientVersion !== buildStockVersion(current)) {
+      throw createHttpError(
+        409,
+        'Dữ liệu tồn kho đã thay đổi (có thể vừa phát sinh bán hàng hoặc cập nhật khác). Hãy tải lại trước khi sửa.',
+        { code: 'VERSION_CONFLICT' }
+      );
     }
 
     const newTon = patchTon ?? current.SoLuongTon;
@@ -606,16 +665,7 @@ async function updateStock(req, res, next) {
     tx = null;
 
     const updated = updateRes.recordset[0];
-    return sendSuccess(req, res, {
-      maCN: updated.MaCN,
-      maSP: updated.MaSP,
-      soLuongTon: updated.SoLuongTon,
-      soLuongToiThieu: updated.SoLuongToiThieu,
-      soLuongToiDa: updated.SoLuongToiDa,
-      trangThai: updated.TrangThai,
-      thoiDiemCapNhat: formatSqlDateTime(updated.ThoiDiemCapNhat),
-      sapHetHang: updated.TrangThai === 'Đang bán' && updated.SoLuongTon <= updated.SoLuongToiThieu,
-    }, 'Cập nhật tồn kho thành công');
+    return sendSuccess(req, res, formatStockDto(updated), 'Cập nhật tồn kho thành công');
   } catch (err) {
     if (tx) await tx.rollback().catch(() => {});
     return handleControllerError(req, res, next, err);

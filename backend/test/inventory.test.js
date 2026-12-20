@@ -42,7 +42,7 @@ function createFakePool() {
     },
     {
       MaCN: 'CN01', TenCN: 'FitLife Q1', MaSP: 'SP_12345', TenSP: 'Mẫu Test 12.345',
-      LoaiSP: 'Phụ kiện khác', GiaBan: 12345, SoLuongTon: 50, SoLuongToiThieu: 5,
+      LoaiSP: 'Phụ kiện khác', GiaBan: 12345, SoLuongTon: 152, SoLuongToiThieu: 5,
       SoLuongToiDa: 200, ThoiDiemCapNhat: new Date(Date.UTC(2026, 11, 18, 10, 0, 0)), TrangThai: 'Đang bán',
     },
   ];
@@ -60,6 +60,11 @@ function createFakePool() {
           const u = USERS[inputs.maNV];
           return { recordset: u ? [{ ...u }] : [] };
         }
+        // F26 PUT /products/:maSP (check lock select before paginated list, avoid matching LastNumber)
+        if (!sqlText.includes('AS LastNumber') && sqlText.includes('FROM dbo.SAN_PHAM WITH (UPDLOCK, HOLDLOCK)')) {
+          const found = products.find((p) => p.MaSP === inputs.MaSP);
+          return { recordset: found ? [{ ...found }] : [] };
+        }
         // F26 GET /products
         if (sqlText.includes('FROM dbo.SAN_PHAM') && sqlText.includes('SELECT COUNT(*) AS Total')) {
           const filtered = products.filter((p) => {
@@ -72,7 +77,7 @@ function createFakePool() {
           });
           return { recordset: [{ Total: filtered.length }] };
         }
-        if (sqlText.includes('SELECT MaSP, TenSP, LoaiSP, GiaBan') && sqlText.includes('FROM dbo.SAN_PHAM')) {
+        if (sqlText.includes('SELECT MaSP, TenSP, LoaiSP, GiaBan') && sqlText.includes('FROM dbo.SAN_PHAM') && sqlText.includes('OFFSET @Offset ROWS')) {
           const filtered = products.filter((p) => {
             if (inputs.LoaiSP && p.LoaiSP !== inputs.LoaiSP) return false;
             if (inputs.QPattern) {
@@ -101,7 +106,6 @@ function createFakePool() {
           products.push(row);
           return { recordset: [row], rowsAffected: [1] };
         }
-        // F26 PUT /products/:maSP
         if (sqlText.includes('UPDATE dbo.SAN_PHAM')) {
           const found = products.find((p) => p.MaSP === inputs.MaSP);
           if (!found) return { recordset: [], rowsAffected: [0] };
@@ -190,9 +194,19 @@ function createFakePool() {
     };
   }
 
+  let txBegins = 0;
+  function simulatePosDeduction(maCN, maSP, qty) {
+    const found = stocks.find((s) => s.MaCN === maCN && s.MaSP === maSP);
+    found.SoLuongTon -= qty;
+    found.ThoiDiemCapNhat = new Date(found.ThoiDiemCapNhat.getTime() + 5000);
+  }
+
   return {
     request: createRequest,
     Transaction: null,
+    getTxCount: () => txBegins,
+    bumpTx: () => { txBegins += 1; },
+    simulatePosDeduction,
   };
 }
 
@@ -205,7 +219,7 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
   const OrigReq = db.sql.Request;
   db.sql.Transaction = class MockTx {
     constructor(pool) { this.pool = pool; }
-    async begin() {}
+    async begin() { this.pool.bumpTx?.(); }
     async commit() {}
     async rollback() {}
   };
@@ -288,52 +302,127 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
       giaBan: 0,
     });
 
-    // PUT cập nhật & 404
+    // PUT cập nhật kiểm tra version, xung đột 409, trùng tên 409 (không báo VERSION_CONFLICT) & 404
+    const sp002Version = created.data.version;
+    assert.equal(typeof sp002Version, 'string');
     const updated = await call('/inventory/products/SP002', 200, tokQL, 'PUT', {
       tenSP: 'Bình nước FitLife 1L',
       loaiSP: 'Bình nước',
       giaBan: 310000,
+      version: sp002Version,
     });
     assert.equal(updated.data.giaBan, 310000);
+    assert.notEqual(updated.data.version, sp002Version);
+
+    // Dùng version cũ -> 409 VERSION_CONFLICT
+    const prodConflict = await call('/inventory/products/SP002', 409, tokQL, 'PUT', {
+      tenSP: 'Bình nước FitLife 1L',
+      loaiSP: 'Bình nước',
+      giaBan: 320000,
+      version: sp002Version,
+    });
+    assert.equal(prodConflict.data?.code, 'VERSION_CONFLICT');
+
+    // Trùng tên -> 409 nhưng không báo VERSION_CONFLICT
+    const prodDup = await call('/inventory/products/SP002', 409, tokQL, 'PUT', {
+      tenSP: 'Whey Isolate 2lbs',
+      loaiSP: 'Bình nước',
+      giaBan: 310000,
+      version: updated.data.version,
+    });
+    assert.notEqual(prodDup.data?.code, 'VERSION_CONFLICT');
+
     await call('/inventory/products/SP999999', 404, tokQL, 'PUT', {
       tenSP: 'Không có',
       loaiSP: 'Bình nước',
       giaBan: 100000,
+      version: sp002Version,
     });
   });
 
-  await t.test('F39 Tồn kho chi nhánh (lọc tồn thấp, khóa chi nhánh, validate Min/Max)', async () => {
+  await t.test('Từ chối version không phải chuỗi hoặc chỉ có khoảng trắng trước giao dịch', async () => {
+    const before = fakePool.getTxCount();
+    for (const invalid of [undefined, null, '', '  ', 123, true, {}, []]) {
+      await call('/inventory/products/SP001', 400, tokQL, 'PUT', {
+        tenSP: 'Whey Isolate 2lbs',
+        loaiSP: 'Thực phẩm bổ sung',
+        giaBan: 990000,
+        version: invalid,
+      });
+      await call('/inventory/stock/CN01/SP001', 400, tokBH, 'PATCH', {
+        soLuongToiThieu: 12,
+        version: invalid,
+      });
+    }
+    assert.equal(fakePool.getTxCount(), before);
+  });
+
+  await t.test('F39 Tồn kho chi nhánh (lọc tồn thấp, khóa chi nhánh, partial PATCH & version)', async () => {
     // Khác chi nhánh -> 403
     await call('/inventory/stock?maCN=CN02', 403, tokBH);
-    await call('/inventory/stock/CN02/SP001', 403, tokBH, 'PATCH', { soLuongTon: 10 });
+    await call('/inventory/stock/CN02/SP001', 403, tokBH, 'PATCH', { soLuongTon: 10, version: 'v1' });
 
     // Lọc lowStockOnly=true -> chỉ trả SP001 (4 <= 10)
     const low = await call('/inventory/stock?lowStockOnly=true', 200, tokBH);
     assert.equal(low.data.total, 1);
     assert.equal(low.data.items[0].maSP, 'SP001');
     assert.equal(low.data.items[0].sapHetHang, true);
+    const sp001Version = low.data.items[0].version;
 
     // Cho phép vẫn đổi trạng thái hoặc tăng nhẹ khi đang dưới Min (newTon=6 < 10 <= Max=100)
     const partialRestock = await call('/inventory/stock/CN01/SP001', 200, tokBH, 'PATCH', {
       soLuongTon: 6,
       trangThai: 'Ngừng bán',
+      version: sp001Version,
     });
     assert.equal(partialRestock.data.soLuongTon, 6);
     assert.equal(partialRestock.data.trangThai, 'Ngừng bán');
+    assert.notEqual(partialRestock.data.version, sp001Version);
 
     // Không tồn tại (CN01, SP999) -> 404
-    await call('/inventory/stock/CN01/SP999', 404, tokBH, 'PATCH', { soLuongTon: 10 });
+    await call('/inventory/stock/CN01/SP999', 404, tokBH, 'PATCH', {
+      soLuongTon: 10,
+      version: sp001Version,
+    });
 
     // Vượt Max -> 400
-    await call('/inventory/stock/CN01/SP001', 400, tokBH, 'PATCH', { soLuongTon: 101 });
+    await call('/inventory/stock/CN01/SP001', 400, tokBH, 'PATCH', {
+      soLuongTon: 101,
+      version: partialRestock.data.version,
+    });
 
-    // Khởi tạo SP002 vào kho CN01 -> 201, gọi lại -> 409
-    await call('/inventory/stock', 201, tokBH, 'POST', {
+    // Mô phỏng ca POS bán trừ tồn kho 152 -> 150 trong lúc đang mở form chỉnh ngưỡng tối thiểu
+    const beforePos = await call('/inventory/stock?q=SP_12345', 200, tokBH);
+    const row12345 = beforePos.data.items[0];
+    assert.equal(row12345.soLuongTon, 152);
+    fakePool.simulatePosDeduction('CN01', 'SP_12345', 2);
+
+    // Gửi PATCH chỉ đổi ngưỡng tối thiểu với version cũ trước khi POS bán -> 409 VERSION_CONFLICT
+    const stockConflict = await call('/inventory/stock/CN01/SP_12345', 409, tokBH, 'PATCH', {
+      soLuongToiThieu: 12,
+      version: row12345.version,
+    });
+    assert.equal(stockConflict.data?.code, 'VERSION_CONFLICT');
+
+    // Tải lại bản mới (tồn còn 150) và chỉ gửi trường thay đổi (soLuongToiThieu) -> giữ nguyên 150
+    const afterPos = await call('/inventory/stock?q=SP_12345', 200, tokBH);
+    const freshRow = afterPos.data.items[0];
+    assert.equal(freshRow.soLuongTon, 150);
+    const patchedMin = await call('/inventory/stock/CN01/SP_12345', 200, tokBH, 'PATCH', {
+      soLuongToiThieu: 12,
+      version: freshRow.version,
+    });
+    assert.equal(patchedMin.data.soLuongTon, 150);
+    assert.equal(patchedMin.data.soLuongToiThieu, 12);
+
+    // Khởi tạo SP002 vào kho CN01 -> 201 (có trả version), gọi lại -> 409
+    const initRes = await call('/inventory/stock', 201, tokBH, 'POST', {
       maSP: 'SP002',
       soLuongTon: 25,
       soLuongToiThieu: 5,
       soLuongToiDa: 100,
     });
+    assert.equal(typeof initRes.data.version, 'string');
     await call('/inventory/stock', 409, tokBH, 'POST', {
       maSP: 'SP002',
       soLuongTon: 25,

@@ -98,7 +98,7 @@ export default function InventoryPage() {
   // Modal chỉnh tồn kho (PATCH /api/inventory/stock/:maCN/:maSP)
   const [editStockTarget, setEditStockTarget] = useState(null);
   const [stockSaving, setStockSaving] = useState(false);
-  const [stockModalErr, setStockModalErr] = useState('');
+  const [stockModalErr, setStockModalErr] = useState(null);
   const [stockForm] = Form.useForm();
 
   // Modal nhập sản phẩm danh mục vào tồn kho CN (POST /api/inventory/stock)
@@ -119,7 +119,7 @@ export default function InventoryPage() {
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [productSaving, setProductSaving] = useState(false);
-  const [productModalErr, setProductModalErr] = useState('');
+  const [productModalErr, setProductModalErr] = useState(null);
   const [initOnCreate, setInitOnCreate] = useState(true);
   const [productForm] = Form.useForm();
 
@@ -179,7 +179,7 @@ export default function InventoryPage() {
   const stockCodeSet = useMemo(() => new Set(stockItems.map((s) => s.maSP)), [stockItems]);
 
   const openEditStock = (record) => {
-    setStockModalErr('');
+    setStockModalErr(null);
     setEditStockTarget(record);
     stockForm.resetFields();
     stockForm.setFieldsValue({
@@ -190,26 +190,44 @@ export default function InventoryPage() {
     });
   };
 
+  const handleReloadAfterStockConflict = async () => {
+    setStockModalErr(null);
+    setEditStockTarget(null);
+    await fetchStock();
+  };
+
   const handleSaveStock = async (values) => {
     if (!editStockTarget || stockSaving) return;
+
+    const patchPayload = {};
+    if (values.soLuongTon !== editStockTarget.soLuongTon) patchPayload.soLuongTon = values.soLuongTon;
+    if (values.soLuongToiThieu !== editStockTarget.soLuongToiThieu) patchPayload.soLuongToiThieu = values.soLuongToiThieu;
+    if (values.soLuongToiDa !== editStockTarget.soLuongToiDa) patchPayload.soLuongToiDa = values.soLuongToiDa;
+    if (values.trangThai !== editStockTarget.trangThai) patchPayload.trangThai = values.trangThai;
+
+    if (Object.keys(patchPayload).length === 0) {
+      message.info('Không có thay đổi nào để lưu');
+      setEditStockTarget(null);
+      return;
+    }
+
+    patchPayload.version = editStockTarget.version;
     setStockSaving(true);
-    setStockModalErr('');
+    setStockModalErr(null);
     try {
       const res = await api.patch(
         `/inventory/stock/${encodeURIComponent(editStockTarget.maCN)}/${encodeURIComponent(editStockTarget.maSP)}`,
-        {
-          soLuongTon: values.soLuongTon,
-          soLuongToiThieu: values.soLuongToiThieu,
-          soLuongToiDa: values.soLuongToiDa,
-          trangThai: values.trangThai,
-        }
+        patchPayload
       );
       if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
-      message.success(`Đã cập nhật tồn kho ${editStockTarget.maSP} (${res.data?.soLuongTon ?? values.soLuongTon})`);
+      message.success(`Đã cập nhật tồn kho ${editStockTarget.maSP} (${res.data?.soLuongTon ?? editStockTarget.soLuongTon})`);
       setEditStockTarget(null);
       await fetchStock();
     } catch (err) {
-      setStockModalErr(err?.message || 'Không thể cập nhật tồn kho');
+      setStockModalErr({
+        message: err?.message || 'Không thể cập nhật tồn kho',
+        code: err?.data?.code,
+      });
     } finally {
       setStockSaving(false);
     }
@@ -254,7 +272,7 @@ export default function InventoryPage() {
 
   const openCreateProductModal = () => {
     setEditingProduct(null);
-    setProductModalErr('');
+    setProductModalErr(null);
     setInitOnCreate(true);
     productForm.resetFields();
     productForm.setFieldsValue({
@@ -268,7 +286,7 @@ export default function InventoryPage() {
 
   const openEditProductModal = (record) => {
     setEditingProduct(record);
-    setProductModalErr('');
+    setProductModalErr(null);
     setInitOnCreate(false);
     productForm.resetFields();
     productForm.setFieldsValue({
@@ -279,22 +297,42 @@ export default function InventoryPage() {
     setProductModalOpen(true);
   };
 
+  const handleReloadAfterProductConflict = async () => {
+    setProductModalErr(null);
+    setProductModalOpen(false);
+    setEditingProduct(null);
+    await fetchProducts();
+  };
+
   const handleSaveProduct = async (values) => {
     if (productSaving) return;
+    const cleanName = values.tenSP.trim();
+    if (
+      editingProduct
+      && cleanName === editingProduct.tenSP
+      && values.loaiSP === editingProduct.loaiSP
+      && values.giaBan === editingProduct.giaBan
+    ) {
+      message.info('Không có thay đổi nào để lưu');
+      setProductModalOpen(false);
+      return;
+    }
+
     setProductSaving(true);
-    setProductModalErr('');
+    setProductModalErr(null);
     try {
       if (editingProduct) {
         const res = await api.put(`/inventory/products/${encodeURIComponent(editingProduct.maSP)}`, {
-          tenSP: values.tenSP.trim(),
+          tenSP: cleanName,
           loaiSP: values.loaiSP,
           giaBan: values.giaBan,
+          version: editingProduct.version,
         });
         if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
         message.success(`Đã cập nhật sản phẩm ${editingProduct.maSP}`);
       } else {
         const res = await api.post('/inventory/products', {
-          tenSP: values.tenSP.trim(),
+          tenSP: cleanName,
           loaiSP: values.loaiSP,
           giaBan: values.giaBan,
         });
@@ -321,7 +359,10 @@ export default function InventoryPage() {
       setProductModalOpen(false);
       await Promise.all([fetchProducts(), fetchStock()]);
     } catch (err) {
-      setProductModalErr(err?.message || 'Không thể lưu thông tin sản phẩm');
+      setProductModalErr({
+        message: err?.message || 'Không thể lưu thông tin sản phẩm',
+        code: err?.data?.code,
+      });
     } finally {
       setProductSaving(false);
     }
@@ -682,13 +723,28 @@ export default function InventoryPage() {
         open={Boolean(editStockTarget)}
         title={editStockTarget ? `Điều chỉnh tồn kho · ${editStockTarget.maSP} — ${editStockTarget.tenSP}` : ''}
         onCancel={() => !stockSaving && setEditStockTarget(null)}
+        closable={!stockSaving}
+        maskClosable={!stockSaving}
+        cancelButtonProps={{ disabled: stockSaving }}
         onOk={() => stockForm.submit()}
         okText="Lưu tồn kho"
         cancelText="Hủy"
         confirmLoading={stockSaving}
       >
-        {stockModalErr && <Alert type="error" showIcon message={stockModalErr} style={{ marginBottom: 12 }} />}
-        <Form form={stockForm} layout="vertical" onFinish={handleSaveStock}>
+        {stockModalErr && (
+          <Alert
+            type="error"
+            showIcon
+            message={stockModalErr.message}
+            action={stockModalErr.code === 'VERSION_CONFLICT' && (
+              <Button size="small" onClick={handleReloadAfterStockConflict}>
+                Bỏ sửa và tải lại
+              </Button>
+            )}
+            style={{ marginBottom: 12 }}
+          />
+        )}
+        <Form form={stockForm} layout="vertical" onFinish={handleSaveStock} disabled={stockSaving}>
           <Form.Item
             label="Số lượng tồn hiện tại"
             name="soLuongTon"
@@ -802,13 +858,28 @@ export default function InventoryPage() {
         open={productModalOpen}
         title={editingProduct ? `Cập nhật sản phẩm · ${editingProduct.maSP}` : 'Thêm sản phẩm mới vào danh mục'}
         onCancel={() => !productSaving && setProductModalOpen(false)}
+        closable={!productSaving}
+        maskClosable={!productSaving}
+        cancelButtonProps={{ disabled: productSaving }}
         onOk={() => productForm.submit()}
         okText={editingProduct ? 'Lưu thay đổi' : 'Tạo sản phẩm'}
         cancelText="Hủy"
         confirmLoading={productSaving}
       >
-        {productModalErr && <Alert type="error" showIcon message={productModalErr} style={{ marginBottom: 12 }} />}
-        <Form form={productForm} layout="vertical" onFinish={handleSaveProduct}>
+        {productModalErr && (
+          <Alert
+            type="error"
+            showIcon
+            message={productModalErr.message}
+            action={productModalErr.code === 'VERSION_CONFLICT' && (
+              <Button size="small" onClick={handleReloadAfterProductConflict}>
+                Bỏ sửa và tải lại
+              </Button>
+            )}
+            style={{ marginBottom: 12 }}
+          />
+        )}
+        <Form form={productForm} layout="vertical" onFinish={handleSaveProduct} disabled={productSaving}>
           <Form.Item
             label="Tên sản phẩm"
             name="tenSP"
