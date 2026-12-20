@@ -12,6 +12,8 @@ const PERIOD_SQL_MAP = {
 };
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const MIN_SQL_DATE = '1900-01-01';
+const MAX_SQL_DATE = '9999-12-30';
 const KHUNG_GIO_REGEX = /^(\d{2}):00-(\d{2}):00$/;
 const MAX_OCCUPANCY_DAYS = 92;
 
@@ -68,6 +70,9 @@ function parseIsoDate(rawValue, fieldName) {
   const dateObj = new Date(`${value}T00:00:00.000Z`);
   if (Number.isNaN(dateObj.getTime()) || dateObj.toISOString().slice(0, 10) !== value) {
     return { error: `${fieldName} không phải ngày hợp lệ` };
+  }
+  if (value < MIN_SQL_DATE || value > MAX_SQL_DATE) {
+    return { error: `${fieldName} phải nằm trong khoảng từ ${MIN_SQL_DATE} đến ${MAX_SQL_DATE}` };
   }
   return { value, dateObj };
 }
@@ -416,8 +421,65 @@ async function getOccupancyReport(req, res, next) {
   }
 }
 
+// Số khách hiện tại đang có mặt tại chi nhánh (chỉ tính lượt check-in trong ngày hôm nay chưa quét ra)
+// GET /api/reports/occupancy/live?MaCN=
+async function getLiveOccupancy(req, res, next) {
+  try {
+    const branchCheck = resolveBranchAccess(req);
+    if (branchCheck.error) {
+      return sendError(req, res, branchCheck.error, branchCheck.status);
+    }
+
+    const pool = await getPool();
+    const result = await pool
+      .request()
+      .input('MaCN', sql.VarChar(10), branchCheck.maCN)
+      .query(`
+        DECLARE @todayStart DATETIME2(0) = CAST(CONVERT(DATE, GETDATE()) AS DATETIME2(0));
+
+        SELECT
+            cn.MaCN,
+            cn.TenCN,
+            cn.SucChuaToiDa,
+            COUNT(DISTINCT ci.MaHV) AS KhachHienTai
+        FROM dbo.CHI_NHANH cn
+        LEFT JOIN dbo.CHECK_IN ci
+            ON  ci.MaCN = cn.MaCN
+            AND ci.ThoiGianVao >= @todayStart
+            AND ci.ThoiGianRa IS NULL
+        WHERE cn.MaCN = @MaCN
+        GROUP BY cn.MaCN, cn.TenCN, cn.SucChuaToiDa;
+      `);
+
+    const row = result.recordset?.[0];
+    if (!row) {
+      return sendError(req, res, `Không tìm thấy chi nhánh ${branchCheck.maCN}`, 404);
+    }
+
+    const sucChua = Number(row.SucChuaToiDa || 0);
+    const khachHienTai = Number(row.KhachHienTai || 0);
+    const tyLeHienTai = sucChua > 0 ? Number(((khachHienTai * 100) / sucChua).toFixed(2)) : 0;
+
+    return sendSuccess(
+      req,
+      res,
+      {
+        MaCN: row.MaCN,
+        TenCN: row.TenCN,
+        SucChuaToiDa: sucChua,
+        KhachHienTai: khachHienTai,
+        TyLeHienTai: tyLeHienTai,
+      },
+      'Lấy số khách hiện tại đang có mặt thành công'
+    );
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   getBranchRevenue,
   getSystemRevenue,
   getOccupancyReport,
+  getLiveOccupancy,
 };

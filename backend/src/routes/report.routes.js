@@ -30,4 +30,11 @@ router.get(
   reportController.getOccupancyReport
 );
 
+// Số khách hiện tại đang có mặt tại chi nhánh (phục vụ ô KPI trên tab Lấp đầy SCR-71)
+router.get(
+  '/occupancy/live',
+  requireRoles(ROLE_BRANCH_MANAGER, ROLE_CHAIN_MANAGER),
+  reportController.getLiveOccupancy
+);
+
 module.exports = router;
