@@ -115,6 +115,7 @@ export default function OperationsReportPage() {
   const [occupancyLatencyMs, setOccupancyLatencyMs] = useState(null);
   const [liveOccupancy, setLiveOccupancy] = useState(null);
   const [liveLoading, setLiveLoading] = useState(false);
+  const [liveError, setLiveError] = useState(false);
 
   // Chống race condition cho tất cả các tab
   const revenueAbortRef = useRef(null);
@@ -238,16 +239,24 @@ export default function OperationsReportPage() {
     const reqId = ++liveReqIdRef.current;
 
     setLiveLoading(true);
+    setLiveError(false);
     try {
       const res = await api.get('/reports/occupancy/live', {
         params: { MaCN: targetMaCN },
         signal: controller.signal,
       });
       if (controller.signal.aborted || reqId !== liveReqIdRef.current) return;
-      setLiveOccupancy(res.data || null);
+      if (res.data && typeof res.data.KhachHienTai === 'number') {
+        setLiveOccupancy(res.data);
+        setLiveError(false);
+      } else {
+        setLiveOccupancy(null);
+        setLiveError(true);
+      }
     } catch {
       if (controller.signal.aborted || reqId !== liveReqIdRef.current) return;
       setLiveOccupancy(null);
+      setLiveError(true);
     } finally {
       if (!controller.signal.aborted && reqId === liveReqIdRef.current) {
         setLiveLoading(false);
@@ -562,9 +571,10 @@ export default function OperationsReportPage() {
     },
   ];
 
-  const liveCount = liveOccupancy?.KhachHienTai ?? 0;
-  const liveRate = Number(liveOccupancy?.TyLeHienTai || 0);
-  const liveOverload = liveRate >= 90;
+  const hasLiveData = !liveError && liveOccupancy !== null && typeof liveOccupancy.KhachHienTai === 'number';
+  const liveCount = hasLiveData ? liveOccupancy.KhachHienTai : '—';
+  const liveRate = hasLiveData ? Number(liveOccupancy.TyLeHienTai || 0) : 0;
+  const liveOverload = hasLiveData && liveRate >= 90;
 
   const tabItems = [
     {
@@ -899,18 +909,40 @@ export default function OperationsReportPage() {
                 <Statistic
                   title={
                     <Space size={6}>
-                      <Badge status={liveOverload ? 'error' : 'processing'} />
+                      <Badge status={!hasLiveData ? 'warning' : liveOverload ? 'error' : 'processing'} />
                       <span>Khách hiện tại</span>
                     </Space>
                   }
                   value={liveCount}
-                  prefix={<UserOutlined style={{ color: liveOverload ? '#cf1322' : '#52c41a' }} />}
-                  suffix={`/ ${occupancySummary.capacity}`}
-                  valueStyle={liveOverload ? { color: '#cf1322' } : { color: '#389e0d' }}
+                  prefix={
+                    <UserOutlined
+                      style={{
+                        color: !hasLiveData ? '#8c8c8c' : liveOverload ? '#cf1322' : '#52c41a',
+                      }}
+                    />
+                  }
+                  suffix={hasLiveData ? `/ ${occupancySummary.capacity}` : ''}
+                  valueStyle={
+                    !hasLiveData
+                      ? { color: '#8c8c8c' }
+                      : liveOverload
+                      ? { color: '#cf1322' }
+                      : { color: '#389e0d' }
+                  }
                 />
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  Đang lấp đầy: <strong>{liveRate.toFixed(1)}%</strong>
-                </Text>
+                {liveError ? (
+                  <Text type="danger" style={{ fontSize: 12 }}>
+                    Chưa tải được dữ liệu
+                  </Text>
+                ) : hasLiveData ? (
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    Đang lấp đầy: <strong>{liveRate.toFixed(1)}%</strong>
+                  </Text>
+                ) : (
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    Chưa có dữ liệu
+                  </Text>
+                )}
               </Card>
             </Col>
             <Col xs={24} sm={12} xl={6}>
