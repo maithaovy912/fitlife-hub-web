@@ -4,11 +4,14 @@ import PrivateRoute from './components/PrivateRoute';
 import AppLayout from './layouts/AppLayout';
 import LoginPage from './pages/auth/LoginPage';
 import DashboardPage from './pages/DashboardPage';
+import BranchPage from './pages/branches/BranchPage';
 import PtBookingsPage from './pages/pt/PtBookingsPage';
 import PtSessionsPage from './pages/pt/PtSessionsPage';
+import InventoryPage from './pages/inventory/InventoryPage';
+import OperationsReportPage from './pages/reports/OperationsReportPage';
 import AnalyticsReportPage from './pages/reports/AnalyticsReportPage';
 import PlaceholderPage from './pages/PlaceholderPage';
-import { ACCESS, hasAnyRole, ROLE } from './constants/roles';
+import { ACCESS, hasAnyRole } from './constants/roles';
 
 function Screen({ roles, ...props }) {
   return (
@@ -27,10 +30,10 @@ function MemberDetails() {
 }
 
 function OperationsReport() {
-  const { user } = useAuth();
   return (
-    <Screen roles={ACCESS.reports} screenCode="SCR-71" title="Báo cáo Doanh thu & Tỷ lệ Lấp đầy"
-      functions={user.chucVu === ROLE.CHAIN_MANAGER ? 'F30, F31, F32' : 'F30, F32'} />
+    <PrivateRoute roles={ACCESS.reports}>
+      <OperationsReportPage />
+    </PrivateRoute>
   );
 }
 
@@ -65,8 +68,7 @@ export default function App() {
             <Route path="dashboard" element={<DashboardPage />} />
 
             <Route path="branches" element={
-              <Screen roles={ACCESS.branches}
-                screenCode="SCR-11" title="Quản lý Chi nhánh & Cửa kiểm soát" functions="F02" />
+              <PrivateRoute roles={ACCESS.branches}><BranchPage /></PrivateRoute>
             } />
 
             <Route path="staff" element={
@@ -115,8 +117,7 @@ export default function App() {
             } />
 
             <Route path="inventory" element={
-              <Screen roles={ACCESS.inventory}
-                screenCode="SCR-61" title="Danh mục Sản phẩm & Tồn kho" functions="F26, F39" />
+              <PrivateRoute roles={ACCESS.inventory}><InventoryPage /></PrivateRoute>
             } />
             <Route path="pos" element={
               <Screen roles={ACCESS.pos}

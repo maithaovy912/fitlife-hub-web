@@ -13,6 +13,18 @@ router.use(verifyToken);
 // Danh sách chi nhánh phục vụ bộ lọc giao diện báo cáo (QLCN chỉ thấy chi nhánh mình, QLCC thấy toàn chuỗi)
 router.get('/branches', requireRoles(...REPORT_ROLES), reportController.listReportBranches);
 
+// F30: Báo cáo doanh thu theo chi nhánh (Quản lý chi nhánh & Quản lý cấp cao)
+router.get('/revenue', requireRoles(...REPORT_ROLES), reportController.getBranchRevenue);
+
+// F31: Báo cáo doanh thu toàn hệ thống (chỉ Quản lý cấp cao)
+router.get('/revenue/system', requireRoles(ROLE_CHAIN_MANAGER), reportController.getSystemRevenue);
+
+// F32: Báo cáo mật độ check-in & tỷ lệ lấp đầy theo khung giờ (Quản lý chi nhánh & Quản lý cấp cao)
+router.get('/occupancy', requireRoles(...REPORT_ROLES), reportController.getOccupancyReport);
+
+// Số khách hiện tại đang có mặt tại chi nhánh (phục vụ ô KPI trên tab Lấp đầy SCR-71)
+router.get('/occupancy/live', requireRoles(...REPORT_ROLES), reportController.getLiveOccupancy);
+
 // F33: Báo cáo sản phẩm & gói dịch vụ bán chạy
 router.get('/best-sellers', requireRoles(...REPORT_ROLES), reportController.getBestSellers);
 
