@@ -12,20 +12,27 @@ app.use(express.json());
 app.use(latencyMiddleware);
 
 // Endpoint kiểm tra server & kết nối SQL Server
-app.get('/api/health', async (req, res, next) => {
+app.get('/api/health', async (req, res) => {
   try {
     const pool = await getPool();
-    const result = await pool.request().query('SELECT 1 AS ok, DB_NAME() AS dbName, GETDATE() AS serverTime');
-    return sendSuccess(req, res, result.recordset[0], 'Server & SQL Server hoạt động bình thường');
-  } catch (err) {
-    return next(err);
+    const { recordset: [health] } = await pool.request().query(`
+      SELECT DB_NAME() AS dbName, GETDATE() AS serverTime,
+        CASE WHEN DB_NAME() = 'FitLifeHub' AND OBJECT_ID('dbo.TAI_KHOAN', 'U') IS NOT NULL
+          THEN 1 ELSE 0 END AS ok`);
+    if (!health.ok) return sendError(req, res, 'Cần kết nối đúng database FitLifeHub.', 503, health);
+    return sendSuccess(req, res, health, 'Server & SQL Server hoạt động bình thường');
+  } catch {
+    return sendError(req, res, 'Không thể kết nối FitLifeHub.', 503);
   }
 });
 
-app.use('/api/members', require('./routes/member.routes'));
 
-// TODO: Gắn route xác thực khi phân hệ này được triển khai.
-// app.use('/api/auth', require('./routes/auth.routes'));
+app.use('/api/auth', require('./routes/auth.routes'));
+app.use('/api/branches', require('./routes/branch.routes'));
+app.use('/api/members', require('./routes/member.routes'));
+app.use('/api/pt', require('./routes/pt.routes'));
+app.use('/api/inventory', require('./routes/inventory.routes'));
+
 
 app.use((req, res) => {
   return sendError(req, res, `Không tìm thấy đường dẫn: ${req.method} ${req.originalUrl}`, 404);

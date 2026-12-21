@@ -5,7 +5,7 @@ const dbConfig = {
   password: process.env.DB_PASSWORD || '',
   server: process.env.DB_HOST || 'localhost',
   port: parseInt(process.env.DB_PORT || '1433', 10),
-  database: process.env.DB_NAME || 'master',
+  database: process.env.DB_NAME || 'FitLifeHub',
   options: {
     encrypt: false,
     trustServerCertificate: true,

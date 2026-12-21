@@ -3,6 +3,11 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import PrivateRoute from './components/PrivateRoute';
 import AppLayout from './layouts/AppLayout';
 import LoginPage from './pages/auth/LoginPage';
+import DashboardPage from './pages/DashboardPage';
+import BranchPage from './pages/branches/BranchPage';
+import PtBookingsPage from './pages/pt/PtBookingsPage';
+import PtSessionsPage from './pages/pt/PtSessionsPage';
+import InventoryPage from './pages/inventory/InventoryPage';
 import PlaceholderPage from './pages/PlaceholderPage';
 import MemberListPage from './pages/members/MemberListPage';
 import MemberFormPage from './pages/members/MemberFormPage';
@@ -53,13 +58,10 @@ export default function App() {
           >
             <Route index element={<Navigate to="/dashboard" replace />} />
 
-            <Route path="dashboard" element={
-              <Screen roles={ACCESS.dashboard} screenCode="SCR-00" title="Trang Tổng Quan" functions="F01" />
-            } />
+            <Route path="dashboard" element={<DashboardPage />} />
 
             <Route path="branches" element={
-              <Screen roles={ACCESS.branches}
-                screenCode="SCR-11" title="Quản lý Chi nhánh & Cửa kiểm soát" functions="F02" />
+              <PrivateRoute roles={ACCESS.branches}><BranchPage /></PrivateRoute>
             } />
 
             <Route path="staff" element={
@@ -99,12 +101,10 @@ export default function App() {
             } />
 
             <Route path="pt-bookings" element={
-              <Screen roles={ACCESS.pt}
-                screenCode="SCR-41" title="Lịch trống HLV & Đặt/Hủy Lịch PT" functions="F16, F17, F18" />
+              <PrivateRoute roles={ACCESS.pt}><PtBookingsPage /></PrivateRoute>
             } />
             <Route path="pt-sessions" element={
-              <Screen roles={ACCESS.pt}
-                screenCode="SCR-42" title="Xác nhận Hoàn thành & Đánh giá PT" functions="F19, F20" />
+              <PrivateRoute roles={ACCESS.pt}><PtSessionsPage /></PrivateRoute>
             } />
 
             <Route path="live-occupancy" element={
@@ -113,8 +113,7 @@ export default function App() {
             } />
 
             <Route path="inventory" element={
-              <Screen roles={ACCESS.inventory}
-                screenCode="SCR-61" title="Danh mục Sản phẩm & Tồn kho" functions="F26, F39" />
+              <PrivateRoute roles={ACCESS.inventory}><InventoryPage /></PrivateRoute>
             } />
             <Route path="pos" element={
               <Screen roles={ACCESS.pos}
