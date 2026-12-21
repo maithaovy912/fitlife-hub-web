@@ -6,6 +6,7 @@ import LoginPage from './pages/auth/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import BranchPage from './pages/branches/BranchPage';
 import StaffPage from './pages/staff/StaffPage';
+import PayrollPage from './pages/payroll/PayrollPage';
 import PtBookingsPage from './pages/pt/PtBookingsPage';
 import PtSessionsPage from './pages/pt/PtSessionsPage';
 import InventoryPage from './pages/inventory/InventoryPage';
@@ -75,8 +76,7 @@ export default function App() {
             } />
 
             <Route path="payroll" element={
-              <Screen roles={ACCESS.payroll}
-                screenCode="SCR-13" title="Bảng lương tháng & Hoa hồng HLV" functions="F03, F06" />
+              <PrivateRoute roles={ACCESS.payroll}><PayrollPage /></PrivateRoute>
             } />
 
             <Route path="members" element={
