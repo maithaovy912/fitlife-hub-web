@@ -16,19 +16,21 @@ const amountField = (name, label, min) => (
   </Form.Item>
 );
 
-export default function StaffEditor({ person, onClose, onSaved }) {
+export default function StaffEditor({ person, onClose, onReload, onSaved }) {
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
+  const conflict = error?.data?.code === 'VERSION_CONFLICT';
+  const close = conflict ? onReload : onClose;
   const [modal, holder] = Modal.useModal();
   const role = Form.useWatch('chucVu', form) ?? person?.chucVu;
   const manager = role === ROLE.BRANCH_MANAGER;
 
   async function submit(values) {
-    if (saving) return;
+    if (saving || conflict) return;
     const { confirm, ...body } = values;
     setSaving(true);
-    setError('');
+    setError(null);
     try {
       if (person) {
         const changes = [['luongCoBan', 'Lương cơ bản'], ['donGiaHoaHong', 'Đơn giá hoa hồng']]
@@ -47,16 +49,16 @@ export default function StaffEditor({ person, onClose, onSaved }) {
       }
       onSaved(person ? 'Đã cập nhật hồ sơ.' : 'Đã tạo nhân viên và tài khoản.');
     } catch (err) {
-      setError(err?.message || 'Không thể lưu hồ sơ.');
+      setError(err ?? {});
     } finally {
       setSaving(false);
     }
   }
 
   return <Drawer open width={490} title={person ? 'Chỉnh sửa hồ sơ · ' + person.maNV : 'Thêm nhân viên'}
-    onClose={() => !saving && onClose()} closable={!saving} maskClosable={!saving}
-    extra={<Space><Button onClick={onClose} disabled={saving}>Hủy</Button>
-      <Button type="primary" loading={saving} onClick={() => form.submit()}>Lưu</Button></Space>}>
+    onClose={() => !saving && close()} closable={!saving} maskClosable={!saving}
+    extra={<Space><Button onClick={close} disabled={saving}>Hủy</Button>
+      <Button type="primary" loading={saving} disabled={conflict} onClick={() => form.submit()}>Lưu</Button></Space>}>
     {holder}
     <Form layout="vertical" form={form} onFinish={submit} disabled={saving}
       initialValues={person || { donGiaHoaHong: 100000 }}>
@@ -88,7 +90,8 @@ export default function StaffEditor({ person, onClose, onSaved }) {
         </Form.Item>
         <p>Nhân viên bắt đầu công tác hôm nay tại chi nhánh của bạn.</p>
       </>}
-      {error && <Alert showIcon type="error" message={error} />}
+      {error && <Alert showIcon type="error" message={error.message || 'Không thể lưu hồ sơ.'}
+        action={conflict && <Button onClick={onReload}>Bỏ sửa và tải lại</Button>} />}
     </Form>
   </Drawer>;
 }

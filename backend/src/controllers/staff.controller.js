@@ -23,11 +23,13 @@ function allow(body, fields) {
 }
 
 function text(value, max, optional = false) {
-  if (optional && (value == null || value === '')) return null;
-  if (typeof value !== 'string' || !value.trim() || value.trim().length > max) {
+  if (optional && value == null) return null;
+  const trimmed = typeof value === 'string' ? value.trim() : null;
+  if (optional && trimmed === '') return null;
+  if (!trimmed || trimmed.length > max) {
     fail(400, 'Thông tin trống hoặc quá dài.');
   }
-  return value.trim();
+  return trimmed;
 }
 
 function money(value, minimum = 0) {
@@ -100,7 +102,9 @@ exports.update = endpoint(({ body, user, params }) => transaction(user, async tx
   const trainer = current.chucVu === 'HLV';
   if (self && body && Object.hasOwn(body, 'luongCoBan')) fail(403, 'Không được tự sửa lương.');
   allow(body, ['version', 'hoTen', 'sdt', ...(self ? [] : ['luongCoBan']), ...(trainer ? trainerFields : [])]);
-  if (text(body.version, 64) !== current.version) fail(409, 'Hồ sơ đã thay đổi. Vui lòng tải lại trước khi sửa.');
+  if (text(body.version, 64) !== current.version) {
+    fail(409, 'Hồ sơ đã thay đổi. Vui lòng tải lại trước khi sửa.', { code: 'VERSION_CONFLICT' });
+  }
   const request = tx.request().input('id', sql.VarChar(10), current.maNV);
   bindProfile(request, body, trainer, self);
   await request.query('UPDATE dbo.NHAN_VIEN SET HoTen=@name, SDT=@phone'

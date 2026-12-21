@@ -145,7 +145,12 @@ export default function StaffPage() {
     {target ? <Profile person={data} manager={manager} edit={() => setPanel('edit')} transfer={() => setPanel('transfer')} />
       : <Directory data={data} query={query} loading={loading} add={() => setPanel('edit')}
         filter={values => setQuery(q => ({ ...q, page: 1, ...values }))} />}
-    {panel === 'edit' && <StaffEditor person={target ? data : null} onClose={() => setPanel(null)} onSaved={saved} />}
+    {panel === 'edit' && <StaffEditor person={target ? data : null} onClose={() => setPanel(null)}
+      onReload={() => {
+        setPanel(null);
+        setResult(null);
+        setRefresh(n => n + 1);
+      }} onSaved={saved} />}
     {panel === 'transfer' && <TransferModal person={data} onClose={() => setPanel(null)}
       onSaved={move => {
         saved('Đã ghi nhận điều chuyển đến ' + move.maCNMoi + ' từ ' + date(move.ngayBatDau));

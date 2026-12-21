@@ -122,10 +122,27 @@ test('HR-02 trên SQL Server', { skip: !password }, async t => {
     assert.equal(saved.luongCoBan, patch.luongCoBan);
     assert.equal(saved.donGiaHoaHong, patch.donGiaHoaHong);
     assert.deepEqual(await api('/NV0013'), staff);
-    await api('/NV0013', 409, { ...patch, version: saved.version }, 'PUT');
+    const conflict = await api('/NV0013', 409, { ...patch, version: saved.version }, 'PUT');
+    assert.equal(conflict.code, 'VERSION_CONFLICT');
     await api('/NV0013', 400, { ...patch, chucVu: 'Lễ tân' }, 'PUT');
     await api('/NV0002', 403, patch, 'PUT');
     await api('/NV0001', 404, patch, 'PUT');
+  });
+  await t.test('Chuẩn hóa trường HLV tùy chọn và giữ kiểm tra trường bắt buộc', async () => {
+    const staff = await api('/NV0013');
+    const { hoTen, sdt, luongCoBan, donGiaHoaHong, version } = staff;
+    const patch = { hoTen, sdt, luongCoBan, donGiaHoaHong, version };
+    for (const value of [null, '', '  \t ']) {
+      const saved = await api('/NV0013', 200, { ...patch, chungChi: value, chuyenMon: value }, 'PUT');
+      assert.equal(saved.chungChi, null);
+      assert.equal(saved.chuyenMon, null);
+    }
+    const saved = await api('/NV0013', 200, { ...patch, chuyenMon: '  Yoga  ' }, 'PUT');
+    assert.equal(saved.chuyenMon, 'Yoga');
+    for (const invalid of [{ hoTen: '  ' }, { chungChi: 123 }, { chuyenMon: false }, { chuyenMon: 'a'.repeat(101) }]) {
+      await api('/NV0013', 400, { ...patch, ...invalid }, 'PUT');
+    }
+    assert.deepEqual(await api('/NV0013'), staff);
   });
   const move = { maCNMoi: 'CN01', ngayBatDau: clock.tomorrow };
   await t.test('Chuyển hôm nay thay đổi ngay phạm vi hồ sơ', async () => {
