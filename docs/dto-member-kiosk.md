@@ -180,7 +180,7 @@ Chạy thử: `EXEC dbo.SP_JOB_XetHangHoiVien @MaHV = 'HV001';`
 ## 2. GÓI DỊCH VỤ
 
 ### F12 — CRUD danh mục gói
-`GET /api/packages?loai=` (LT, QLCN) · `POST`, `PUT /api/packages/:id` (chỉ **QLCN**)
+`GET /api/packages?loaiGoi=` (LT, QLCN) · `POST`, `PUT /api/packages/:id` (chỉ **QLCN**)
 
 ```sql
 -- GET
@@ -209,29 +209,51 @@ Validate (khớp CHECK trong DB):
 - `gia > 0`
 
 Không làm DELETE (FK `DANG_KY_GOI → GOI_DICH_VU` là NO ACTION, bảng không có cột trạng thái). Đổi giá chỉ ảnh hưởng đăng ký tạo sau đó (`DANG_KY_GOI.DonGia` đã chốt).
+`GOI_DICH_VU` không có cột trạng thái bán, nên GET trả các gói hiện có trong danh mục và chỉ lọc theo `loaiGoi`.
 
 ### F15 — Tra cứu trạng thái & hạn gói
-`GET /api/subscriptions?maHV=&status=&page=&size=` · Quyền: LT, BH, QLCN
+`GET /api/subscriptions?maHV=&trangThai=&sapHetHan=&page=&size=` · Quyền: LT, QLCN
 
-`status` ∈ `pending` | `active` | `expiring` (≤ 7 ngày) | bỏ trống = tất cả.
+`trangThai` ∈ `Chờ kích hoạt` | `Đang hiệu lực` | `Sắp hết hạn`; bỏ trống = tất cả.
+`sapHetHan=true` lọc gói đang hiệu lực, hết hạn trong hôm nay đến 7 ngày tới. `page` mặc định 1, `size` mặc định 20, tối đa 100.
 ```sql
 SELECT hd.MaHV, hv.HoTen, g.TenGoi, g.LoaiGoi, d.MaHD, d.STT,
-       d.NgayBatDau, d.NgayHetHan, d.SoBuoiPTConLai, d.DaSuDungSpa, d.TrangThai,
-       COUNT(*) OVER() AS Total
+       d.NgayBatDau, d.NgayHetHan, d.SoBuoiPTConLai, d.DaSuDungSpa, d.TrangThai
 FROM DANG_KY_GOI d
 JOIN HOA_DON hd  ON hd.MaHD = d.MaHD
 JOIN HOI_VIEN hv ON hv.MaHV = hd.MaHV
 JOIN GOI_DICH_VU g ON g.MaGoi = d.MaGoi
 WHERE (@MaHV IS NULL OR hd.MaHV = @MaHV)
-  AND ( @Status IS NULL
-     OR (@Status = 'pending'  AND d.TrangThai = N'Chờ kích hoạt')
-     OR (@Status = 'active'   AND d.TrangThai = N'Đang hiệu lực'
-                              AND d.NgayHetHan >= CAST(GETDATE() AS DATE))
-     OR (@Status = 'expiring' AND d.TrangThai = N'Đang hiệu lực'
-                              AND d.NgayHetHan BETWEEN CAST(GETDATE() AS DATE)
-                                                   AND DATEADD(DAY, 7, CAST(GETDATE() AS DATE))) )
+  AND (@TrangThai IS NULL
+     OR (@TrangThai = N'Chờ kích hoạt' AND d.TrangThai = N'Chờ kích hoạt')
+     OR (@TrangThai = N'Đang hiệu lực' AND d.TrangThai = N'Đang hiệu lực'
+         AND d.NgayHetHan >= CONVERT(date, GETDATE()))
+     OR (@TrangThai = N'Sắp hết hạn' AND d.TrangThai = N'Đang hiệu lực'
+         AND d.NgayHetHan BETWEEN CONVERT(date, GETDATE())
+                              AND DATEADD(DAY, 7, CONVERT(date, GETDATE()))))
+  AND (COALESCE(@SapHetHan, 0) = 0 OR (d.TrangThai = N'Đang hiệu lực'
+     AND d.NgayHetHan BETWEEN CONVERT(date, GETDATE())
+                          AND DATEADD(DAY, 7, CONVERT(date, GETDATE()))))
 ORDER BY d.NgayHetHan
 OFFSET @offset ROWS FETCH NEXT @size ROWS ONLY;
+
+-- COUNT riêng, dùng cùng JOIN và WHERE để trả phân trang
+SELECT COUNT(*) AS Total
+FROM DANG_KY_GOI d
+JOIN HOA_DON hd  ON hd.MaHD = d.MaHD
+JOIN HOI_VIEN hv ON hv.MaHV = hd.MaHV
+JOIN GOI_DICH_VU g ON g.MaGoi = d.MaGoi
+WHERE (@MaHV IS NULL OR hd.MaHV = @MaHV)
+  AND (@TrangThai IS NULL
+     OR (@TrangThai = N'Chờ kích hoạt' AND d.TrangThai = N'Chờ kích hoạt')
+     OR (@TrangThai = N'Đang hiệu lực' AND d.TrangThai = N'Đang hiệu lực'
+         AND d.NgayHetHan >= CONVERT(date, GETDATE()))
+     OR (@TrangThai = N'Sắp hết hạn' AND d.TrangThai = N'Đang hiệu lực'
+         AND d.NgayHetHan BETWEEN CONVERT(date, GETDATE())
+                              AND DATEADD(DAY, 7, CONVERT(date, GETDATE()))))
+  AND (COALESCE(@SapHetHan, 0) = 0 OR (d.TrangThai = N'Đang hiệu lực'
+     AND d.NgayHetHan BETWEEN CONVERT(date, GETDATE())
+                          AND DATEADD(DAY, 7, CONVERT(date, GETDATE()))));
 ```
 Điều kiện `NgayHetHan >= hôm nay` ở `active` là cần thiết: chưa có job nào đổi trạng thái sang "Hết hạn".
 
