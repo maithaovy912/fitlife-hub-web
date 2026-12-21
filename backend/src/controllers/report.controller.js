@@ -12,6 +12,8 @@ const PERIOD_SQL_MAP = {
 };
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const MIN_SQL_DATE = '1900-01-01';
+const MAX_SQL_DATE = '9999-12-30';
 
 function parseIsoDate(rawValue, fieldName) {
   if (typeof rawValue !== 'string' || !ISO_DATE_REGEX.test(rawValue.trim())) {
@@ -21,6 +23,9 @@ function parseIsoDate(rawValue, fieldName) {
   const dateObj = new Date(`${value}T00:00:00.000Z`);
   if (Number.isNaN(dateObj.getTime()) || dateObj.toISOString().slice(0, 10) !== value) {
     return { error: `${fieldName} không phải ngày hợp lệ` };
+  }
+  if (value < MIN_SQL_DATE || value > MAX_SQL_DATE) {
+    return { error: `${fieldName} phải nằm trong khoảng từ ${MIN_SQL_DATE} đến ${MAX_SQL_DATE}` };
   }
   return { value, dateObj };
 }
