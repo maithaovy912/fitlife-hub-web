@@ -2,6 +2,8 @@
 
 Hệ thống Web nội bộ & REST API quản lý chuỗi 12 phòng tập **FitLife Hub**, kết nối trực tiếp với **Microsoft SQL Server 2019+**.
 
+Xem [checklist tích hợp và kết quả chạy thử trên main](docs/int-01.md) trước khi bàn giao QA-02.
+
 ## 1. Tech Stack
 - **Backend:** Node.js, Express, `mssql`, `bcryptjs`, `jsonwebtoken`, `cors`, `dotenv`
 - **Frontend:** React (Vite), React Router, Ant Design, Axios
