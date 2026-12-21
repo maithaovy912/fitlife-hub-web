@@ -82,7 +82,13 @@ export default function MemberDetailsPage() {
       title: 'Spa',
       dataIndex: 'daSuDungSpa',
       key: 'daSuDungSpa',
-      render: (used) => used ? 'Đã sử dụng' : 'Chưa sử dụng',
+      render: (used, record) => {
+        if (record.loaiGoi !== 'Spa') {
+          return '—';
+        }
+
+        return used ? 'Đã sử dụng' : 'Chưa sử dụng';
+      },
     },
     {
       title: 'Trạng thái',

@@ -8,6 +8,7 @@ import {
   Input,
   Select,
   Space,
+  Spin,
   Typography,
   message,
 } from 'antd';
@@ -47,15 +48,28 @@ export default function MemberFormPage() {
   const submittingRef = useRef(false);
   const [loadingMember, setLoadingMember] = useState(isEditing);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
+
+  // Lỗi khi tải thông tin hội viên (GET)
+  const [loadError, setLoadError] = useState('');
+
+  // Lỗi khi lưu thông tin hội viên (POST/PUT)
+  const [submitError, setSubmitError] = useState('');
+
+  // Dùng để kích hoạt tải lại thông tin khi người dùng nhấn Thử lại
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
     if (!isEditing) return undefined;
+
     let active = true;
+
     setLoadingMember(true);
+    setLoadError('');
+
     api.get(`/members/${encodeURIComponent(id)}`)
       .then((response) => {
         if (!active) return;
+
         form.setFieldsValue({
           sdt: response.data?.sdt || '',
           email: response.data?.email || '',
@@ -63,26 +77,36 @@ export default function MemberFormPage() {
         });
       })
       .catch((requestError) => {
-        if (active) setError(requestError?.message || 'Không thể tải hồ sơ hội viên');
+        if (active) {
+          setLoadError(
+            requestError?.message || 'Không thể tải hồ sơ hội viên'
+          );
+        }
       })
       .finally(() => {
         if (active) setLoadingMember(false);
       });
-    return () => { active = false; };
-  }, [form, id, isEditing]);
+
+    return () => {
+      active = false;
+    };
+  }, [form, id, isEditing, loadAttempt]);
 
   const handleSubmit = async (values) => {
     if (submittingRef.current) return;
+
     submittingRef.current = true;
-    setError('');
+    setSubmitError('');
     setSubmitting(true);
+
     try {
       if (isEditing) {
         await api.put(`/members/${encodeURIComponent(id)}`, {
-          sdt: values.sdt,
-          email: values.email || null,
-          diaChi: values.diaChi || null,
+          sdt: values.sdt.trim(),
+          email: values.email?.trim() || null,
+          diaChi: values.diaChi?.trim() || null,
         });
+
         message.success('Cập nhật hồ sơ hội viên thành công');
         navigate(`/members/${encodeURIComponent(id)}`);
         return;
@@ -97,10 +121,13 @@ export default function MemberFormPage() {
         ngaySinh: values.ngaySinh,
         diaChi: values.diaChi?.trim() || null,
       });
+
       message.success('Đăng ký hội viên thành công');
       navigate(`/members?q=${encodeURIComponent(response.data.maHV)}`);
     } catch (requestError) {
-      setError(requestError?.message || 'Không thể lưu hồ sơ hội viên');
+      setSubmitError(
+        requestError?.message || 'Không thể lưu hồ sơ hội viên'
+      );
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -123,10 +150,36 @@ export default function MemberFormPage() {
         </Text>
       </div>
 
-      {error && <Alert type="error" showIcon message={error} />}
-
-      <Card loading={loadingMember}>
-        {isEditing && error ? null : isEditing ? (
+          {isEditing && loadError ? (
+            <Space direction="vertical" style={{ width: '100%' }}>
+              <Alert
+                type="error"
+                showIcon
+                message="Không thể tải hồ sơ hội viên"
+                description={loadError}
+              />
+              <Button
+                type="primary"
+                onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+              >
+                Thử tải lại
+              </Button>
+            </Space>
+          ) : (
+            <Spin spinning={loadingMember}>
+              <Card>
+                {submitError && (
+                  <Alert
+                    type="error"
+                    showIcon
+                    message="Không thể lưu hồ sơ hội viên"
+                    description={submitError}
+                    closable
+                    onClose={() => setSubmitError('')}
+                    style={{ marginBottom: 16 }}
+                  />
+                )}
+        {isEditing ? (
           <Form form={form} layout="vertical" onFinish={handleSubmit}>
             <Form.Item
               label="Số điện thoại"
@@ -240,7 +293,9 @@ export default function MemberFormPage() {
             </Button>
           </Form>
         )}
-      </Card>
+          </Card>
+        </Spin>
+      )}
     </Space>
   );
 }
