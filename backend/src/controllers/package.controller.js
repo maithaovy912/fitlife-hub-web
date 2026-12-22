@@ -3,7 +3,7 @@ const { getPool, sql } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
 
 const PACKAGE_TYPES = ['Gym', 'Yoga', 'GroupX', 'PT 1-1', 'Spa'];
-const SUBSCRIPTION_STATUSES = ['Sắp hết hạn', 'Đang hiệu lực', 'Chờ kích hoạt'];
+const SUBSCRIPTION_STATUSES = ['Sắp hết hạn', 'Đang hiệu lực', 'Chờ kích hoạt', 'Hết hạn', 'Đã hủy'];
 const PACKAGE_FIELDS = new Set(['tenGoi', 'loaiGoi', 'thoiHan', 'soBuoiPT', 'gia']);
 const MAX_PRICE = 999999999999999;
 
@@ -38,8 +38,12 @@ function readPackageInput(body) {
   }
 
   const thoiHan = body.thoiHan;
-  if (thoiHan !== null && (!Number.isInteger(thoiHan) || ![0, 3, 6, 12].includes(thoiHan))) {
-    return { error: 'Thời hạn phải là null, 0, 3, 6 hoặc 12 tháng' };
+  if (body.loaiGoi === 'Spa') {
+    if (thoiHan !== null && thoiHan !== 0) {
+      return { error: 'Gói Spa chỉ được có thời hạn null hoặc 0' };
+    }
+  } else if (!Number.isInteger(thoiHan) || ![3, 6, 12].includes(thoiHan)) {
+    return { error: 'Thời hạn gói phải là số nguyên 3, 6 hoặc 12 tháng' };
   }
 
   let soBuoiPT = body.soBuoiPT;
@@ -100,14 +104,26 @@ function readPagination(query) {
 
 function sqlErrorDetails(err) {
   const info = err?.originalError?.info;
+  const precedingNumbers = Array.isArray(err?.precedingErrors)
+    ? err.precedingErrors.map((preceding) => preceding?.number ?? preceding?.originalError?.info?.number)
+    : [];
+  const numbers = [err?.number, info?.number, ...precedingNumbers]
+    .filter((number) => number !== undefined && number !== null);
   return {
-    number: err?.number ?? info?.number,
+    numbers,
+    number: numbers[0],
     message: info?.message || err?.message || 'Lỗi truy vấn cơ sở dữ liệu',
   };
 }
 
 function sendDatabaseError(req, res, next, err) {
-  const { number, message } = sqlErrorDetails(err);
+  const { numbers, number, message } = sqlErrorDetails(err);
+  if (numbers.includes(51040)) {
+    return fail(req, res, 403, message);
+  }
+  if (numbers.includes(51041)) {
+    return fail(req, res, 404, message);
+  }
   if (number === 2627 || number === 2601) {
     return fail(req, res, 409, message.includes('UQ_GOI_TenGoi')
       ? 'Tên gói đã tồn tại'
@@ -309,6 +325,12 @@ exports.listSubscriptions = async (req, res, next) => {
       conditions.push('d.TrangThai = N\'Đang hiệu lực\'');
       conditions.push(`d.NgayHetHan BETWEEN CONVERT(date, GETDATE())
         AND DATEADD(DAY, 7, CONVERT(date, GETDATE()))`);
+    } else if (trangThai === 'Hết hạn') {
+      conditions.push(`(d.TrangThai = N'Hết hạn'
+        OR (d.TrangThai = N'Đang hiệu lực'
+          AND d.NgayHetHan < CONVERT(date, GETDATE())))`);
+    } else if (trangThai === 'Đã hủy') {
+      conditions.push('d.TrangThai = N\'Đã hủy\'');
     }
     if (sapHetHan && trangThai !== 'Sắp hết hạn') {
       conditions.push('d.TrangThai = N\'Đang hiệu lực\'');
@@ -392,6 +414,23 @@ async function addSubscription(req, res, next, renew) {
 
   try {
     const pool = await getPool();
+    const invoice = await pool.request()
+      .input('MaHD', sql.VarChar(15), input.value.maHD)
+      .query(`
+        SELECT MaCN
+        FROM dbo.HOA_DON
+        WHERE MaHD = @MaHD`);
+    if (!invoice.recordset.length) {
+      return fail(req, res, 404, 'Không tìm thấy hóa đơn');
+    }
+
+    const isSystemAdmin = req.user?.chucVu === 'Quản lý cấp cao';
+    if (!isSystemAdmin && req.user?.maCN !== undefined
+      && req.user?.maCN !== null
+      && req.user.maCN !== invoice.recordset[0].MaCN) {
+      return fail(req, res, 403, 'Hóa đơn không thuộc chi nhánh của người dùng');
+    }
+
     const request = pool.request();
     if (renew) request.input('MaHV', sql.VarChar(10), input.value.maHV);
     request
