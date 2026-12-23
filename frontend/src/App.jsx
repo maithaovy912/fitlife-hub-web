@@ -12,21 +12,16 @@ import InventoryPage from './pages/inventory/InventoryPage';
 import OperationsReportPage from './pages/reports/OperationsReportPage';
 import AnalyticsReportPage from './pages/reports/AnalyticsReportPage';
 import PlaceholderPage from './pages/PlaceholderPage';
-import { ACCESS, hasAnyRole } from './constants/roles';
+import MemberListPage from './pages/members/MemberListPage';
+import MemberFormPage from './pages/members/MemberFormPage';
+import MemberDetailsPage from './pages/members/MemberDetailsPage';
+import { ACCESS, ROLE, hasAnyRole } from './constants/roles';
 
 function Screen({ roles, ...props }) {
   return (
     <PrivateRoute roles={roles}>
       <PlaceholderPage {...props} />
     </PrivateRoute>
-  );
-}
-
-function MemberDetails() {
-  const { user } = useAuth();
-  return (
-    <Screen roles={ACCESS.memberRead} screenCode="SCR-22" title="Chi tiết Hồ sơ Hội viên"
-      functions={hasAnyRole(user, ACCESS.memberWrite) ? 'F08, F10' : 'F10'} />
   );
 }
 
@@ -82,14 +77,17 @@ export default function App() {
             } />
 
             <Route path="members" element={
-              <Screen roles={ACCESS.memberRead}
-                screenCode="SCR-21" title="Tìm kiếm & Danh sách Hội viên" functions="F09" />
+              <PrivateRoute roles={ACCESS.memberRead}><MemberListPage /></PrivateRoute>
             } />
             <Route path="members/new" element={
-              <Screen roles={ACCESS.memberWrite}
-                screenCode="SCR-22" title="Đăng ký Hội viên mới" functions="F07" />
+              <PrivateRoute roles={ACCESS.memberWrite}><MemberFormPage /></PrivateRoute>
             } />
-            <Route path="members/:id" element={<MemberDetails />} />
+            <Route path="members/:id/edit" element={
+              <PrivateRoute roles={ACCESS.memberWrite}><MemberFormPage /></PrivateRoute>
+            } />
+            <Route path="members/:id" element={
+              <PrivateRoute roles={ACCESS.memberRead}><MemberDetailsPage /></PrivateRoute>
+            } />
 
             <Route path="packages" element={
               <Screen roles={ACCESS.packages}
