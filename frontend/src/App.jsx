@@ -5,6 +5,7 @@ import AppLayout from './layouts/AppLayout';
 import LoginPage from './pages/auth/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import BranchPage from './pages/branches/BranchPage';
+import StaffPage from './pages/staff/StaffPage';
 import PtBookingsPage from './pages/pt/PtBookingsPage';
 import PtSessionsPage from './pages/pt/PtSessionsPage';
 import InventoryPage from './pages/inventory/InventoryPage';
@@ -71,13 +72,8 @@ export default function App() {
               <PrivateRoute roles={ACCESS.branches}><BranchPage /></PrivateRoute>
             } />
 
-            <Route path="staff" element={
-              <Screen roles={ACCESS.staff}
-                screenCode="SCR-12" title="Hồ sơ Nhân viên & Điều chuyển" functions="F03, F04, F05" />
-            } />
-            <Route path="staff/:id" element={
-              <Screen roles={ACCESS.staff}
-                screenCode="SCR-12" title="Chi tiết Nhân viên & Lịch sử công tác" functions="F03, F04, F05" />
+            <Route path="staff/:id?" element={
+              <PrivateRoute roles={ACCESS.staff}><StaffPage /></PrivateRoute>
             } />
 
             <Route path="payroll" element={
