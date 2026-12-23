@@ -19,7 +19,7 @@ function readCheckInInput(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { error: 'Nội dung yêu cầu không hợp lệ' };
   }
-  const allowedFields = new Set(['maHV', 'maCua', 'loaiVao']);
+  const allowedFields = new Set(['maHV', 'maCuaVao', 'maCua', 'loaiVao']);
   const unexpected = Object.keys(body).filter((key) => !allowedFields.has(key));
   if (unexpected.length) {
     return { error: `Trường không được hỗ trợ: ${unexpected.join(', ')}` };
@@ -27,7 +27,7 @@ function readCheckInInput(body) {
 
   const maHV = readIdentifier(body.maHV, 'maHV');
   if (maHV.error) return maHV;
-  const maCua = readIdentifier(body.maCua, 'maCua');
+  const maCua = readIdentifier(body.maCuaVao ?? body.maCua, 'maCuaVao');
   if (maCua.error) return maCua;
   if (typeof body.loaiVao !== 'string' || !SERVICE_TYPES.includes(body.loaiVao)) {
     return { error: `loaiVao phải là một trong: ${SERVICE_TYPES.join(', ')}` };
@@ -39,16 +39,46 @@ function readCheckOutInput(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { error: 'Nội dung yêu cầu không hợp lệ' };
   }
-  const unexpected = Object.keys(body).filter((key) => !['maHV', 'maCua'].includes(key));
+  const unexpected = Object.keys(body).filter((key) => !['maHV', 'maCuaRa', 'maCua'].includes(key));
   if (unexpected.length) {
     return { error: `Trường không được hỗ trợ: ${unexpected.join(', ')}` };
   }
   const maHV = readIdentifier(body.maHV, 'maHV');
   if (maHV.error) return maHV;
-  const maCua = readIdentifier(body.maCua, 'maCua');
+  const maCua = readIdentifier(body.maCuaRa ?? body.maCua, 'maCuaRa');
   if (maCua.error) return maCua;
   return { value: { maHV: maHV.value, maCua: maCua.value } };
 }
+
+// GET /api/kiosk/gates
+exports.listGates = async (req, res, next) => {
+  const maCN = String(req.user?.maCN ?? req.user?.MaCN ?? '').trim();
+  if (!maCN) return fail(req, res, 403, 'Tài khoản không có mã chi nhánh');
+
+  try {
+    const pool = await getPool();
+    const result = await pool.request()
+      .input('MaCN', sql.VarChar(10), maCN)
+      .query(`
+        DECLARE @sql nvarchar(max) =
+          N'SELECT MaCua, TenThietBi, MaCN FROM dbo.CUA_KIEM_SOAT WHERE MaCN = @MaCN';
+        IF COL_LENGTH('dbo.CUA_KIEM_SOAT', 'TrangThai') IS NOT NULL
+          SET @sql = N'SELECT MaCua, TenThietBi, MaCN, TrangThai
+                       FROM dbo.CUA_KIEM_SOAT WHERE MaCN = @MaCN
+                       ORDER BY CASE WHEN TrangThai IN (N''Đang hoạt động'', N''Hoạt động'', N''Active'')
+                                     THEN 0 ELSE 1 END, MaCua';
+        ELSE
+          SET @sql += N' ORDER BY MaCua';
+        EXEC sys.sp_executesql @sql, N'@MaCN varchar(10)', @MaCN = @MaCN;`);
+    return sendSuccess(req, res, result.recordset.map(row => ({
+      maCua: row.MaCua,
+      tenThietBi: row.TenThietBi,
+      maCN: row.MaCN,
+    })), 'Lấy danh sách cửa kiểm soát thành công');
+  } catch (err) {
+    return next(err);
+  }
+};
 
 async function getDoorBranch(pool, maCua) {
   const result = await pool.request()
@@ -78,12 +108,12 @@ function isSystemMessage(message) {
 function checkInFailureStatus(message) {
   if (isSystemMessage(message)) return 500;
   const normalized = String(message || '').toLocaleLowerCase('vi');
+  if (normalized.includes('không tìm thấy hội viên')) return 404;
   if (normalized.includes('đang có lượt vào chưa quét ra')
     || normalized.includes('quét lại quá nhanh')) {
     return 409;
   }
-  if (normalized.includes('không tìm thấy hội viên')
-    || normalized.includes('không có gói')
+  if (normalized.includes('không có gói')
     || normalized.includes('không có lịch pt')
     || normalized.includes('không có vé spa')
     || normalized.includes('vé spa đã được sử dụng')) {
@@ -138,7 +168,8 @@ exports.checkIn = async (req, res, next) => {
         WHERE ci.MaHV = @MaHV
           AND ci.MaCuaVao = @MaCuaVao
           AND ci.MaCN = @MaCN
-        ORDER BY ci.ThoiGianVao DESC`);
+          AND ci.ThoiGianRa IS NULL
+        ORDER BY ci.MaCheckIn DESC`);
     const checkIn = details.recordset[0];
     if (!checkIn) {
       return fail(req, res, 500, 'SP check-in thành công nhưng không tìm thấy lượt vào vừa ghi');
@@ -146,7 +177,7 @@ exports.checkIn = async (req, res, next) => {
 
     return sendSuccess(req, res, {
       maHV: input.value.maHV,
-      maCua: input.value.maCua,
+      maCuaVao: input.value.maCua,
       tenHoiVien: checkIn.HoTen || values.TenHoiVien,
       tenHang: checkIn.TenHang,
       gioVao: checkIn.ThoiGianVao,
@@ -185,7 +216,7 @@ exports.checkOut = async (req, res, next) => {
 
     return sendSuccess(req, res, {
       maHV: input.value.maHV,
-      maCua: input.value.maCua,
+      maCuaRa: input.value.maCua,
       thoiLuongTap: values.ThoiLuongTap,
     }, message);
   } catch (err) {
@@ -198,8 +229,7 @@ exports.getOccupancy = async (req, res, next) => {
   const parsedMaCN = readIdentifier(req.params.maCN, 'maCN');
   if (parsedMaCN.error) return fail(req, res, 400, parsedMaCN.error);
 
-  const isChainManager = req.user?.chucVu === 'Quản lý cấp cao';
-  if (!isChainManager && !canAccessBranch(req, parsedMaCN.value)) {
+  if (!canAccessBranch(req, parsedMaCN.value)) {
     return fail(req, res, 403, 'Bạn không có quyền xem dữ liệu của chi nhánh khác');
   }
 
@@ -208,18 +238,20 @@ exports.getOccupancy = async (req, res, next) => {
     const result = await pool.request()
       .input('MaCN', sql.VarChar(10), parsedMaCN.value)
       .query(`
-        SELECT MaCN, SoKhachHienTai, SucChuaToiDa, TyLeLapDay
+        SELECT MaCN, SoKhachHienTai, SucChuaToiDa, TyLeLapDay, CanhBao
         FROM dbo.FN_CHECKIN_DemKhachHienTai(@MaCN)`);
     const row = result.recordset[0];
     if (!row) return fail(req, res, 404, 'Không tìm thấy chi nhánh');
 
-    const dangCoMat = Number(row.SoKhachHienTai);
+    const soKhachHienTai = Number(row.SoKhachHienTai);
     const sucChuaToiDa = Number(row.SucChuaToiDa);
     return sendSuccess(req, res, {
-      dangCoMat,
+      maCN: row.MaCN,
+      soKhachHienTai,
       sucChuaToiDa,
-      tiLe: Number(row.TyLeLapDay),
-      quaTai: dangCoMat >= sucChuaToiDa,
+      tyLeLapDay: Number(row.TyLeLapDay),
+      canhBao: row.CanhBao ?? null,
+      quaTai: soKhachHienTai >= sucChuaToiDa,
     }, 'Lấy số khách đang có mặt thành công');
   } catch (err) {
     return next(err);
