@@ -44,14 +44,8 @@ export default function KioskPage() {
     setLoadingGates(true);
     setLoadError('');
     try {
-      let response;
-      try {
-        response = await api.get(`/kiosk/gates?maCN=${encodeURIComponent(maCN)}`);
-      } catch {
-        response = await api.get(`/branches/${encodeURIComponent(maCN)}`);
-      }
-      const payload = response.data ?? response;
-      const gateRows = payload.gates || payload.data?.gates || payload.cua || [];
+      const response = await api.get('/kiosk/gates');
+      const gateRows = response.data || [];
       const options = gateRows.map((item) => ({
         value: item.maCua || item.MaCua,
         label: item.tenThietBi
@@ -102,15 +96,14 @@ export default function KioskPage() {
     try {
       const endpoint = mode === 'Vào' ? '/kiosk/checkin' : '/kiosk/checkout';
       const body = mode === 'Vào'
-        ? { maHV: memberCode, maCua: gate, loaiVao: service }
-        : { maHV: memberCode, maCua: gate };
+        ? { maHV: memberCode, maCuaVao: gate, loaiVao: service }
+        : { maHV: memberCode, maCuaRa: gate };
       const response = await api.post(endpoint, body);
       setLatencyMs(Number(response.latencyMs ?? 0));
-      showResult({ success: true, data: response.data, message: response.message });
+      showResult({ success: true, mode, data: response.data, message: response.message });
     } catch (error) {
       setLatencyMs(Number(error?.latencyMs ?? 0));
-      setSubmitError(errorMessage(error, 'Không thể gửi yêu cầu.'));
-      showResult({ success: false, message: errorMessage(error, 'Không thể gửi yêu cầu.') });
+      showResult({ success: false, mode, message: errorMessage(error, 'Không thể gửi yêu cầu.') });
     } finally {
       setMaHV('');
       setSubmitting(false);
@@ -209,9 +202,11 @@ export default function KioskPage() {
             {result.success ? (
               <>
                 <Text style={{ color: '#fff', fontSize: 28, marginTop: 12 }}>
-                  {result.data?.tenHoiVien || result.data?.hoTen || 'Hội viên'}
+                  {result.mode === 'Ra' && result.data?.thoiLuongTap != null
+                    ? `Thời lượng tập: ${result.data.thoiLuongTap} phút`
+                    : (result.data?.tenHoiVien || result.data?.hoTen || 'Hội viên')}
                 </Text>
-                {(result.data?.tenHang || result.data?.hangHoiVien) && (
+                {result.mode !== 'Ra' && (result.data?.tenHang || result.data?.hangHoiVien) && (
                   <Text style={{ color: '#d1fadf', fontSize: 18 }}>
                     Hạng: {result.data.tenHang || result.data.hangHoiVien}
                   </Text>
