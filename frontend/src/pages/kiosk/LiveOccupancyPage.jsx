@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Progress, Select, Space, Spin, Typography } from 'antd';
+import { Alert, Button, Card, Progress, Space, Spin, Typography } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -14,39 +14,13 @@ function errorMessage(error, fallback) {
 export default function LiveOccupancyPage() {
   const { user } = useAuth();
   const isChainManager = user?.chucVu === ROLE.CHAIN_MANAGER;
-  const tokenMaCN = user?.maCN || '';
-  const [branches, setBranches] = useState([]);
-  const [maCN, setMaCN] = useState(isChainManager ? undefined : tokenMaCN);
+  const maCN = isChainManager ? '' : (user?.maCN || '');
   const [occupancy, setOccupancy] = useState(null);
-  const [loadingBranches, setLoadingBranches] = useState(isChainManager);
   const [loadingOccupancy, setLoadingOccupancy] = useState(false);
   const [loadError, setLoadError] = useState('');
 
-  useEffect(() => {
-    let active = true;
-    if (!isChainManager) return undefined;
-    setLoadingBranches(true);
-    api.get('/reports/branches')
-      .then((response) => {
-        if (!active) return;
-        const items = Array.isArray(response.data) ? response.data : [];
-        setBranches(items);
-        setMaCN((current) => current || items[0]?.MaCN);
-      })
-      .catch((error) => {
-        if (active) setLoadError(errorMessage(error, 'Không thể tải danh sách chi nhánh.'));
-      })
-      .finally(() => {
-        if (active) setLoadingBranches(false);
-      });
-    return () => { active = false; };
-  }, [isChainManager]);
-
   const fetchOccupancy = async (branchCode = maCN) => {
-    if (!branchCode) {
-      setLoadError('Vui lòng chọn chi nhánh.');
-      return;
-    }
+    if (!branchCode) return;
     setLoadingOccupancy(true);
     setLoadError('');
     try {
@@ -67,25 +41,25 @@ export default function LiveOccupancyPage() {
     return () => window.clearInterval(timer);
   }, [maCN]);
 
+  const present = Number(occupancy?.soKhachHienTai ?? occupancy?.dangCoMat ?? 0);
+  const capacity = Number(occupancy?.sucChuaToiDa ?? 0);
   const ratio = useMemo(() => {
-    if (!occupancy) return 0;
-    const capacity = Number(occupancy.sucChuaToiDa);
     if (!capacity) return 0;
-    return Number(((Number(occupancy.dangCoMat) * 100) / capacity).toFixed(2));
-  }, [occupancy]);
+    return Number(((present * 100) / capacity).toFixed(2));
+  }, [present, capacity]);
 
-  const overCapacity = Number(occupancy?.dangCoMat || 0) > Number(occupancy?.sucChuaToiDa || 0);
-  const nearlyFull = ratio >= 90;
+  const warningText = String(occupancy?.canhBao || occupancy?.warning || '').trim();
+  const overCapacity = Boolean(occupancy?.quaTai) || (capacity > 0 && present >= capacity);
+  const nearlyFull = warningText
+    ? !/vượt/i.test(warningText)
+    : ratio >= 90;
   const warning = overCapacity
-    ? 'Vượt sức chứa'
-    : nearlyFull ? 'Sắp đầy - đang đạt 90% trở lên' : '';
+    ? (warningText || 'Vượt sức chứa')
+    : (warningText || (ratio >= 90 ? 'Sắp đầy - đang đạt 90% trở lên' : ''));
 
-  const branchOptions = branches.map((branch) => ({
-    value: branch.MaCN,
-    label: branch.TenCN && branch.TenCN !== branch.MaCN
-      ? `${branch.MaCN} - ${branch.TenCN}`
-      : branch.MaCN,
-  }));
+  if (isChainManager) {
+    return <Alert type="info" showIcon message="Vai trò Quản lý cấp cao không được phép giám sát mật độ chi nhánh." />;
+  }
 
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
@@ -96,21 +70,7 @@ export default function LiveOccupancyPage() {
         </Button>
       </div>
 
-      {isChainManager ? (
-        <Spin spinning={loadingBranches}>
-          <Select
-            style={{ width: '100%', maxWidth: 480 }}
-            size="large"
-            value={maCN}
-            options={branchOptions}
-            onChange={setMaCN}
-            placeholder="Chọn chi nhánh"
-          />
-        </Spin>
-      ) : (
-        <Text type="secondary">Chi nhánh: <Text strong>{maCN || 'Chưa xác định'}</Text></Text>
-      )}
-
+      <Text type="secondary">Chi nhánh: <Text strong>{maCN || 'Chưa xác định'}</Text></Text>
       {loadError && <Alert type="error" showIcon message={loadError} />}
 
       <Spin spinning={loadingOccupancy}>
@@ -120,14 +80,12 @@ export default function LiveOccupancyPage() {
               <div>
                 <Text type="secondary">Đang có mặt</Text>
                 <div style={{ fontSize: 72, lineHeight: 1, fontWeight: 800, color: overCapacity ? '#cf1322' : '#1677ff' }}>
-                  {occupancy.dangCoMat}
+                  {present}
                 </div>
               </div>
               <div>
                 <Text type="secondary">Sức chứa tối đa</Text>
-                <div style={{ fontSize: 72, lineHeight: 1, fontWeight: 800 }}>
-                  {occupancy.sucChuaToiDa}
-                </div>
+                <div style={{ fontSize: 72, lineHeight: 1, fontWeight: 800 }}>{capacity}</div>
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <Progress
