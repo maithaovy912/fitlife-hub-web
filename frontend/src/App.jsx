@@ -9,6 +9,8 @@ import StaffPage from './pages/staff/StaffPage';
 import PtBookingsPage from './pages/pt/PtBookingsPage';
 import PtSessionsPage from './pages/pt/PtSessionsPage';
 import InventoryPage from './pages/inventory/InventoryPage';
+import PosPage from './pages/pos/PosPage';
+import InvoicesPage from './pages/invoices/InvoicesPage';
 import OperationsReportPage from './pages/reports/OperationsReportPage';
 import AnalyticsReportPage from './pages/reports/AnalyticsReportPage';
 import PlaceholderPage from './pages/PlaceholderPage';
@@ -114,12 +116,10 @@ export default function App() {
               <PrivateRoute roles={ACCESS.inventory}><InventoryPage /></PrivateRoute>
             } />
             <Route path="pos" element={
-              <Screen roles={ACCESS.pos}
-                screenCode="SCR-62" title="Lập Hóa đơn & Thanh toán (POS)" functions="F27, F28" />
+              <PrivateRoute roles={ACCESS.pos}><PosPage /></PrivateRoute>
             } />
             <Route path="invoices" element={
-              <Screen roles={ACCESS.invoices}
-                screenCode="SCR-63" title="Tra cứu & In lại Hóa đơn" functions="F29" />
+              <PrivateRoute roles={ACCESS.invoices}><InvoicesPage /></PrivateRoute>
             } />
 
             <Route path="reports/operations" element={<OperationsReport />} />
