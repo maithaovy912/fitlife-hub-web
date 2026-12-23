@@ -192,6 +192,8 @@ export default function PosPage() {
       return;
     }
     const reqId = ++memberReqSeqRef.current;
+    setSelectedMember(null);
+    setMemberOptions([]);
     setMemberSearching(true);
     try {
       const res = await api.get('/members/search', { params: { q, page: 1, size: 10 } });
@@ -310,7 +312,7 @@ export default function PosPage() {
   };
 
   const handleCreateInvoice = async ({ skipPendingRefresh = false } = {}) => {
-    if (creating || paying) return null;
+    if (creating || paying || memberSearching) return null;
     if (!selectedMember?.maHV) {
       setActionError('Vui lòng chọn hội viên trước khi lập hóa đơn');
       return null;
@@ -1064,7 +1066,7 @@ export default function PosPage() {
                     <Button
                       block
                       loading={creating}
-                      disabled={paying}
+                      disabled={paying || memberSearching}
                       onClick={() => handleCreateInvoice()}
                     >
                       Lập hóa đơn (Chờ TT)
@@ -1075,6 +1077,7 @@ export default function PosPage() {
                       type="primary"
                       block
                       loading={creating || paying}
+                      disabled={memberSearching}
                       icon={<CheckCircleOutlined />}
                       onClick={handleCreateAndPay}
                     >
