@@ -20,7 +20,9 @@ export default function PayrollPage() {
   const { user } = useAuth();
   const [notice, messages] = message.useMessage();
   const [modal, dialogs] = Modal.useModal();
-  const [month, setMonth] = useState(() => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 7));
+  const currentMonth = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).slice(0, 7);
+  const maxMonth = currentMonth < '2100-12' ? currentMonth : '2100-12';
+  const [month, setMonth] = useState(maxMonth);
   const [year, number] = month.split('-').map(Number);
   const [refresh, setRefresh] = useState(0);
   const [data, setData] = useState(null);
@@ -31,7 +33,7 @@ export default function PayrollPage() {
   const [query, setQuery] = useState('');
   const [detail, setDetail] = useState(null);
   const maCN = user.maCN;
-  const valid = year >= 2000 && year <= 2100 && number >= 1 && number <= 12;
+  const valid = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month >= '2000-01' && month <= maxMonth;
 
   useEffect(() => {
     setData(null);
@@ -120,13 +122,13 @@ export default function PayrollPage() {
     <header>
       <div><h1>Lương và hoa hồng</h1><span>Chi nhánh {maCN} · Nhân sự theo nơi công tác cuối tháng</span></div>
       <Space>
-        <Input type="month" aria-label="Kỳ lương" value={month} min="2000-01" max="2100-12"
+        <Input type="month" aria-label="Kỳ lương" value={month} min="2000-01" max={maxMonth}
           disabled={saving} onChange={e => setMonth(e.target.value)} />
         <Button icon={<ReloadOutlined />} disabled={saving || !valid} loading={loading}
           onClick={() => setRefresh(n => n + 1)}>Tải lại</Button>
       </Space>
     </header>
-    {!valid && <Alert type="warning" message="Chọn tháng và năm từ 2000 đến 2100." />}
+    {!valid && <Alert type="warning" message={`Chọn kỳ lương từ 01/2000 đến ${maxMonth.slice(5)}/${maxMonth.slice(0, 4)}.`} />}
     {error && <Alert showIcon type="error" message={error} description="Tải lại dữ liệu trước khi tiếp tục." />}
     {valid && !error && <>
       <div className="payroll-totals">
