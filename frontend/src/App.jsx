@@ -10,6 +10,8 @@ import PtSessionsPage from './pages/pt/PtSessionsPage';
 import InventoryPage from './pages/inventory/InventoryPage';
 import OperationsReportPage from './pages/reports/OperationsReportPage';
 import AnalyticsReportPage from './pages/reports/AnalyticsReportPage';
+import PackagesPage from './pages/packages/PackagesPage';
+import SubscriptionsPage from './pages/subscriptions/SubscriptionsPage';
 import PlaceholderPage from './pages/PlaceholderPage';
 import { ACCESS, hasAnyRole } from './constants/roles';
 
@@ -96,12 +98,10 @@ export default function App() {
             <Route path="members/:id" element={<MemberDetails />} />
 
             <Route path="packages" element={
-              <Screen roles={ACCESS.packages}
-                screenCode="SCR-31" title="Danh mục Gói dịch vụ" functions="F12" />
+              <PrivateRoute roles={ACCESS.packages}><PackagesPage /></PrivateRoute>
             } />
             <Route path="subscriptions" element={
-              <Screen roles={ACCESS.packages}
-                screenCode="SCR-32" title="Tra cứu Trạng thái & Hạn Gói" functions="F13, F14, F15" />
+              <PrivateRoute roles={ACCESS.packages}><SubscriptionsPage /></PrivateRoute>
             } />
 
             <Route path="pt-bookings" element={
