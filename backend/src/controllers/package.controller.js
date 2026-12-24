@@ -316,27 +316,8 @@ exports.listSubscriptions = async (req, res, next) => {
 
     const conditions = [];
     if (maHV !== null) conditions.push('hd.MaHV = @MaHV');
-    if (trangThai === 'Chờ kích hoạt') {
-      conditions.push('d.TrangThai = N\'Chờ kích hoạt\'');
-    } else if (trangThai === 'Đang hiệu lực') {
-      conditions.push('d.TrangThai = N\'Đang hiệu lực\'');
-      conditions.push('d.NgayHetHan >= CONVERT(date, GETDATE())');
-    } else if (trangThai === 'Sắp hết hạn') {
-      conditions.push('d.TrangThai = N\'Đang hiệu lực\'');
-      conditions.push(`d.NgayHetHan BETWEEN CONVERT(date, GETDATE())
-        AND DATEADD(DAY, 7, CONVERT(date, GETDATE()))`);
-    } else if (trangThai === 'Hết hạn') {
-      conditions.push(`(d.TrangThai = N'Hết hạn'
-        OR (d.TrangThai = N'Đang hiệu lực'
-          AND d.NgayHetHan < CONVERT(date, GETDATE())))`);
-    } else if (trangThai === 'Đã hủy') {
-      conditions.push('d.TrangThai = N\'Đã hủy\'');
-    }
-    if (sapHetHan && trangThai !== 'Sắp hết hạn') {
-      conditions.push('d.TrangThai = N\'Đang hiệu lực\'');
-      conditions.push(`d.NgayHetHan BETWEEN CONVERT(date, GETDATE())
-        AND DATEADD(DAY, 7, CONVERT(date, GETDATE()))`);
-    }
+    if (trangThai !== undefined) conditions.push('st.TrangThai = @TrangThai');
+    if (sapHetHan) conditions.push(`st.TrangThai = N'Sắp hết hạn'`);
     const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
     const pool = await getPool();
@@ -349,22 +330,55 @@ exports.listSubscriptions = async (req, res, next) => {
       createRequest()
         .input('Offset', sql.Int, pagination.offset)
         .input('Size', sql.Int, pagination.size)
+        .input('TrangThai', sql.NVarChar(30), trangThai || null)
         .query(`
           SELECT hd.MaHV, hv.HoTen, g.TenGoi, g.LoaiGoi, d.MaHD, d.STT,
-                 d.NgayBatDau, d.NgayHetHan, d.SoBuoiPTConLai, d.DaSuDungSpa, d.TrangThai
+                 d.NgayBatDau, d.NgayHetHan, d.SoBuoiPTConLai, d.DaSuDungSpa, st.TrangThai
           FROM dbo.DANG_KY_GOI d
           JOIN dbo.HOA_DON hd ON hd.MaHD = d.MaHD
           JOIN dbo.HOI_VIEN hv ON hv.MaHV = hd.MaHV
           JOIN dbo.GOI_DICH_VU g ON g.MaGoi = d.MaGoi
+          CROSS APPLY (
+            SELECT CASE
+              WHEN d.TrangThai = N'Chờ kích hoạt' THEN N'Chờ kích hoạt'
+              WHEN d.TrangThai = N'Đã hủy' THEN N'Đã hủy'
+              WHEN d.TrangThai = N'Hết hạn'
+                OR (d.TrangThai = N'Đang hiệu lực' AND d.NgayHetHan < CONVERT(date, GETDATE()))
+                THEN N'Hết hạn'
+              WHEN d.TrangThai = N'Đang hiệu lực'
+                AND d.NgayHetHan BETWEEN CONVERT(date, GETDATE())
+                  AND DATEADD(DAY, 7, CONVERT(date, GETDATE()))
+                THEN N'Sắp hết hạn'
+              WHEN d.TrangThai = N'Đang hiệu lực' THEN N'Đang hiệu lực'
+              ELSE d.TrangThai
+            END AS TrangThai
+          ) st
           ${whereClause}
           ORDER BY d.NgayHetHan, d.MaHD, d.STT
           OFFSET @Offset ROWS FETCH NEXT @Size ROWS ONLY`),
-      createRequest().query(`
+      createRequest()
+        .input('TrangThai', sql.NVarChar(30), trangThai || null)
+        .query(`
         SELECT COUNT(*) AS Total
         FROM dbo.DANG_KY_GOI d
         JOIN dbo.HOA_DON hd ON hd.MaHD = d.MaHD
         JOIN dbo.HOI_VIEN hv ON hv.MaHV = hd.MaHV
         JOIN dbo.GOI_DICH_VU g ON g.MaGoi = d.MaGoi
+        CROSS APPLY (
+          SELECT CASE
+            WHEN d.TrangThai = N'Chờ kích hoạt' THEN N'Chờ kích hoạt'
+            WHEN d.TrangThai = N'Đã hủy' THEN N'Đã hủy'
+            WHEN d.TrangThai = N'Hết hạn'
+              OR (d.TrangThai = N'Đang hiệu lực' AND d.NgayHetHan < CONVERT(date, GETDATE()))
+              THEN N'Hết hạn'
+            WHEN d.TrangThai = N'Đang hiệu lực'
+              AND d.NgayHetHan BETWEEN CONVERT(date, GETDATE())
+                AND DATEADD(DAY, 7, CONVERT(date, GETDATE()))
+              THEN N'Sắp hết hạn'
+            WHEN d.TrangThai = N'Đang hiệu lực' THEN N'Đang hiệu lực'
+            ELSE d.TrangThai
+          END AS TrangThai
+        ) st
         ${whereClause}`),
     ]);
 

@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { AuthProvider } from './contexts/AuthContext';
 import PrivateRoute from './components/PrivateRoute';
 import AppLayout from './layouts/AppLayout';
 import LoginPage from './pages/auth/LoginPage';
@@ -14,27 +14,14 @@ import PosPage from './pages/pos/PosPage';
 import InvoicesPage from './pages/invoices/InvoicesPage';
 import OperationsReportPage from './pages/reports/OperationsReportPage';
 import AnalyticsReportPage from './pages/reports/AnalyticsReportPage';
-import PlaceholderPage from './pages/PlaceholderPage';
+import KioskPage from './pages/kiosk/KioskPage';
+import LiveOccupancyPage from './pages/kiosk/LiveOccupancyPage';
+import PackagesPage from './pages/packages/PackagesPage';
+import SubscriptionsPage from './pages/subscriptions/SubscriptionsPage';
 import MemberListPage from './pages/members/MemberListPage';
 import MemberFormPage from './pages/members/MemberFormPage';
 import MemberDetailsPage from './pages/members/MemberDetailsPage';
-import { ACCESS, ROLE, hasAnyRole } from './constants/roles';
-
-function Screen({ roles, ...props }) {
-  return (
-    <PrivateRoute roles={roles}>
-      <PlaceholderPage {...props} />
-    </PrivateRoute>
-  );
-}
-
-function OperationsReport() {
-  return (
-    <PrivateRoute roles={ACCESS.reports}>
-      <OperationsReportPage />
-    </PrivateRoute>
-  );
-}
+import { ACCESS } from './constants/roles';
 
 export default function App() {
   return (
@@ -46,11 +33,7 @@ export default function App() {
           <Route
             path="/kiosk/checkin"
             element={
-              <Screen roles={ACCESS.kiosk}
-                screenCode="SCR-51"
-                title="Kiosk Check-in / Check-out"
-                functions="F21, F22"
-              />
+              <PrivateRoute roles={ACCESS.kiosk}><KioskPage /></PrivateRoute>
             }
           />
 
@@ -92,12 +75,10 @@ export default function App() {
             } />
 
             <Route path="packages" element={
-              <Screen roles={ACCESS.packages}
-                screenCode="SCR-31" title="Danh mục Gói dịch vụ" functions="F12" />
+              <PrivateRoute roles={ACCESS.packages}><PackagesPage /></PrivateRoute>
             } />
             <Route path="subscriptions" element={
-              <Screen roles={ACCESS.packages}
-                screenCode="SCR-32" title="Tra cứu Trạng thái & Hạn Gói" functions="F13, F14, F15" />
+              <PrivateRoute roles={ACCESS.packages}><SubscriptionsPage /></PrivateRoute>
             } />
 
             <Route path="pt-bookings" element={
@@ -108,8 +89,7 @@ export default function App() {
             } />
 
             <Route path="live-occupancy" element={
-              <Screen roles={ACCESS.kiosk}
-                screenCode="SCR-52" title="Giám sát Khách đang có mặt" functions="F25" />
+              <PrivateRoute roles={ACCESS.kiosk}><LiveOccupancyPage /></PrivateRoute>
             } />
 
             <Route path="inventory" element={
@@ -122,7 +102,9 @@ export default function App() {
               <PrivateRoute roles={ACCESS.invoices}><InvoicesPage /></PrivateRoute>
             } />
 
-            <Route path="reports/operations" element={<OperationsReport />} />
+            <Route path="reports/operations" element={
+              <PrivateRoute roles={ACCESS.reports}><OperationsReportPage /></PrivateRoute>
+            } />
             <Route path="reports/analytics" element={
               <PrivateRoute roles={ACCESS.reports}><AnalyticsReportPage /></PrivateRoute>
             } />

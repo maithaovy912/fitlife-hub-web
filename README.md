@@ -2,6 +2,8 @@
 
 Hệ thống Web nội bộ & REST API quản lý chuỗi 12 phòng tập **FitLife Hub**, kết nối trực tiếp với **Microsoft SQL Server 2019+**.
 
+Xem [kết quả INT-01 và checklist chạy lại trên main](docs/int-01.md) trước khi bàn giao QA-02.
+
 ## 1. Tech Stack
 - **Backend:** Node.js, Express, `mssql`, `bcryptjs`, `jsonwebtoken`, `cors`, `dotenv`
 - **Frontend:** React (Vite), React Router, Ant Design, Axios
@@ -148,6 +150,8 @@ Menu và route dùng chung [bảng quyền](frontend/src/constants/roles.js). Ba
 - Ban Giám đốc (`Quản lý cấp cao`) có `maNV = null`, `maCN = null`. Chỉ mở Tổng quan và hai màn hình báo cáo SCR-71, SCR-72. API chỉ cho phép đọc báo cáo, gồm so sánh toàn chuỗi (F31).
 - Quản lý chi nhánh xem báo cáo trong chi nhánh phụ trách. Khi duyệt lương, lấy người duyệt từ phiên và từ chối yêu cầu khác chi nhánh.
 - Bốn chức vụ nhân viên được tìm và xem hồ sơ hội viên. Lễ tân và quản lý chi nhánh được tạo, sửa hồ sơ và dùng kiosk. Gói GroupX còn hiệu lực được vào cổng như Gym và Yoga.
+- Lễ tân và quản lý chi nhánh dùng `/packages` và `/subscriptions`. Chọn hóa đơn chờ thanh toán cùng chi nhánh bằng mã hóa đơn. Gia hạn phải đúng hội viên. Thêm dòng gói xong cần thanh toán hóa đơn để kích hoạt.
+- Kiosk và ô **Khách hiện tại** trên báo cáo vận hành dùng chung `FN_CHECKIN_DemKhachHienTai`. Mọi lượt chưa quét ra đều được tính, kể cả từ ngày trước. Bộ lọc thời gian áp dụng cho thống kê theo khung giờ.
 - Hóa đơn và doanh thu dùng `HOA_DON.MaCN`. Làm tròn tổng sau giảm giá đến hai chữ số thập phân. Chặn hủy hóa đơn đã thanh toán. SCR-63 chỉ tra cứu và in lại.
 - Lịch PT dùng `Đã đặt`, `Đã hoàn thành`, `Hủy`. Còn ít nhất 24 giờ được hủy và hoàn một buổi. Muộn một giây phải trả lỗi, giữ lịch và số buổi.
 - API trả `{ success, data, message, latencyMs }`. Xem [quy trình review](docs/GIT_WORKFLOW.md) khi mở PR.

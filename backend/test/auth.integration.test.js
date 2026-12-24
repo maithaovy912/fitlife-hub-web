@@ -95,6 +95,48 @@ test('AUTH-01 trên SQL Server', { skip: !password && 'Thiếu AUTH_TEST_PASSWOR
     await call('/members', 403, tokens.HLV, {});
     if (bgd) await call('/members/HV_TESTPT', 403, bgd);
   });
+  await t.test('INT-01 · Gói, kiosk và báo cáo theo vai trò', async () => {
+    const reception = tokens['Lễ tân'];
+    const manager = tokens['Quản lý chi nhánh'];
+    const sales = tokens['Nhân viên bán hàng'];
+    for (const path of ['/packages', '/subscriptions?size=1', '/kiosk/gates']) {
+      await call(path, 401);
+      await call(path, 200, reception);
+      await call(path, 200, manager);
+      for (const token of [sales, tokens.HLV, bgd].filter(Boolean)) {
+        await call(path, 403, token);
+      }
+    }
+    await call('/packages', 403, reception, {});
+    await call('/branches/CN01/occupancy', 403, reception);
+    await call('/reports/branches', 200, manager);
+    if (bgd) await call('/reports/branches', 200, bgd);
+    for (const token of [reception, sales, tokens.HLV]) {
+      await call('/reports/branches', 403, token);
+    }
+  });
+
+  await t.test('INT-01 · Tra đúng hóa đơn chờ thanh toán ở trang sau', async () => {
+    const reception = tokens['Lễ tân'];
+    const path = '/invoices?maCN=CN02&trangThai=Chờ thanh toán&size=20';
+    const { items } = await call(path + '&page=2', 200, reception);
+    assert.ok(items.length, 'Cần hơn 20 hóa đơn chờ thanh toán tại CN02 trong DB demo');
+    const { maHD, maHV } = items[0];
+    const result = await call(path + '&' + new URLSearchParams({ maHD, maHV }), 200, reception);
+    assert.equal(result.total, 1);
+    assert.equal(result.items[0].maHD, maHD);
+    assert.equal(result.items[0].maHV, maHV);
+  });
+
+  await t.test('INT-01 · SCR-71 và kiosk đếm cùng lượt chưa quét ra', async () => {
+    const manager = tokens['Quản lý chi nhánh'];
+    const kiosk = await call('/branches/CN01/occupancy', 200, manager);
+    const live = await call('/reports/occupancy/live?MaCN=CN01', 200, manager);
+    assert.equal(live.KhachHienTai, kiosk.soKhachHienTai);
+    assert.equal(live.TyLeHienTai, kiosk.tyLeLapDay);
+    await call('/reports/occupancy/live?MaCN=CN02', 403, manager);
+  });
+
   await t.test('Router PT', async () => {
     await call('/pt/schedule?maCN=CN02', 200, tokens.HLV);
     await call('/pt/bookings?size=1', 200, tokens.HLV);

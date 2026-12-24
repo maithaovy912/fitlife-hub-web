@@ -5,7 +5,7 @@ const { sendSuccess, sendError } = require('../utils/response');
 
 const SDT_RE = /^0\d{9}$/;
 const CCCD_RE = /^\d{12}$/;
-const MAHV_RE = /^HV[A-Z0-9]{1,8}$/i;
+const MAHV_RE = /^HV[A-Z0-9_]{1,8}$/i;
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const GIOI_TINH = ['Nam', 'Nữ', 'Khác'];
 const CREATE_FIELDS = new Set(['hoTen', 'sdt', 'email', 'cccd', 'gioiTinh', 'ngaySinh', 'diaChi']);
