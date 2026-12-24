@@ -92,7 +92,14 @@ export default function PackagesPage() {
     { title: 'Mã gói', dataIndex: 'maGoi', width: 100 },
     { title: 'Tên gói', dataIndex: 'tenGoi' },
     { title: 'Loại', dataIndex: 'loaiGoi', width: 100 },
-    { title: 'Thời hạn', dataIndex: 'thoiHan', width: 100, render: v => v === null || v === undefined ? 'Không giới hạn' : `${v} tháng` },
+    {
+      title: 'Thời hạn',
+      dataIndex: 'thoiHan',
+      width: 100,
+      render: (v, record) => record.loaiGoi === 'Spa' && (v === null || v === undefined || Number(v) === 0)
+        ? 'Theo lượt'
+        : (v === null || v === undefined ? 'Không giới hạn' : `${v} tháng`),
+    },
     { title: 'Số buổi PT', dataIndex: 'soBuoiPT', width: 110, render: v => v || '—' },
     { title: 'Giá', dataIndex: 'gia', width: 150, render: v => `${currencyFormatter.format(v)} ₫` },
     ...(isManager ? [{ title: '', width: 70, render: (_, record) => (
