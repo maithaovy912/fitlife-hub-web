@@ -452,7 +452,7 @@ async function getOccupancyReport(req, res, next) {
   }
 }
 
-// Số khách hiện tại đang có mặt tại chi nhánh (chỉ tính lượt check-in trong ngày hôm nay chưa quét ra)
+// Số khách hiện tại đang có mặt tại chi nhánh (cùng cách đếm lượt mở với kiosk, kể cả qua ngày)
 // GET /api/reports/occupancy/live?MaCN=
 async function getLiveOccupancy(req, res, next) {
   try {
@@ -466,20 +466,10 @@ async function getLiveOccupancy(req, res, next) {
       .request()
       .input('MaCN', sql.VarChar(10), branchCheck.maCN)
       .query(`
-        DECLARE @todayStart DATETIME2(0) = CAST(CONVERT(DATE, GETDATE()) AS DATETIME2(0));
-
-        SELECT
-            cn.MaCN,
-            cn.TenCN,
-            cn.SucChuaToiDa,
-            COUNT(DISTINCT ci.MaHV) AS KhachHienTai
-        FROM dbo.CHI_NHANH cn
-        LEFT JOIN dbo.CHECK_IN ci
-            ON  ci.MaCN = cn.MaCN
-            AND ci.ThoiGianVao >= @todayStart
-            AND ci.ThoiGianRa IS NULL
-        WHERE cn.MaCN = @MaCN
-        GROUP BY cn.MaCN, cn.TenCN, cn.SucChuaToiDa;
+        SELECT f.MaCN, cn.TenCN, f.SucChuaToiDa,
+               f.SoKhachHienTai AS KhachHienTai, f.TyLeLapDay AS TyLeHienTai
+        FROM dbo.FN_CHECKIN_DemKhachHienTai(@MaCN) AS f
+        JOIN dbo.CHI_NHANH AS cn ON cn.MaCN = f.MaCN
       `);
 
     const row = result.recordset?.[0];
@@ -489,7 +479,7 @@ async function getLiveOccupancy(req, res, next) {
 
     const sucChua = Number(row.SucChuaToiDa || 0);
     const khachHienTai = Number(row.KhachHienTai || 0);
-    const tyLeHienTai = sucChua > 0 ? Number(((khachHienTai * 100) / sucChua).toFixed(2)) : 0;
+    const tyLeHienTai = Number(row.TyLeHienTai);
 
     return sendSuccess(
       req,

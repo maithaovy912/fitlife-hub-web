@@ -500,17 +500,17 @@ export default function InventoryPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <Space align="center" wrap>
-            <Title level={3} style={{ margin: 0 }}>Danh mục Sản phẩm &amp; Tồn kho (SCR-61)</Title>
+            <Title level={3} style={{ margin: 0 }}>Sản phẩm và tồn kho</Title>
             {user?.maCN && <Tag color="blue">Chi nhánh: {user.maCN}</Tag>}
             {lastLatencyMs !== null && (
               <Tag icon={<ThunderboltOutlined />} color="green">
-                API latency: {lastLatencyMs} ms
+                Thời gian phản hồi: {lastLatencyMs} ms
               </Tag>
             )}
           </Space>
           <div style={{ marginTop: 4 }}>
             <Text type="secondary">
-              F26 &amp; F39 · Quản lý danh mục sản phẩm toàn chuỗi và theo dõi, điều chỉnh tồn kho tại chi nhánh.
+              Quản lý danh mục sản phẩm toàn chuỗi và theo dõi, điều chỉnh tồn kho tại chi nhánh.
             </Text>
           </div>
         </div>

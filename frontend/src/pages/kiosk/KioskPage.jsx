@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Input, Segmented, Select, Spin, Tag, Typography } from 'antd';
 import { LoginOutlined, LogoutOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Link } from 'react-router-dom';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -31,7 +32,7 @@ export default function KioskPage() {
   const [loadError, setLoadError] = useState('');
   const [submitError, setSubmitError] = useState('');
   const [result, setResult] = useState(null);
-  const [latencyMs, setLatencyMs] = useState(0);
+  const [latencyMs, setLatencyMs] = useState(null);
   const inputRef = useRef(null);
   const hideTimerRef = useRef(null);
 
@@ -78,7 +79,16 @@ export default function KioskPage() {
     hideTimerRef.current = window.setTimeout(() => setResult(null), 3000);
   };
 
+  const clearResult = () => {
+    window.clearTimeout(hideTimerRef.current);
+    setResult(null);
+    setSubmitError('');
+    setLatencyMs(null);
+  };
+
   const submit = async () => {
+    if (submitting || loadingGates) return;
+    clearResult();
     if (!gate) {
       setSubmitError('Vui lòng chọn cửa.');
       inputRef.current?.focus();
@@ -92,17 +102,21 @@ export default function KioskPage() {
     }
 
     setSubmitting(true);
-    setSubmitError('');
     try {
       const endpoint = mode === 'Vào' ? '/kiosk/checkin' : '/kiosk/checkout';
       const body = mode === 'Vào'
         ? { maHV: memberCode, maCuaVao: gate, loaiVao: service }
         : { maHV: memberCode, maCuaRa: gate };
       const response = await api.post(endpoint, body);
-      setLatencyMs(Number(response.latencyMs ?? 0));
-      showResult({ success: true, mode, data: response.data, message: response.message });
+      setLatencyMs(response?.latencyMs ?? null);
+      const allowed = response?.success === true &&
+        (response.data?.ketQua === undefined || response.data.ketQua === 1);
+      showResult({
+        success: allowed, mode, data: response?.data,
+        message: response?.message || 'Không xác nhận được quyền qua cổng.',
+      });
     } catch (error) {
-      setLatencyMs(Number(error?.latencyMs ?? 0));
+      setLatencyMs(error?.latencyMs ?? null);
       showResult({ success: false, mode, message: errorMessage(error, 'Không thể gửi yêu cầu.') });
     } finally {
       setMaHV('');
@@ -111,7 +125,7 @@ export default function KioskPage() {
     }
   };
 
-  const latencyColor = latencyMs < 50 ? 'success' : latencyMs < 100 ? 'warning' : 'error';
+  const latencyColor = latencyMs == null ? 'default' : latencyMs < 50 ? 'success' : latencyMs < 100 ? 'warning' : 'error';
 
   return (
     <div style={{
@@ -119,10 +133,11 @@ export default function KioskPage() {
       background: '#101828', color: '#fff', padding: '24px',
     }}>
       <div style={{ maxWidth: 980, margin: '0 auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'center', marginBottom: 24 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, alignItems: 'center', marginBottom: 24 }}>
+          <Link to="/dashboard" style={{ color: '#bcdcff' }}>← Về tổng quan</Link>
           <Title level={2} style={{ color: '#fff', margin: 0 }}>FITLIFE KIOSK</Title>
           <Tag color={latencyColor} style={{ fontSize: 14, padding: '6px 10px' }}>
-            Thời gian phản hồi: {latencyMs} ms
+            Thời gian phản hồi: {latencyMs == null ? '—' : latencyMs + ' ms'}
           </Tag>
         </div>
 
@@ -145,7 +160,8 @@ export default function KioskPage() {
                 size="large"
                 value={gate}
                 options={gates}
-                onChange={setGate}
+                disabled={submitting || loadingGates}
+                onChange={value => { clearResult(); setGate(value); }}
                 placeholder="Chọn cửa"
               />
             </Spin>
@@ -160,13 +176,15 @@ export default function KioskPage() {
                 { value: 'Vào', icon: <LoginOutlined /> },
                 { value: 'Ra', icon: <LogoutOutlined /> },
               ]}
-              onChange={setMode}
+              disabled={submitting}
+              onChange={value => { clearResult(); setMode(value); }}
             />
           </div>
           {mode === 'Vào' && (
             <div>
               <Text style={{ color: '#d0d5dd', display: 'block', marginBottom: 6 }}>Loại dịch vụ</Text>
-              <Select style={{ width: '100%' }} size="large" value={service} options={SERVICE_OPTIONS} onChange={setService} />
+              <Select style={{ width: '100%' }} size="large" value={service} options={SERVICE_OPTIONS} disabled={submitting}
+                onChange={value => { clearResult(); setService(value); inputRef.current?.focus(); }} />
             </div>
           )}
         </div>
@@ -178,17 +196,20 @@ export default function KioskPage() {
             ref={inputRef}
             size="large"
             value={maHV}
-            onChange={(event) => setMaHV(event.target.value)}
+            onChange={event => { if (result || submitError) clearResult(); setMaHV(event.target.value); }}
             onPressEnter={submit}
             placeholder="Quét hoặc nhập mã hội viên"
             style={{ height: 72, fontSize: 24 }}
             disabled={submitting}
           />
-          <Button type="primary" size="large" loading={submitting} onClick={submit} style={{ height: 72, minWidth: 130 }}>
+          <Button type="primary" size="large" loading={submitting} disabled={loadingGates || !gate || submitting} onClick={submit} style={{ height: 72, minWidth: 130 }}>
             Gửi
           </Button>
         </div>
 
+        {submitting && <div role="status" style={{ textAlign: 'center', fontSize: 22 }}>
+          <Spin /> Đang kiểm tra hội viên…
+        </div>}
         {result && (
           <div style={{
             minHeight: 230, display: 'flex', flexDirection: 'column',

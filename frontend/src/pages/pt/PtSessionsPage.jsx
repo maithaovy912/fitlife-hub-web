@@ -354,7 +354,7 @@ export default function PtSessionsPage() {
       ),
     },
     {
-      title: 'Thao tác (F19)',
+      title: 'Thao tác',
       key: 'action',
       width: 165,
       fixed: 'right',
@@ -468,7 +468,7 @@ export default function PtSessionsPage() {
       },
     },
     {
-      title: 'Thao tác (F20)',
+      title: 'Thao tác',
       key: 'action',
       width: 145,
       fixed: 'right',
@@ -513,10 +513,10 @@ export default function PtSessionsPage() {
             <CheckCircleOutlined style={{ fontSize: 22, color: '#52c41a' }} />
             <div>
               <Title level={4} style={{ margin: 0 }}>
-                Xác nhận Hoàn thành & Đánh giá Buổi PT (SCR-42)
+                Xác nhận và đánh giá buổi PT
               </Title>
               <Text type="secondary">
-                F19 (`SP_LICHHEN_XacNhanHoanThanh` — sau đủ 60 phút, không trừ buổi lần hai) · F20 (Đánh giá 1–5 sao một lần)
+                Xác nhận sau khi tập đủ 60 phút. Mỗi buổi chỉ được đánh giá một lần, từ 1 đến 5 sao.
               </Text>
             </div>
           </Space>
@@ -585,7 +585,7 @@ export default function PtSessionsPage() {
         items={[
           {
             key: 'pending',
-            label: `Chờ xác nhận hoàn thành — F19 (${pendingTotal})`,
+            label: `Chờ xác nhận hoàn thành (${pendingTotal})`,
             children: (
               <div>
                 <Card size="small" style={{ marginBottom: 12 }}>
@@ -682,7 +682,7 @@ export default function PtSessionsPage() {
           },
           {
             key: 'completed',
-            label: `Đã hoàn thành & Đánh giá — F20 (${completedTotal})`,
+            label: `Đã hoàn thành & Đánh giá (${completedTotal})`,
             children: (
               <div>
                 <Card size="small" style={{ marginBottom: 12 }}>
@@ -796,7 +796,7 @@ export default function PtSessionsPage() {
 
       {/* Modal Đánh giá buổi tập PT (F20) */}
       <Modal
-        title={reviewTarget ? `Đánh giá buổi tập PT #${reviewTarget.maLH} (F20)` : 'Đánh giá buổi tập PT'}
+        title={reviewTarget ? `Đánh giá buổi tập PT #${reviewTarget.maLH}` : 'Đánh giá buổi tập PT'}
         open={Boolean(reviewTarget)}
         onCancel={() => setReviewTarget(null)}
         onOk={() => reviewForm.submit()}

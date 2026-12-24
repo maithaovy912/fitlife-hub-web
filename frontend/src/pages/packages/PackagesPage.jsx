@@ -109,8 +109,8 @@ export default function PackagesPage() {
 
   return (
     <div>
-      <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
-        <Title level={3} style={{ margin: 0 }}>Danh mục Gói dịch vụ (SCR-31)</Title>
+      <Space wrap style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
+        <Title level={3} style={{ margin: 0 }}>Danh mục gói dịch vụ</Title>
         {isManager && <Button type="primary" icon={<PlusOutlined />} onClick={() => openEditor(null)}>Tạo gói</Button>}
       </Space>
       <Space style={{ marginBottom: 16 }}>
@@ -122,7 +122,7 @@ export default function PackagesPage() {
         <Button icon={<ReloadOutlined />} onClick={load}>Tải lại</Button>
       </Space>
       {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
-      <Table rowKey="maGoi" columns={columns} dataSource={items} loading={loading} />
+      <Table scroll={{ x: 840 }} rowKey="maGoi" columns={columns} dataSource={items} loading={loading} />
 
       <Modal
         open={!!editor} title={editor?.mode === 'edit' ? 'Sửa gói dịch vụ' : 'Tạo gói dịch vụ'}
@@ -145,7 +145,7 @@ export default function PackagesPage() {
           </Form.Item>
           {type === 'Spa' ? (
             <Form.Item name="thoiHan" label="Thời hạn" rules={[{ required: true, message: 'Vui lòng chọn thời hạn Spa.' }]}>
-              <Select options={[{ value: '__none', label: 'Không giới hạn (null)' }, { value: '0', label: '0 tháng' }]} />
+              <Select options={[{ value: '__none', label: 'Theo lượt' }, { value: '0', label: '0 tháng' }]} />
             </Form.Item>
           ) : (
             <Form.Item name="thoiHan" label="Thời hạn (tháng)" rules={[{ required: true, message: 'Vui lòng chọn thời hạn.' }]}>
@@ -162,7 +162,7 @@ export default function PackagesPage() {
             { required: true, message: 'Vui lòng nhập giá.' },
             { type: 'integer', min: 1, max: 999999999999999, message: 'Giá không hợp lệ.' },
           ]}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item>
-          <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
+          <Space wrap style={{ width: '100%', justifyContent: 'flex-end' }}>
             <Button onClick={() => setEditor(null)}>Hủy</Button>
             <Button type="primary" htmlType="submit" loading={saving}>Lưu</Button>
           </Space>

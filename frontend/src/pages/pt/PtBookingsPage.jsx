@@ -540,10 +540,10 @@ export default function PtBookingsPage() {
             <CalendarOutlined style={{ fontSize: 22, color: '#1677ff' }} />
             <div>
               <Title level={4} style={{ margin: 0 }}>
-                Lịch trống HLV & Đặt / Hủy Lịch PT (SCR-41)
+                Lịch trống và đặt lịch PT
               </Title>
               <Text type="secondary">
-                Chức năng F16 · F17 (`SP_LICHHEN_DatLich`) · F18 (`SP_LICHHEN_HuyLich` — mốc hoàn buổi 24 giờ)
+                Đặt hoặc hủy lịch trước giờ tập ít nhất 24 giờ. Khi hủy hợp lệ, hội viên được hoàn một buổi.
               </Text>
             </div>
           </Space>
@@ -576,7 +576,7 @@ export default function PtBookingsPage() {
         items={[
           {
             key: 'schedule',
-            label: 'Lưới lịch trống HLV (F16 & F17)',
+            label: 'Lưới lịch trống HLV',
             children: (
               <div>
                 <Card size="small" style={{ marginBottom: 16 }}>
@@ -650,7 +650,7 @@ export default function PtBookingsPage() {
           },
           {
             key: 'bookings',
-            label: `Danh sách lịch hẹn & Hủy lịch (F18) (${bookingsTotal})`,
+            label: `Danh sách lịch hẹn & Hủy lịch (${bookingsTotal})`,
             children: (
               <div>
                 <Card size="small" style={{ marginBottom: 12 }}>
@@ -764,7 +764,7 @@ export default function PtBookingsPage() {
 
       {/* Modal Đặt lịch PT mới (F17) */}
       <Modal
-        title="Đặt lịch hẹn PT mới (F17 · SP_LICHHEN_DatLich)"
+        title="Đặt lịch hẹn PT mới"
         open={bookModalOpen}
         onCancel={() => setBookModalOpen(false)}
         onOk={() => bookForm.submit()}

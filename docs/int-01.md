@@ -1,39 +1,45 @@
 # INT-01 · Kiểm tra tích hợp FitLife Hub
 
-Phụ trách Mai Thảo Vy · Review Xuân · Nhánh `chore/int-01`
+Mai Thảo Vy · Nhánh `chore/int-01` · Người review dự kiến là Xuân
 
-## Kết quả sơ bộ ngày 21/12/2026
+## Phạm vi ngày 24/12/2026
 
-Đã kiểm tra một bản xuất riêng từ `origin/main` tại `87abaf2` sau PR #24, dùng thư viện có sẵn trên máy và SQL Server local `FitLifeHub`. Đây là mốc trước khi ghép HR-02 và HR-03.
+Ghép `origin/main` tại `17197d1` bằng commit `79426e6`. Các kết quả dưới đây được ghi trên bản sửa INT-01 sau khi ghép, với SQL Server local `FitLifeHub`. Chưa xác minh ngày nạp dữ liệu mẫu. Kết quả trên nhánh cần được kiểm tra lại sau khi merge.
 
-| Nội dung | Kết quả |
+- `npm ci --offline` thành công với hai lockfile trong thư mục tạm. `npm run build` trong frontend thành công, Vite cảnh báo chunk JS khoảng 1,58 MB.
+- Chạy `node --test --test-concurrency=1` trong backend với biến kiểm thử theo [AUTH-01](auth-01.md). Kết quả 51/51, không bỏ qua ca nào. Bộ test gồm cả SQL Server và mock. Test phân trang cần trên 20 hóa đơn chờ thanh toán tại CN02.
+- Các phép đối chiếu liên phân hệ bên dưới chạy riêng. Các thao tác ghi thử dùng transaction và rollback. Đăng nhập thật có cập nhật lần đăng nhập cuối. Bộ đếm cấp mã hóa đơn và mã lịch có thể tăng sau rollback. Không chạy lại script tạo DB trên dữ liệu đang dùng.
+
+## Quyền và giao diện
+
+Chrome dùng bản build với API local, nạp phiên từ đăng nhập qua API, tải lại trang rồi đăng xuất. Kiểm tra ở chiều rộng 504 và 1.348 px. Bảng ghi các URL đại diện. Thử cả API trong bộ test backend.
+
+| Vai trò | Số mục menu | Mở được | Bị chặn 403 |
+| --- | ---: | --- | --- |
+| Quản lý CN02 | 16 | Danh mục gói, báo cáo phân tích | API doanh thu CN01 |
+| Lễ tân CN02 | 11 | Đăng ký gói | Báo cáo phân tích |
+| HLV CN02 | 6 | Lịch PT | Danh mục gói |
+| Bán hàng CN02 | 6 | Kho | Kiosk |
+| Ban Giám đốc | 3 | Tổng quan và hai báo cáo | Nhân sự |
+
+Đã dùng API giả lập trên Chrome để chủ động tạo lỗi. Khi tìm hóa đơn ở trang 2 rồi đổi mã, lỗi 503 khóa nút gửi, phản hồi chậm của lượt trước không thay lựa chọn mới. Gia hạn gửi kèm mã hội viên. Kiosk xóa kết quả cũ ngay khi quét, khóa ô nhập trong lúc chờ và từ chối cả phản hồi HTTP 200 có `success: false`.
+
+## Đối chiếu trên SQL Server
+
+| Luồng | Kết quả quan sát |
 | --- | --- |
-| Frontend · `npm run build` | PASS, Vite cảnh báo chunk JS lớn hơn 500 kB |
-| `GET /api/health` | 200, kết nối được FitLifeHub |
-| `POST /api/auth/login`, `GET /api/auth/me` | 200, quản lý CN01 |
-| `GET /api/branches/CN01`, `GET /api/inventory/stock` | 200 |
-| `GET /api/members/search?q=HV00000001` | 200 |
+| Hồ sơ → hóa đơn → gói | Tra được mã mẫu có dấu gạch dưới `HV_TESTPT`. Thử GroupX G06 và SP023 trên hóa đơn `HD0000000000002` của CN02. Sau thanh toán, gói đúng hội viên và đang hiệu lực. Gia hạn riêng trên hóa đơn trang 2 `HD0000098270` tạo dòng số 2 chờ kích hoạt. |
+| POS → kho → doanh thu | Giảm 12,34%, tổng thu 2.533.374 đ. Doanh thu ngày 24/12 tăng đúng số tiền đó. Tồn 102 → 101. Thanh toán lại và hủy đều bị chặn 400. Sau rollback tồn về 102 và hai hóa đơn thử không còn. |
+| Cổng → SCR-71 | CN02-C1 vào và ra GroupX. Kiosk và báo cáo cùng đếm 15 → 16 → 15. Có 15 lượt từ ngày trước chưa quét ra. Kiểm tra riêng lượt còn mở trả 409, mã không tồn tại trả 404. |
+| PT → hoa hồng | SP đặt lịch, hủy đúng 24 giờ hoàn một buổi. Còn 23:59:59 trả 50184. Hoàn thành lịch 80170, tính hoa hồng tháng 12 hai lần, NV0021 tăng từ 11 lên 12 buổi. |
+| Điều chuyển → lương | Thử chuyển NV0253 từ CN02 sang CN01. Lập kỳ 12/2026 theo chi nhánh cuối tháng, CN01 có 41 dòng và CN02 có 39 dòng. NV0001 duyệt đúng NV0253, đối chiếu các dòng CN02 không đổi. |
+| SCR-71 và SCR-72 | CN02 từ 01 đến 14/12/2026 khớp SQL với doanh thu 1.244.695.000 đ, 1.371 lượt vào và 229 buổi PT hoàn thành. Danh sách tồn thấp khớp 3 sản phẩm. API bán chạy trả 10 sản phẩm và 6 gói. |
 
-Các kiểm tra HTTP trên chỉ xác nhận phản hồi thành công. Cần kiểm tra lại dữ liệu nghiệp vụ trên commit cuối trước khi bàn giao QA-02.
+Khi chạy đồng thời các phiên kiểm thử trên máy local đã có lượt vượt 15 giây. Thử lại riêng với cấu hình mặc định thành công. Chưa đo tải đồng thời. Ca từ chối quét được chạy riêng vì SP tự rollback khi từ chối, lồng giao dịch thử bên ngoài sẽ gây lỗi SQL 266.
 
-## Trước khi chốt
+## Bàn giao QA-02 sau khi merge
 
-- [ ] Ghi SHA của `origin/main` sau khi ghép các PR tính năng đã được duyệt. Kiểm tra `git status --short` trước khi đổi nhánh.
-- [ ] Theo [README](../README.md), dùng hai terminal riêng cho backend và frontend. Kiểm tra lại bản hướng dẫn 6 bước sau khi ghép HR-02. Dùng DB demo riêng và lưu bản sao trước khi thử dữ liệu ghi.
-- [ ] Chạy `npm ci` trong từng thư mục và `npm run build` trong frontend. Khởi động hai ứng dụng, kiểm tra health, menu, URL trực tiếp và API trên cùng commit.
-- [ ] Đối chiếu các router trong `backend/src/app.js`, màn hình trong `frontend/src/App.jsx`, sidebar và `ACCESS`. Khi giải quyết conflict, kiểm tra cả API doanh thu, mật độ, bán chạy, tồn thấp và hiệu suất HLV.
-
-## Các luồng phải chạy lại trên main sau tích hợp
-
-| Xong | Luồng | Dữ liệu cần đối chiếu |
-| --- | --- | --- |
-| [ ] | Đăng nhập, tải lại trang, đăng xuất | Khớp vai trò, chi nhánh. Từ chối URL và API ngoài quyền. Ban Giám đốc chỉ xem tổng quan và báo cáo. |
-| [ ] | Hội viên → mua gói → thanh toán → kiosk | Gói kích hoạt đúng hội viên, GroupX còn hạn vào được, chỉ có một lượt vào mở. Khi ra cổng, số khách giảm tương ứng. |
-| [ ] | POS → kho → báo cáo | Trừ đúng tồn của chi nhánh lập hóa đơn. Không trừ lần hai. So sánh tổng tiền đã giảm giá và doanh thu theo ngày thanh toán. |
-| [ ] | Hẹn PT → hoàn thành → hoa hồng | Đúng HLV, buổi hoàn thành tính một lần. Kiểm tra hủy đúng 24 giờ và thiếu một giây. |
-| [ ] | Nhân sự → điều chuyển → bảng lương | Chặn sai chi nhánh, đối chiếu nơi công tác cuối tháng. Duyệt CN01 không làm đổi lương CN02. |
-| [ ] | Báo cáo SCR-71 và SCR-72 | Đối chiếu doanh thu, check-in, hiệu suất và tồn với SQL. Quản lý chỉ xem chi nhánh của mình. |
-
-## Thông tin bàn giao QA-02
-
-Ghi commit, DB và ngày nạp mẫu, vai trò, kỳ kiểm tra, mã bản ghi thử, kết quả mong đợi và thực tế, lỗi còn lại và người xử lý. Không lưu mật khẩu hoặc token. Đồng bộ Postman với các route đã ghép, đặc biệt `/api/staff`, `/api/payroll`, và định dạng `data.token`, `data.user` khi đăng nhập. Chỉ đánh dấu hoàn thành sau khi các luồng trên chạy thành công trên bản tích hợp.
+- [ ] Ghi SHA mới của main và ngày nạp mẫu. Dùng DB demo riêng, kiểm tra cấu hình theo [README](../README.md).
+- [ ] Chạy lại bộ test và các luồng trên với dữ liệu tương ứng. Kiểm tra cả đăng nhập từ form, tải lại và đăng xuất. Đối chiếu theo mức thay đổi nếu dữ liệu mẫu khác.
+- [ ] Xuân đồng bộ Postman với `data.token`, `data.user`, `/api/staff`, `/api/payroll`, `/api/packages`, `/api/subscriptions` và [mã lỗi kiosk](dto-member-kiosk.md). Dùng `maHD` khi tìm chính xác hóa đơn.
+- [ ] Phân biệt số khách hiện tại với thống kê theo khung giờ. Chỉ số hiện tại dùng mọi lượt chưa quét ra. Nhóm cần quy định riêng nếu muốn xử lý lượt quên quét ra.
