@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "fitlife-hub-qa02-collection-2026",
-    "name": "FitLife Hub API (QA-02 — Đồng bộ Main & Kiểm thử chéo)",
-    "description": "Bộ Postman Collection QA-02 đồng bộ theo API thực tế trên nhánh main (AUTH-01, HR-01, HR-02, HR-03, MEM-01/02, PT-01/02/03, INV-01, POS-01, RPT-01/02/03) và các đường dẫn chuẩn cho PKG-01, KIOSK-01/02 (chờ tích hợp INT-01).\nBao gồm đầy đủ ca biên bắt buộc: GroupX, hủy PT đúng mốc 24h và thiếu 1 giây (<24h), làm tròn tiền 2 chữ số thập phân (12.345đ giảm 12,34% = 10.821,63đ), tồn kho thấp/bằng ngưỡng, chặn hủy hóa đơn sau khi thanh toán và duyệt chéo chi nhánh.",
+    "name": "FitLife Hub API (QA-02 — Đồng bộ Main trọn vẹn sau INT-01)",
+    "description": "Bộ Postman Collection QA-02 đồng bộ 100% theo API thực tế trên nhánh main sau INT-01 (commit bd53b47): AUTH-01, HR-01, HR-02, HR-03, MEM-01/02, PKG-01, PT-01/02/03, KIOSK-01/02, INV-01, POS-01, RPT-01/02/03.\nBao gồm đầy đủ ca biên bắt buộc: GroupX (gói + POS + Kiosk 200/403), hủy PT đúng mốc 24h và thiếu 1 giây (<24h -> 400 SP 50184), làm tròn tiền 2 chữ số thập phân (12.345đ giảm 12,34% = 10.821,63đ), tồn kho thấp/bằng ngưỡng, chặn hủy hóa đơn sau thanh toán và duyệt chéo chi nhánh.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -1734,7 +1734,7 @@
     },
     {
       "name": "3. Hội viên & Gói dịch vụ (MEM-01/02, PKG-01)",
-      "description": "MEM-01/02 (/members) đã hoạt động trên main; PKG-01 (/packages, /subscriptions) có code ở package.routes.js và chờ mount ở INT-01.",
+      "description": "MEM-01/02 (/members) và PKG-01 (/packages, /subscriptions) đều đã tích hợp trọn vẹn trên main (commit bd53b47).",
       "item": [
         {
           "name": "F09 - Tìm kiếm hội viên theo SĐT/Mã/Tên (GET /members/search)",
@@ -1930,7 +1930,44 @@
           ]
         },
         {
-          "name": "[Chờ mount INT-01] F12 - Danh sách gói dịch vụ GroupX (GET /packages?loaiGoi=GroupX)",
+          "name": "F12 - Danh sách tất cả gói dịch vụ (GET /packages)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/packages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "packages"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 & envelope chuẩn', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.success).to.eql(true);",
+                  "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
+                  "});",
+                  "pm.test('Trả mảng danh mục gói dịch vụ', function () {",
+                  "    const items = pm.response.json().data;",
+                  "    pm.expect(items).to.be.an('array').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F12 - Lọc gói dịch vụ GroupX (GET /packages?loaiGoi=GroupX)",
           "request": {
             "method": "GET",
             "header": [],
@@ -1949,7 +1986,7 @@
                 }
               ]
             },
-            "description": "Route đã viết tại package.routes.js, chờ mount trong app.js ở INT-01."
+            "description": ""
           },
           "event": [
             {
@@ -1964,7 +2001,7 @@
                   "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
                   "});",
                   "pm.test('Trả gói loại GroupX (G06)', function () {",
-                  "    const items = pm.response.json().data.items || pm.response.json().data;",
+                  "    const items = pm.response.json().data;",
                   "    pm.expect(items).to.be.an('array').and.not.empty;",
                   "    pm.expect(items.every(g => g.loaiGoi === 'GroupX')).to.eql(true);",
                   "});"
@@ -1974,7 +2011,103 @@
           ]
         },
         {
-          "name": "[Chờ mount INT-01] F15 - Tra cứu đăng ký gói hội viên (GET /subscriptions)",
+          "name": "F12 - Chi tiết 1 gói dịch vụ (GET /packages/{{maGoiGroupX}})",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/packages/{{maGoiGroupX}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "packages",
+                "{{maGoiGroupX}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 & envelope chuẩn', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.success).to.eql(true);",
+                  "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
+                  "});",
+                  "pm.test('Khớp đúng gói GroupX G06', function () {",
+                  "    const d = pm.response.json().data;",
+                  "    pm.expect(d.maGoi).to.eql(pm.collectionVariables.get('maGoiGroupX'));",
+                  "    pm.expect(d.loaiGoi).to.eql('GroupX');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 403] F12 - Lễ tân tạo gói dịch vụ mới bị từ chối (POST /packages)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/packages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "packages"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenLeTan}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenGoi\": \"Gói test quyền\",\n  \"loaiGoi\": \"GroupX\",\n  \"thoiHan\": 3,\n  \"soBuoiPT\": null,\n  \"gia\": 1200000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lễ tân bị chặn tạo gói mới (HTTP 403)', function () {",
+                  "    pm.expect([403]).to.include(pm.response.code);",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.success).to.eql(false);",
+                  "    pm.expect(j.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F15 - Tra cứu đăng ký gói hội viên (GET /subscriptions)",
           "request": {
             "method": "GET",
             "header": [],
@@ -2014,6 +2147,11 @@
                   "    const j = pm.response.json();",
                   "    pm.expect(j.success).to.eql(true);",
                   "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
+                  "});",
+                  "pm.test('Trả danh sách đăng ký gói có phân trang', function () {",
+                  "    const d = pm.response.json().data;",
+                  "    pm.expect(d.items).to.be.an('array');",
+                  "    pm.expect(d.total).to.be.a('number');",
                   "});"
                 ]
               }
@@ -2021,7 +2159,7 @@
           ]
         },
         {
-          "name": "[Chờ mount INT-01] F13 - Thêm gói vào hóa đơn (POST /subscriptions/activate)",
+          "name": "F13 - Thêm gói vào hóa đơn chờ thanh toán (POST /subscriptions/activate)",
           "request": {
             "method": "POST",
             "header": [
@@ -2040,7 +2178,7 @@
                 "activate"
               ]
             },
-            "description": "",
+            "description": "Cần truyền maHD đang ở trạng thái Chờ thanh toán thuộc cùng chi nhánh; gói được thêm ở trạng thái Chờ kích hoạt cho tới khi thanh toán.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"maHD\": \"{{maHD}}\",\n  \"maGoi\": \"{{maGoiGroupX}}\"\n}",
@@ -2062,6 +2200,11 @@
                   "    const j = pm.response.json();",
                   "    pm.expect(j.success).to.eql(true);",
                   "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
+                  "});",
+                  "pm.test('Trả STT và DonGia từ SP_GOI_ThemVaoHoaDon', function () {",
+                  "    const d = pm.response.json().data;",
+                  "    pm.expect(d.stt).to.be.a('number').and.above(0);",
+                  "    pm.expect(d.donGia).to.be.a('number').and.above(0);",
                   "});"
                 ]
               }
@@ -2069,7 +2212,7 @@
           ]
         },
         {
-          "name": "[Chờ mount INT-01] F14 - Gia hạn gói (POST /subscriptions/renew)",
+          "name": "F14 - Gia hạn gói trên hóa đơn chờ thanh toán (POST /subscriptions/renew)",
           "request": {
             "method": "POST",
             "header": [
@@ -2088,7 +2231,7 @@
                 "renew"
               ]
             },
-            "description": "",
+            "description": "Gửi kèm maHV đúng chủ hóa đơn chờ thanh toán (không áp dụng cho gói Spa).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"maHV\": \"{{maHV}}\",\n  \"maHD\": \"{{maHD}}\",\n  \"maGoi\": \"{{maGoiGroupX}}\"\n}",
@@ -2110,6 +2253,11 @@
                   "    const j = pm.response.json();",
                   "    pm.expect(j.success).to.eql(true);",
                   "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
+                  "});",
+                  "pm.test('Trả STT và DonGia từ SP_GOI_GiaHan', function () {",
+                  "    const d = pm.response.json().data;",
+                  "    pm.expect(d.maHV).to.eql(pm.collectionVariables.get('maHV'));",
+                  "    pm.expect(d.stt).to.be.a('number').and.above(0);",
                   "});"
                 ]
               }
@@ -2595,11 +2743,50 @@
       ]
     },
     {
-      "name": "5. Check-in Kiosk & GroupX (Chờ tích hợp INT-01)",
-      "description": "Đường dẫn đồng bộ sẵn với nhánh feat/kiosk-01 (/kiosk/checkin, /kiosk/checkout, /branches/:maCN/occupancy). Chạy bổ sung sau khi Vy hoàn tất INT-01.",
+      "name": "5. Check-in Kiosk & GroupX (KIOSK-01/02)",
+      "description": "Đã tích hợp trọn vẹn trên main (commit bd53b47): /kiosk/gates, /kiosk/checkin, /kiosk/checkout và /branches/:maCN/occupancy (đồng bộ FN_CHECKIN_DemKhachHienTai với SCR-71). Mã lỗi theo docs/dto-member-kiosk.md: 403 gói hết hạn/sai chi nhánh, 404 không thấy HV/cửa, 409 anti-passback hoặc chưa check-in.",
       "item": [
         {
-          "name": "[Chờ INT-01] F21 - Check-in Gym hợp lệ & đo latencyMs < 50ms",
+          "name": "F21 - Danh sách cửa kiểm soát tại chi nhánh (GET /kiosk/gates)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kiosk/gates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kiosk",
+                "gates"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 & envelope chuẩn', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.success).to.eql(true);",
+                  "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
+                  "});",
+                  "pm.test('Trả danh sách cửa đúng chi nhánh phiên (CN01)', function () {",
+                  "    const arr = pm.response.json().data;",
+                  "    pm.expect(arr).to.be.an('array').and.not.empty;",
+                  "    pm.expect(arr.every(g => g.maCN === pm.collectionVariables.get('maCN'))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F21 - Check-in Gym hợp lệ & kiểm tra SLA latencyMs < 50ms (POST /kiosk/checkin)",
           "request": {
             "method": "POST",
             "header": [
@@ -2641,9 +2828,10 @@
                   "    pm.expect(j.success).to.eql(true);",
                   "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
                   "});",
-                  "pm.test('KetQua = 1 & SLA check-in < 50ms', function () {",
+                  "pm.test('Mở cổng thành công & SLA check-in < 50ms', function () {",
                   "    const j = pm.response.json();",
-                  "    pm.expect(j.data.ketQua).to.eql(1);",
+                  "    pm.expect(j.data.maHV).to.eql(pm.collectionVariables.get('maHV'));",
+                  "    pm.expect(j.data.tenHoiVien).to.be.a('string').and.not.empty;",
                   "    pm.expect(j.latencyMs).to.be.below(50);",
                   "});"
                 ]
@@ -2652,7 +2840,7 @@
           ]
         },
         {
-          "name": "[Chờ INT-01][Ca GroupX] F21 - Check-in GroupX còn hạn (ketQua = 1)",
+          "name": "[Ca GroupX] F21 - Check-in GroupX còn hạn -> HTTP 200 Mời vào",
           "request": {
             "method": "POST",
             "header": [
@@ -2671,7 +2859,7 @@
                 "checkin"
               ]
             },
-            "description": "",
+            "description": "Dùng HV_DEMO_GX (tạo bằng script demo 5 phút trong database/mock_sp_helpers.sql).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"maHV\": \"HV_DEMO_GX\",\n  \"maCuaVao\": \"{{maCuaVao}}\",\n  \"loaiVao\": \"GroupX\"\n}",
@@ -2694,8 +2882,10 @@
                   "    pm.expect(j.success).to.eql(true);",
                   "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
                   "});",
-                  "pm.test('GroupX còn hạn được mời vào (ketQua = 1)', function () {",
-                  "    pm.expect(pm.response.json().data.ketQua).to.eql(1);",
+                  "pm.test('GroupX còn hạn được mời vào (HTTP 200)', function () {",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.data.maHV).to.eql('HV_DEMO_GX');",
+                  "    pm.expect(j.data.gioVao).to.not.be.null;",
                   "});"
                 ]
               }
@@ -2703,7 +2893,55 @@
           ]
         },
         {
-          "name": "[Chờ INT-01][Ca GroupX] F21 - Check-in GroupX hết hạn (ketQua = 0)",
+          "name": "[Ca GroupX][Error 403] F21 - Check-in GroupX hết hạn -> HTTP 403 Từ chối",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kiosk/checkin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kiosk",
+                "checkin"
+              ]
+            },
+            "description": "Dùng HV_DEMO_GXE (gói GroupX hết hạn). Kiosk API map lỗi thiếu gói hợp lệ sang HTTP 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maHV\": \"HV_DEMO_GXE\",\n  \"maCuaVao\": \"{{maCuaVao}}\",\n  \"loaiVao\": \"GroupX\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GroupX hết hạn bị từ chối 403 (HTTP 403)', function () {",
+                  "    pm.expect([403]).to.include(pm.response.code);",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.success).to.eql(false);",
+                  "    pm.expect(j.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 404] F21 - Check-in hội viên không tồn tại",
           "request": {
             "method": "POST",
             "header": [
@@ -2725,7 +2963,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"maHV\": \"HV_DEMO_GXE\",\n  \"maCuaVao\": \"{{maCuaVao}}\",\n  \"loaiVao\": \"GroupX\"\n}",
+              "raw": "{\n  \"maHV\": \"HV_NOTFND\",\n  \"maCuaVao\": \"{{maCuaVao}}\",\n  \"loaiVao\": \"Gym\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2739,14 +2977,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200 & envelope chuẩn', function () {",
-                  "    pm.response.to.have.status(200);",
+                  "pm.test('Hội viên không tồn tại trả 404 (HTTP 404)', function () {",
+                  "    pm.expect([404]).to.include(pm.response.code);",
                   "    const j = pm.response.json();",
-                  "    pm.expect(j.success).to.eql(true);",
-                  "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
-                  "});",
-                  "pm.test('GroupX hết hạn bị từ chối (ketQua = 0)', function () {",
-                  "    pm.expect(pm.response.json().data.ketQua).to.eql(0);",
+                  "    pm.expect(j.success).to.eql(false);",
+                  "    pm.expect(j.message).to.be.a('string').and.not.empty;",
                   "});"
                 ]
               }
@@ -2754,7 +2989,55 @@
           ]
         },
         {
-          "name": "[Chờ INT-01] F22 - Check-out hợp lệ đúng chi nhánh (POST /kiosk/checkout)",
+          "name": "[Error 409] F21 - Anti-Passback (quét vào lần 2 khi còn lượt chưa quét ra)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kiosk/checkin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kiosk",
+                "checkin"
+              ]
+            },
+            "description": "Chạy ngay sau bước Check-in GroupX HV_DEMO_GX trước khi Check-out.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maHV\": \"HV_DEMO_GX\",\n  \"maCuaVao\": \"{{maCuaVao}}\",\n  \"loaiVao\": \"GroupX\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Anti-passback bị từ chối 409 (HTTP 409)', function () {",
+                  "    pm.expect([409]).to.include(pm.response.code);",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.success).to.eql(false);",
+                  "    pm.expect(j.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F22 - Check-out hợp lệ đúng chi nhánh (POST /kiosk/checkout)",
           "request": {
             "method": "POST",
             "header": [
@@ -2776,7 +3059,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"maHV\": \"{{maHV}}\",\n  \"maCuaRa\": \"{{maCuaRa}}\"\n}",
+              "raw": "{\n  \"maHV\": \"HV_DEMO_GX\",\n  \"maCuaRa\": \"{{maCuaRa}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2795,6 +3078,11 @@
                   "    const j = pm.response.json();",
                   "    pm.expect(j.success).to.eql(true);",
                   "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
+                  "});",
+                  "pm.test('Check-out thành công & trả thoiLuongTap >= 0', function () {",
+                  "    const d = pm.response.json().data;",
+                  "    pm.expect(d.maHV).to.eql('HV_DEMO_GX');",
+                  "    pm.expect(d.thoiLuongTap).to.be.a('number').and.at.least(0);",
                   "});"
                 ]
               }
@@ -2802,7 +3090,55 @@
           ]
         },
         {
-          "name": "[Chờ INT-01] F25 - Giám sát số khách hiện có mặt (GET /branches/{{maCN}}/occupancy)",
+          "name": "[Error 409] F22 - Check-out khi không có lượt vào đang mở",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kiosk/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kiosk",
+                "checkout"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maHV\": \"HV_DEMO_GX\",\n  \"maCuaRa\": \"{{maCuaRa}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Không có lượt mở trả 409 (HTTP 409)', function () {",
+                  "    pm.expect([409]).to.include(pm.response.code);",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.success).to.eql(false);",
+                  "    pm.expect(j.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F25 - Giám sát số khách đang có mặt (GET /branches/{{maCN}}/occupancy)",
           "request": {
             "method": "GET",
             "header": [],
@@ -2817,7 +3153,7 @@
                 "occupancy"
               ]
             },
-            "description": ""
+            "description": "Dùng chung FN_CHECKIN_DemKhachHienTai với GET /reports/occupancy/live (tính mọi lượt chưa quét ra)."
           },
           "event": [
             {
@@ -2830,6 +3166,47 @@
                   "    const j = pm.response.json();",
                   "    pm.expect(j.success).to.eql(true);",
                   "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
+                  "});",
+                  "pm.test('Trả soKhachHienTai, sucChuaToiDa, tyLeLapDay', function () {",
+                  "    const d = pm.response.json().data;",
+                  "    pm.expect(d.maCN).to.eql(pm.collectionVariables.get('maCN'));",
+                  "    pm.expect(d.soKhachHienTai).to.be.a('number').and.at.least(0);",
+                  "    pm.expect(d.tyLeLapDay).to.be.a('number').and.at.least(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 403] F25 - Xem số khách chi nhánh khác bị từ chối",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/branches/{{maCNKhac}}/occupancy",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "branches",
+                "{{maCNKhac}}",
+                "occupancy"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Chặn xem occupancy chi nhánh khác (HTTP 403)', function () {",
+                  "    pm.expect([403]).to.include(pm.response.code);",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.success).to.eql(false);",
+                  "    pm.expect(j.message).to.be.a('string').and.not.empty;",
                   "});"
                 ]
               }
