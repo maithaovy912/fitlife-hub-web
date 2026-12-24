@@ -28,10 +28,13 @@ app.get('/api/health', async (req, res) => {
 
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/branches', require('./routes/branch.routes'));
+app.use('/api/staff', require('./routes/staff.routes'));
+app.use('/api/payroll', require('./routes/payroll.routes'));
 
 app.use('/api/members', require('./routes/member.routes'));
 app.use('/api/pt', require('./routes/pt.routes'));
 app.use('/api/inventory', require('./routes/inventory.routes'));
+app.use('/api/invoices', require('./routes/invoice.routes'));
 app.use('/api/reports', require('./routes/report.routes'));
 app.use('/api', require('./routes/kiosk.routes'));
 
