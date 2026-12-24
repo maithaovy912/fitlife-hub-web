@@ -429,17 +429,17 @@ export default function PosPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <Space align="center" wrap>
-            <Title level={3} style={{ margin: 0 }}>Bán hàng &amp; Thanh toán POS (SCR-62)</Title>
+            <Title level={3} style={{ margin: 0 }}>Bán hàng và thanh toán</Title>
             {user?.maCN && <Tag color="blue">Chi nhánh: {user.maCN}</Tag>}
             {lastLatencyMs !== null && (
               <Tag icon={<ThunderboltOutlined />} color="green">
-                API latency: {lastLatencyMs} ms
+                Thời gian phản hồi: {lastLatencyMs} ms
               </Tag>
             )}
           </Space>
           <div style={{ marginTop: 4 }}>
             <Text type="secondary">
-              F27 &amp; F28 · Lập hóa đơn (SP_HOADON_Lap) và xác nhận thanh toán trừ kho, kích hoạt gói, tích điểm (SP_HOADON_ThanhToanTruKho).
+              Khi xác nhận thanh toán, hệ thống trừ tồn kho, kích hoạt gói và tích điểm.
             </Text>
           </div>
         </div>
@@ -448,7 +448,7 @@ export default function PosPage() {
             Tải lại kho &amp; danh mục
           </Button>
           <Button icon={<FileDoneOutlined />} onClick={() => navigate('/invoices')}>
-            Tra cứu hóa đơn (SCR-63)
+            Tra cứu hóa đơn
           </Button>
         </Space>
       </div>
@@ -875,7 +875,7 @@ export default function PosPage() {
                 <Divider style={{ margin: '8px 0' }} />
 
                 <div>
-                  <Text strong>Chọn hình thức thanh toán (F28):</Text>
+                  <Text strong>Chọn hình thức thanh toán:</Text>
                   <div style={{ marginTop: 8 }}>
                     <Radio.Group
                       value={paymentMethod}

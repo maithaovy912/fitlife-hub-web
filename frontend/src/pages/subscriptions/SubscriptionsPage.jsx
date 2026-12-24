@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert, Button, Checkbox, Form, Input, Modal, Select, Space, Table, Tag, Typography, message,
+  Alert, Button, Pagination, Form, Input, Modal, Select, Space, Table, Tag, Typography, message,
 } from 'antd';
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
@@ -28,17 +28,9 @@ function formatDate(value) {
   return year && month && day ? `${day}/${month}/${year}` : date;
 }
 
-function normalizeList(response) {
-  const data = response?.data;
-  if (Array.isArray(data)) return { items: data, total: data.length };
-  if (Array.isArray(data?.items)) return { items: data.items, total: data.total || data.items.length };
-  if (Array.isArray(data?.data)) return { items: data.data, total: data.total || data.data.length };
-  return { items: [], total: 0 };
-}
-
 export default function SubscriptionsPage() {
   const { user } = useAuth();
-  const [filters, setFilters] = useState({ maHV: '', trangThai: undefined, sapHetHan: false });
+  const [filters, setFilters] = useState({ maHV: '', trangThai: undefined });
   const [applied, setApplied] = useState(filters);
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
@@ -49,16 +41,21 @@ export default function SubscriptionsPage() {
   const [packages, setPackages] = useState([]);
   const [packagesLoading, setPackagesLoading] = useState(false);
   const [packagesError, setPackagesError] = useState('');
-  const [renewAction, setRenewAction] = useState(null);
-  const [addOpen, setAddOpen] = useState(false);
+  const [action, setAction] = useState(null);
   const [actionError, setActionError] = useState('');
   const [saving, setSaving] = useState(false);
   const [invoices, setInvoices] = useState([]);
   const [invoicesLoading, setInvoicesLoading] = useState(false);
   const [invoicesError, setInvoicesError] = useState('');
   const [invoiceSearch, setInvoiceSearch] = useState('');
+  const [searched, setSearched] = useState(false);
+  const [invoicePage, setInvoicePage] = useState(1);
+  const [invoiceTotal, setInvoiceTotal] = useState(0);
+  const invoicesRequest = useRef(null);
   const [form] = Form.useForm();
-  const [addForm] = Form.useForm();
+  const selectedId = Form.useWatch('maHD', form);
+  const renew = !!action?.maHV;
+  const invoiceSize = 20;
   const requestId = useRef(0);
   const packagesRequestId = useRef(0);
 
@@ -69,7 +66,6 @@ export default function SubscriptionsPage() {
     const params = { page: targetPage, size: targetSize };
     if (applied.maHV) params.maHV = applied.maHV;
     if (applied.trangThai) params.trangThai = applied.trangThai;
-    if (applied.sapHetHan) params.sapHetHan = true;
     try {
       const response = await api.get('/subscriptions', { params, signal });
       if (id !== requestId.current) return;
@@ -112,44 +108,58 @@ export default function SubscriptionsPage() {
     return () => controller.abort();
   }, [loadPackages]);
 
-  async function loadInvoices(maHV = null) {
-    setInvoicesLoading(true);
+  useEffect(() => () => invoicesRequest.current?.abort(), []);
+
+  function resetInvoices() {
+    invoicesRequest.current?.abort();
+    form.resetFields(['maHD']);
+    setInvoices([]);
+    setSearched(false);
+    setInvoiceTotal(0);
     setInvoicesError('');
-    const params = { trangThai: 'Chờ thanh toán', page: 1, size: 100 };
-    if (user?.maCN) params.maCN = user.maCN;
-    if (maHV) params.maHV = maHV;
-    if (invoiceSearch.trim()) params.search = invoiceSearch.trim();
+    setInvoicesLoading(false);
+    setActionError('');
+  }
+
+  async function loadInvoices(target, keyword, nextPage = 1) {
+    resetInvoices();
+    const controller = new AbortController();
+    invoicesRequest.current = controller;
+    setInvoicesLoading(true);
+    setInvoicePage(nextPage);
+    const params = { trangThai: 'Chờ thanh toán', page: nextPage, size: invoiceSize, maCN: user.maCN };
+    if (target.maHV) params.maHV = target.maHV;
+    if (keyword.trim()) params.maHD = keyword.trim();
     try {
-      const response = await api.get('/invoices', { params });
-      const list = normalizeList(response);
-      setInvoices(list.items);
+      const { data } = await api.get('/invoices', { params, signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setInvoices(data.items.filter(row => row.trangThai === 'Chờ thanh toán' &&
+        row.maCN === user.maCN && (!target.maHV || row.maHV === target.maHV)));
+      setInvoiceTotal(data.total);
+      setSearched(true);
     } catch (err) {
-      setInvoicesError(errorText(err, 'Không thể tải hóa đơn chờ thanh toán.'));
+      if (!controller.signal.aborted) setInvoicesError(errorText(err, 'Không tải được hóa đơn.'));
     } finally {
-      setInvoicesLoading(false);
+      if (!controller.signal.aborted) setInvoicesLoading(false);
     }
   }
 
   function search() {
     setPage(1);
-    setApplied({ ...filters });
+    setApplied({ ...filters, maHV: filters.maHV.trim() });
   }
 
-  function openRenew(record) {
-    setActionError('');
-    setRenewAction(record);
+  function openAction(record = {}) {
+    setAction(record);
     form.resetFields();
-    form.setFieldsValue({ maHV: record.maHV });
     setInvoiceSearch('');
-    loadInvoices(record.maHV);
+    loadInvoices(record, '');
   }
 
-  function openAdd() {
-    setActionError('');
-    setAddOpen(true);
-    addForm.resetFields();
-    setInvoiceSearch('');
-    loadInvoices();
+  function closeAction() {
+    if (saving) return;
+    resetInvoices();
+    setAction(null);
   }
 
   function renewAllowed(record) {
@@ -158,32 +168,22 @@ export default function SubscriptionsPage() {
       && record.loaiGoi !== 'Spa';
   }
 
-  async function submitRenew(values) {
-    setSaving(true);
-    setActionError('');
-    try {
-      await api.post('/subscriptions/renew', {
-        maHV: values.maHV,
-        maHD: values.maHD,
-        maGoi: values.maGoi,
-      });
-      setRenewAction(null);
-      message.success('Gia hạn gói thành công. Giao dịch đang chờ thanh toán.');
-      load(page, size);
-    } catch (err) {
-      setActionError(errorText(err, 'Không thể gia hạn gói.'));
-    } finally {
-      setSaving(false);
-    }
-  }
+  const availablePackages = renew
+    ? packages.filter(item => item.loaiGoi !== 'Spa' && Number(item.thoiHan) > 0)
+    : packages;
+  const blocked = invoicesLoading || !!invoicesError || packagesLoading || !!packagesError ||
+    !availablePackages.length || !invoices.some(row => row.maHD === selectedId);
 
-  async function submitAdd(values) {
+  async function submit({ maHD, maGoi }) {
+    if (saving || blocked || !action || maHD !== selectedId ||
+        !availablePackages.some(item => item.maGoi === maGoi)) return;
     setSaving(true);
     setActionError('');
     try {
-      await api.post('/subscriptions/activate', { maHD: values.maHD, maGoi: values.maGoi });
-      setAddOpen(false);
-      message.success('Đã thêm gói vào hóa đơn. Gói sẽ được kích hoạt sau khi thanh toán.');
+      await api.post(renew ? '/subscriptions/renew' : '/subscriptions/activate',
+        { maHD, maGoi, ...(renew && { maHV: action.maHV }) });
+      setAction(null);
+      message.success('Đã thêm gói vào hóa đơn ' + maHD + '. Gói sẽ được kích hoạt sau khi thanh toán.');
       load(page, size);
     } catch (err) {
       setActionError(errorText(err, 'Không thể thêm gói vào hóa đơn.'));
@@ -211,33 +211,24 @@ export default function SubscriptionsPage() {
           </Link>
         )}
         {renewAllowed(record) && (
-          <Button size="small" onClick={() => openRenew(record)}>Gia hạn</Button>
+          <Button size="small" onClick={() => openAction(record)}>Gia hạn</Button>
         )}
       </Space>
     ) },
   ];
 
-  const invoiceOptions = invoices.map(invoice => ({
-    value: invoice.maHD || invoice.MaHD,
-    label: `${invoice.maHD || invoice.MaHD}${invoice.hoTen || invoice.HoTen ? ` - ${invoice.hoTen || invoice.HoTen}` : ''}`,
-  }));
-  const renewablePackages = packages.filter(item =>
-    item.loaiGoi !== 'Spa' && Number(item.thoiHan) > 0);
-
   return (
     <div>
-      <Title level={3}>Tra cứu đăng ký gói (SCR-32)</Title>
+      <Title level={3}>Tra cứu đăng ký gói</Title>
       <Space wrap style={{ marginBottom: 16 }}>
         <Input allowClear placeholder="Mã hội viên" style={{ width: 150 }}
           value={filters.maHV} onChange={event => setFilters(value => ({ ...value, maHV: event.target.value }))} />
         <Select allowClear placeholder="Trạng thái" style={{ width: 180 }}
           options={STATUSES.map(value => ({ value, label: value }))}
           value={filters.trangThai} onChange={value => setFilters(current => ({ ...current, trangThai: value }))} />
-        <Checkbox checked={filters.sapHetHan}
-          onChange={event => setFilters(value => ({ ...value, sapHetHan: event.target.checked }))}>Sắp hết hạn</Checkbox>
         <Button type="primary" icon={<SearchOutlined />} onClick={search}>Tra cứu</Button>
         <Button icon={<ReloadOutlined />} onClick={() => load(page, size)}>Tải lại</Button>
-        <Button onClick={openAdd}>Thêm gói vào hóa đơn</Button>
+        <Button onClick={() => openAction()}>Thêm gói vào hóa đơn</Button>
       </Space>
       {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
       {packagesError && <Alert type="error" showIcon action={<Button size="small" onClick={() => loadPackages()}>Thử lại</Button>} message={packagesError} style={{ marginBottom: 16 }} />}
@@ -246,60 +237,52 @@ export default function SubscriptionsPage() {
         pagination={{ current: page, pageSize: size, total, showSizeChanger: true,
           onChange: (nextPage, nextSize) => { setPage(nextPage); setSize(nextSize); } }} />
 
-      <Modal open={addOpen} title="Thêm gói vào hóa đơn" onCancel={() => setAddOpen(false)}
-        footer={null} destroyOnClose>
-        {actionError && <Alert type="error" showIcon message={actionError} style={{ marginBottom: 16 }} />}
-        <Space style={{ marginBottom: 12 }}>
-          <Input allowClear placeholder="Tìm hóa đơn" value={invoiceSearch}
-            onChange={event => setInvoiceSearch(event.target.value)} style={{ width: 220 }} />
-          <Button onClick={() => loadInvoices()} loading={invoicesLoading}>Tìm</Button>
+      <Modal open={!!action} title={renew ? 'Gia hạn gói' : 'Thêm gói vào hóa đơn'}
+        onCancel={closeAction} closable={!saving} maskClosable={!saving} footer={null} destroyOnClose>
+        {renew && <p style={{ marginBottom: 12 }}>Hội viên <strong>{action.maHV} · {action.hoTen}</strong></p>}
+        <Space wrap style={{ marginBottom: 12 }}>
+          <Input allowClear maxLength={15} placeholder="Tìm theo mã hóa đơn" value={invoiceSearch}
+            disabled={saving} onChange={event => {
+              const value = event.target.value;
+              setInvoiceSearch(value);
+              resetInvoices();
+              if (!value.trim()) loadInvoices(action, '');
+            }} onPressEnter={() => loadInvoices(action, invoiceSearch)} />
+          <Button disabled={saving} loading={invoicesLoading}
+            onClick={() => loadInvoices(action, invoiceSearch)}>Tìm</Button>
         </Space>
-        {invoicesError && <Alert type="error" showIcon message={invoicesError} style={{ marginBottom: 16 }} />}
-        {packagesLoading && <Alert type="info" showIcon message="Đang tải danh sách gói..." style={{ marginBottom: 16 }} />}
-        <Form form={addForm} layout="vertical" onFinish={submitAdd}>
-          <Form.Item name="maHD" label="Hóa đơn Chờ thanh toán" rules={[{ required: true, message: 'Vui lòng chọn hóa đơn.' }]}>
-            <Select showSearch optionFilterProp="label" options={invoiceOptions} />
-          </Form.Item>
-          <Form.Item name="maGoi" label="Gói dịch vụ" rules={[{ required: true, message: 'Vui lòng chọn gói.' }]}>
-            <Select showSearch optionFilterProp="label"
-              options={packages.map(item => ({ value: item.maGoi, label: `${item.maGoi} - ${item.tenGoi}` }))} />
-          </Form.Item>
-          <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-            <Button onClick={() => setAddOpen(false)}>Hủy</Button>
-            <Button type="primary" htmlType="submit" loading={saving}
-              disabled={packagesLoading || !packages.length}>Thêm vào hóa đơn</Button>
-          </Space>
-        </Form>
-      </Modal>
-
-      <Modal open={!!renewAction} title="Gia hạn gói" onCancel={() => setRenewAction(null)}
-        footer={null} destroyOnClose>
-        {actionError && <Alert type="error" showIcon message={actionError} style={{ marginBottom: 16 }} />}
-        <Space style={{ marginBottom: 12 }}>
-          <Input allowClear placeholder="Tìm hóa đơn" value={invoiceSearch}
-            onChange={event => setInvoiceSearch(event.target.value)} style={{ width: 220 }} />
-          <Button onClick={() => loadInvoices(renewAction?.maHV)} loading={invoicesLoading}>Tìm</Button>
-        </Space>
-        {invoicesError && <Alert type="error" showIcon message={invoicesError} style={{ marginBottom: 16 }} />}
-        {!invoicesLoading && !invoices.length && (
-          <Alert type="warning" showIcon message="Không có hóa đơn Chờ thanh toán của hội viên này. Tạo hóa đơn bên POS trước." style={{ marginBottom: 16 }} />
+        {invoicesError && <Alert type="error" showIcon message={invoicesError}
+          action={<Button size="small" onClick={() => loadInvoices(action, invoiceSearch)}>Thử lại</Button>} />}
+        {packagesError && <Alert type="error" showIcon message={packagesError}
+          action={<Button size="small" onClick={() => loadPackages()}>Thử lại</Button>} />}
+        {!invoicesLoading && !invoicesError && !invoices.length && (
+          <Alert type="info" showIcon message={invoiceSearch.trim()
+            ? searched ? 'Không tìm thấy hóa đơn chờ thanh toán phù hợp.' : 'Bấm Tìm để tra cứu chính xác mã hóa đơn chờ thanh toán.'
+            : 'Chưa có hóa đơn chờ thanh toán phù hợp. Vui lòng tạo hóa đơn tại POS.'} />
         )}
-        {packagesLoading && <Alert type="info" showIcon message="Đang tải danh sách gói..." style={{ marginBottom: 16 }} />}
-        <Form form={form} layout="vertical" onFinish={submitRenew}>
-          <Form.Item name="maHV" label="Mã hội viên">
-            <Input readOnly />
+        <Form form={form} layout="vertical" onFinish={submit} disabled={saving} style={{ marginTop: 16 }}>
+          <Form.Item name="maHD" label="Hóa đơn chờ thanh toán" rules={[{ required: true, message: 'Chọn hóa đơn.' }]}>
+            <Select loading={invoicesLoading} disabled={saving || invoicesLoading || !invoices.length}
+              placeholder="Chọn hóa đơn" options={invoices.map(row => ({
+                value: row.maHD, label: row.maHD + ' · ' + row.maHV + ' · ' + row.hoTen,
+              }))} />
           </Form.Item>
-          <Form.Item name="maHD" label="Hóa đơn Chờ thanh toán" rules={[{ required: true, message: 'Vui lòng chọn hóa đơn.' }]}>
-            <Select showSearch optionFilterProp="label" options={invoiceOptions} />
+          {invoiceTotal > invoiceSize && <Pagination size="small" current={invoicePage} total={invoiceTotal}
+            pageSize={invoiceSize} showSizeChanger={false} disabled={saving}
+            onChange={next => loadInvoices(action, invoiceSearch, next)} style={{ marginBottom: 16 }} />}
+          <Form.Item name="maGoi" label={renew ? 'Gói gia hạn' : 'Gói dịch vụ'}
+            rules={[{ required: true, message: 'Chọn gói dịch vụ.' }]}>
+            <Select showSearch optionFilterProp="label" loading={packagesLoading}
+              options={availablePackages.map(item => ({ value: item.maGoi,
+                label: item.maGoi + ' · ' + item.tenGoi + ' · ' + item.gia.toLocaleString('vi-VN') + ' đ' }))} />
           </Form.Item>
-          <Form.Item name="maGoi" label="Gói gia hạn" rules={[{ required: true, message: 'Vui lòng chọn gói.' }]}>
-            <Select showSearch optionFilterProp="label"
-              options={renewablePackages.map(item => ({ value: item.maGoi, label: `${item.maGoi} - ${item.tenGoi}` }))} />
-          </Form.Item>
+          {actionError && <Alert type="error" showIcon message={actionError} />}
+          <p style={{ margin: '12px 0' }}>Thao tác này thêm một dòng tính tiền. Gói được kích hoạt khi thanh toán.</p>
           <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-            <Button onClick={() => setRenewAction(null)}>Hủy</Button>
-            <Button type="primary" htmlType="submit" loading={saving}
-              disabled={packagesLoading || !renewablePackages.length || !invoices.length}>Gia hạn</Button>
+            <Button onClick={closeAction}>Hủy</Button>
+            <Button type="primary" htmlType="submit" loading={saving} disabled={saving || blocked}>
+              {renew ? 'Gia hạn' : 'Thêm vào hóa đơn'}
+            </Button>
           </Space>
         </Form>
       </Modal>

@@ -843,7 +843,7 @@ export default function OperationsReportPage() {
           <Alert
             type="info"
             showIcon
-            message="Phân biệt hai chỉ số trong báo cáo lấp đầy (F32)"
+            message="Phân biệt hai chỉ số trong báo cáo lấp đầy"
             description={
               <span>
                 <strong>Lượt vào</strong> đếm số lượt check-in mới bắt đầu trong khung giờ đó (theo giờ <code>ThoiGianVao</code>).{' '}
@@ -937,6 +937,7 @@ export default function OperationsReportPage() {
                 ) : hasLiveData ? (
                   <Text type="secondary" style={{ fontSize: 12 }}>
                     Đang lấp đầy: <strong>{liveRate.toFixed(1)}%</strong>
+                    <br />Tính cả lượt từ ngày trước chưa quét ra.
                   </Text>
                 ) : (
                   <Text type="secondary" style={{ fontSize: 12 }}>
@@ -1011,13 +1012,12 @@ export default function OperationsReportPage() {
     <Card>
       <Space direction="vertical" size="small" style={{ width: '100%', marginBottom: 16 }}>
         <Space align="center">
-          <Tag color="geekblue">SCR-71</Tag>
           <Title level={4} style={{ margin: 0 }}>
             Báo cáo Doanh thu &amp; Tỷ lệ Lấp đầy
           </Title>
         </Space>
         <Text type="secondary">
-          Chức năng: {isChainManager ? 'F30, F31, F32' : 'F30, F32'} · Chỉ tính hóa đơn trạng thái Đã thanh toán theo NgayThanhToan.
+          Doanh thu được ghi nhận theo ngày thanh toán hóa đơn.
         </Text>
       </Space>
 

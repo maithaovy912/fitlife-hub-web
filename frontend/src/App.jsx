@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { AuthProvider } from './contexts/AuthContext';
 import PrivateRoute from './components/PrivateRoute';
 import AppLayout from './layouts/AppLayout';
 import LoginPage from './pages/auth/LoginPage';
@@ -18,27 +18,10 @@ import KioskPage from './pages/kiosk/KioskPage';
 import LiveOccupancyPage from './pages/kiosk/LiveOccupancyPage';
 import PackagesPage from './pages/packages/PackagesPage';
 import SubscriptionsPage from './pages/subscriptions/SubscriptionsPage';
-import PlaceholderPage from './pages/PlaceholderPage';
 import MemberListPage from './pages/members/MemberListPage';
 import MemberFormPage from './pages/members/MemberFormPage';
 import MemberDetailsPage from './pages/members/MemberDetailsPage';
-import { ACCESS, ROLE, hasAnyRole } from './constants/roles';
-
-function Screen({ roles, ...props }) {
-  return (
-    <PrivateRoute roles={roles}>
-      <PlaceholderPage {...props} />
-    </PrivateRoute>
-  );
-}
-
-function OperationsReport() {
-  return (
-    <PrivateRoute roles={ACCESS.reports}>
-      <OperationsReportPage />
-    </PrivateRoute>
-  );
-}
+import { ACCESS } from './constants/roles';
 
 export default function App() {
   return (
@@ -119,7 +102,9 @@ export default function App() {
               <PrivateRoute roles={ACCESS.invoices}><InvoicesPage /></PrivateRoute>
             } />
 
-            <Route path="reports/operations" element={<OperationsReport />} />
+            <Route path="reports/operations" element={
+              <PrivateRoute roles={ACCESS.reports}><OperationsReportPage /></PrivateRoute>
+            } />
             <Route path="reports/analytics" element={
               <PrivateRoute roles={ACCESS.reports}><AnalyticsReportPage /></PrivateRoute>
             } />

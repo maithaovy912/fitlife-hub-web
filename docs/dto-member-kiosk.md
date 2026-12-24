@@ -346,12 +346,11 @@ const r = await pool.request()
   .execute('dbo.SP_CHECKIN_QuetVao');
 const o = r.output;   // SP cũng trả 1 result set cùng nội dung
 ```
-Output (HTTP 200):
+Khi SP trả `KetQua = 1`, API trả HTTP 200. Ví dụ
 ```json
-{ "success": true,  "data": { "ketQua":1, "tenHoiVien":"Nguyễn Văn A" }, "message": "Mời vào", "latencyMs": 18 }
-{ "success": false, "data": { "ketQua":0, "tenHoiVien":"Nguyễn Văn A" }, "message": "Quét lại quá nhanh, vui lòng chờ đủ 5 phút", "latencyMs": 9 }
+{ "success": true, "data": { "maHV":"HV001", "maCuaVao":"CN02-C1", "tenHoiVien":"Nguyễn Văn A", "tenHang":"Silver", "gioVao":"2026-12-24T08:00:00" }, "message":"Mời vào", "latencyMs":18 }
 ```
-`success = (KetQua === 1)`. SP **tự bắt mọi lỗi** và trả `KetQua = 0` kèm `ThongBao`, nên không có exception mssql. Nếu `ThongBao` bắt đầu bằng "Lỗi hệ thống" thì backend trả HTTP 500.
+Khi SP chặn lượt vào, API trả `success: false`, `data: null` và lý do trong `message`. HTTP 403 khi thiếu quyền hoặc gói phù hợp, 404 khi thiếu cửa hoặc hội viên, 409 khi còn lượt mở hoặc quét quá nhanh, 500 khi SP báo lỗi hệ thống. UI chỉ hiển thị mở cổng khi `success === true` và nếu có `data.ketQua` thì giá trị phải bằng 1.
 
 Mã lỗi trong SP (không ném ra ngoài, chỉ để tham khảo `ThongBao`):
 
@@ -373,7 +372,7 @@ SELECT 1 FROM CHECK_IN WHERE MaHV = @MaHV AND ThoiGianRa IS NULL;
 -- (b) lượt vào gần nhất cách dưới 300 giây → 50213
 SELECT TOP 1 ThoiGianVao FROM CHECK_IN WHERE MaHV = @MaHV ORDER BY ThoiGianVao DESC;
 ```
-Lớp bảo vệ cuối ở DB: unique index `UX_CI_LuotDangMo` (`CHECK_IN(MaHV) WHERE ThoiGianRa IS NULL`). Phía Web chỉ nhận `ketQua = 0` + `message` từ F21 và hiển thị đỏ.
+Lớp bảo vệ cuối ở DB: unique index `UX_CI_LuotDangMo` (`CHECK_IN(MaHV) WHERE ThoiGianRa IS NULL`). Web hiển thị lý do từ chối trong `message` của F21.
 
 ### F22 — Check-out (`dbo.SP_CHECKIN_QuetRa`)
 `POST /api/kiosk/checkout` · Quyền: Lễ tân, Quản lý chi nhánh
@@ -388,8 +387,8 @@ Input: `{ "maHV":"HV001", "maCuaRa":"CUA02" }`
 | OUT `@ThoiLuongTap` | INT (phút; NULL khi bị chặn) |
 | OUT `@ThongBao` | NVARCHAR(255) |
 
-Output: `{ "success":true, "data":{ "ketQua":1, "thoiLuongTap":75 }, "message":"Mời ra", "latencyMs":11 }`
-Cũng tự bắt lỗi, `KetQua = 0` kèm `ThongBao`: 50220 cửa ra không hợp lệ · 50221 chưa check-in · 50222 cửa ra không thuộc chi nhánh của lượt vào · 50223 thời điểm ra không hợp lệ · 50224 không cập nhật được. Thông báo bắt đầu bằng "Lỗi hệ thống" → HTTP 500.
+Output: `{ "success":true, "data":{ "maHV":"HV001", "maCuaRa":"CN02-C1", "thoiLuongTap":75 }, "message":"Mời ra", "latencyMs":11 }`
+Cửa không tồn tại trả 404, sai chi nhánh trả 403, xung đột lượt ra trả 409. SP tự bắt lỗi, `KetQua = 0` kèm `ThongBao`: 50220 cửa ra không hợp lệ · 50221 chưa check-in · 50222 cửa ra không thuộc chi nhánh của lượt vào · 50223 thời điểm ra không hợp lệ · 50224 không cập nhật được. Thông báo bắt đầu bằng "Lỗi hệ thống" → HTTP 500.
 
 ### F25 — Số khách đang có mặt (`dbo.FN_CHECKIN_DemKhachHienTai`)
 `GET /api/branches/:maCN/occupancy` · Quyền: Lễ tân, Quản lý chi nhánh
@@ -421,7 +420,7 @@ Với mỗi lượt chưa ra, SP đặt `ThoiGianRa = ngày của ThoiGianVao + 
 |---|---|---|
 | 1 | Không có job đổi 'Đang hiệu lực' → 'Hết hạn' | F15 lọc thêm `NgayHetHan >= hôm nay` |
 | 2 | Phân quyền QLCC (Ban Giám đốc) theo CORE-02 | Chỉ xem dashboard và báo cáo; không cấp quyền thao tác trên các endpoint F07–F15, F21–F25 |
-| 3 | Kiosk bị chặn theo nghiệp vụ trả HTTP 200 + `success:false` (SP tự bắt lỗi nên không có exception) | Đề xuất; Lead xác nhận để benchmark đếm đúng. Message "Lỗi hệ thống..." trả 500 |
+| 3 | Phản hồi khi chặn lượt quét | HTTP 403/404/409 tùy nguyên nhân. Benchmark kiểm tra cả mã HTTP và `success`. |
 | 4 | SP check-in/check-out nuốt mọi lỗi thành `KetQua = 0`, nên lỗi hạ tầng (mất kết nối SP, deadlock) khó phân biệt với chặn nghiệp vụ | Chỉ bắt tiền tố "Lỗi hệ thống"; báo M2 nếu cần mã lỗi riêng |
 | 5 | Route `/subscriptions/activate` thực chất gọi SP thêm gói vào hóa đơn (trạng thái 'Chờ kích hoạt'), kích hoạt thật nằm trong luồng thanh toán | Giữ tên route theo Postman, ghi rõ trong mô tả |
 | 6 | Gia hạn nối tiếp: `SP_GOI_KichHoat` bắt đầu từ ngày hết hạn gói cũ **+ 1 ngày**; BR_GD_04 ghi "từ ngày hết hạn của gói cũ" | Theo SP; báo nhóm xác nhận |

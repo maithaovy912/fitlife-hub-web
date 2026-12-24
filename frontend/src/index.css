@@ -8,3 +8,27 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: #f5f7fa;
 }
+.portal-content {
+  min-width: 0;
+  margin: 20px;
+  padding: 24px;
+  background: white;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+  overflow-x: auto;
+}
+
+.portal-content .ant-table-content {
+  overflow-x: auto;
+}
+
+@media (max-width: 991px) {
+  .portal-content {
+    margin: 8px;
+    padding: 16px;
+  }
+
+  .portal-title {
+    display: none;
+  }
+}

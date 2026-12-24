@@ -576,7 +576,7 @@ export default function AnalyticsReportPage() {
           <Alert
             type="warning"
             showIcon
-            message="Cảnh báo tồn kho thấp (F34)"
+            message="Cảnh báo tồn kho thấp"
             description="Hiển thị các sản phẩm Đang bán có SoLuongTon <= SoLuongToiThieu (bao gồm cả sản phẩm bằng định mức), xếp thiếu nhiều nhất lên đầu. Dòng có tồn bằng 0 được tô đỏ nổi bật."
           />
 
@@ -679,7 +679,7 @@ export default function AnalyticsReportPage() {
           <Alert
             type="info"
             showIcon
-            message="Quy tắc thống kê hiệu suất HLV (F35)"
+            message="Quy tắc thống kê hiệu suất HLV"
             description="Chỉ tính buổi tập có trạng thái Đã hoàn thành và lọc theo LICH_HEN_PT.MaCN (chi nhánh nơi diễn ra buổi tập), kể cả khi HLV đã điều chuyển sang chi nhánh khác. Điểm TB chỉ tính trên các buổi đã có đánh giá."
           />
 
@@ -771,13 +771,12 @@ export default function AnalyticsReportPage() {
     <Card>
       <Space direction="vertical" size="small" style={{ width: '100%', marginBottom: 16 }}>
         <Space align="center">
-          <Tag color="geekblue">SCR-72</Tag>
           <Title level={4} style={{ margin: 0 }}>
             Top Gói/Sản phẩm, Cảnh báo Kho &amp; Hiệu suất HLV
           </Title>
         </Space>
         <Text type="secondary">
-          Chức năng: F33, F34, F35 · Chỉ tính hóa đơn Đã thanh toán theo NgayThanhToan và buổi tập Đã hoàn thành theo chi nhánh thực tế.
+          Thống kê theo ngày thanh toán và chi nhánh thực tế của buổi tập đã hoàn thành.
         </Text>
       </Space>
 

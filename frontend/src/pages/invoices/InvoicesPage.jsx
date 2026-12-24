@@ -341,17 +341,17 @@ export default function InvoicesPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <Space align="center" wrap>
-            <Title level={3} style={{ margin: 0 }}>Tra cứu &amp; In lại Hóa đơn (SCR-63)</Title>
+            <Title level={3} style={{ margin: 0 }}>Tra cứu và in lại hóa đơn</Title>
             {user?.maCN && <Tag color="blue">Chi nhánh: {user.maCN}</Tag>}
             {lastLatencyMs !== null && (
               <Tag icon={<ThunderboltOutlined />} color="green">
-                API latency: {lastLatencyMs} ms
+                Thời gian phản hồi: {lastLatencyMs} ms
               </Tag>
             )}
           </Space>
           <div style={{ marginTop: 4 }}>
             <Text type="secondary">
-              F29 · Tra cứu hóa đơn tại chi nhánh phát hành (HOA_DON.MaCN), xem chi tiết và in lại phiếu thu.
+              Tra cứu hóa đơn tại chi nhánh phát hành, xem chi tiết và in lại phiếu thu.
             </Text>
           </div>
         </div>
@@ -370,7 +370,7 @@ export default function InvoicesPage() {
       <Alert
         type="info"
         showIcon
-        message="Quy định nghiệp vụ: SCR-63 chỉ hỗ trợ tra cứu và in lại phiếu thu; hệ thống không cho phép hủy hóa đơn đã thanh toán."
+        message="Không thể hủy hóa đơn đã thanh toán."
       />
 
       <Card size="small">
@@ -543,7 +543,7 @@ export default function InvoicesPage() {
             )}
 
             {detailData.trangThai === 'Chờ thanh toán' && canUsePos && (
-              <Card size="small" title="Thu tiền hóa đơn đang chờ (F28)">
+              <Card size="small" title="Thu tiền hóa đơn đang chờ">
                 <Space wrap>
                   <Radio.Group
                     value={payMethod}
