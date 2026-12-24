@@ -14,6 +14,8 @@ import PosPage from './pages/pos/PosPage';
 import InvoicesPage from './pages/invoices/InvoicesPage';
 import OperationsReportPage from './pages/reports/OperationsReportPage';
 import AnalyticsReportPage from './pages/reports/AnalyticsReportPage';
+import KioskPage from './pages/kiosk/KioskPage';
+import LiveOccupancyPage from './pages/kiosk/LiveOccupancyPage';
 import PackagesPage from './pages/packages/PackagesPage';
 import SubscriptionsPage from './pages/subscriptions/SubscriptionsPage';
 import PlaceholderPage from './pages/PlaceholderPage';
@@ -48,11 +50,7 @@ export default function App() {
           <Route
             path="/kiosk/checkin"
             element={
-              <Screen roles={ACCESS.kiosk}
-                screenCode="SCR-51"
-                title="Kiosk Check-in / Check-out"
-                functions="F21, F22"
-              />
+              <PrivateRoute roles={ACCESS.kiosk}><KioskPage /></PrivateRoute>
             }
           />
 
@@ -108,8 +106,7 @@ export default function App() {
             } />
 
             <Route path="live-occupancy" element={
-              <Screen roles={ACCESS.kiosk}
-                screenCode="SCR-52" title="Giám sát Khách đang có mặt" functions="F25" />
+              <PrivateRoute roles={ACCESS.kiosk}><LiveOccupancyPage /></PrivateRoute>
             } />
 
             <Route path="inventory" element={
