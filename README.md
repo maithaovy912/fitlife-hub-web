@@ -16,7 +16,7 @@ fitlife-hub-web/
 │   └── pull_request_template.md   # Mẫu checklist khi mở Pull Request
 ├── docs/
 │   └── GIT_WORKFLOW.md            # Quy tắc Git, Review chéo & SLA
-├── database/                      # Script hỗ trợ / mock SP (nếu cần)
+├── database/                      # Script tạo bảng, dữ liệu mẫu, trigger và thủ tục
 ├── tests/                         # Postman Collection test toàn bộ API
 ├── backend/
 │   └── src/
@@ -31,30 +31,115 @@ fitlife-hub-web/
         └── pages/                 # Tách thư mục theo từng màn hình SCR-00..72
 ```
 
-## 3. Hướng dẫn cài đặt & chạy local
+## 3. Hướng dẫn cài đặt và chạy trên máy cá nhân
 
-### Bước 1: Clone repo & tạo file `.env`
-```bash
-git clone <URL_REPO_CUA_BAN>
+Chuẩn bị Git, Node.js kèm npm, SQL Server 2019+ và SQL Server Management Studio (SSMS). Các lệnh bên dưới dùng PowerShell trên Windows.
+
+### Bước 1. Clone repository
+
+```powershell
+git clone https://github.com/maithaovy912/fitlife-hub-web.git
 cd fitlife-hub-web
 ```
-- Copy `backend/.env.example` thành `backend/.env` và điền thông tin SQL Server của bạn.
-- Khởi tạo `FitLifeHub` và đặt `JWT_SECRET` theo [hướng dẫn AUTH-01](docs/auth-01.md). Nạp dữ liệu mẫu trước khi tạo trigger.
-- Copy `frontend/.env.example` thành `frontend/.env`.
 
-### Bước 2: Chạy Backend
-```bash
+Nếu đã có mã nguồn, mở PowerShell tại thư mục `fitlife-hub-web` và tiếp tục từ bước 2.
+
+### Bước 2. Cấu hình SQL Server
+
+1. Mở **SQL Server Configuration Manager → SQL Server Services**. Kiểm tra dịch vụ SQL Server của instance cần dùng đang ở trạng thái **Running**.
+2. Trong SSMS, kết nối tới instance đó bằng tài khoản có quyền quản trị. Nhấp phải tên server → **Properties → Security** và chọn **SQL Server and Windows Authentication mode** (Mixed Mode) để backend đăng nhập bằng tài khoản SQL.
+3. Trong **Security → Logins**, kiểm tra tài khoản SQL dùng cho backend đã được bật và có mật khẩu. Ưu tiên tài khoản riêng có quyền đọc, ghi và thực thi các thủ tục cần thiết trên `FitLifeHub`. Nếu vừa tạo database ở bước 3, cấp quyền sau khi tạo. File mẫu dùng `sa`, hãy thay bằng tài khoản thực tế trên máy.
+4. Trong **SQL Server Configuration Manager → SQL Server Network Configuration → Protocols for <instance>**, bật **TCP/IP**. Mở **TCP/IP → Properties → IP Addresses → IPAll**. Nếu dùng cổng cố định, để trống **TCP Dynamic Ports** và đặt **TCP Port** là `1433` hoặc cổng riêng của instance.
+5. Sau khi đổi chế độ xác thực hoặc TCP/IP, khởi động lại dịch vụ SQL Server của instance đó. Có thể kiểm tra kết nối trong SSMS bằng tên server `localhost,1433` và **SQL Server Authentication**. Thay `1433` nếu dùng cổng khác.
+
+### Bước 3. Khởi tạo database trong SSMS
+
+**Chỉ thực hiện khi khởi tạo mới.** Nếu máy đã có `FitLifeHub` với dữ liệu cần giữ, bỏ qua phần chạy script và kiểm tra database bên dưới. **`create_tables.sql` có lệnh `DROP TABLE` sẽ xóa các bảng hiện có cùng dữ liệu.** Sao lưu trước khi chủ động tạo lại.
+
+Trong SSMS, dùng tài khoản có quyền tạo database và các đối tượng SQL. Mở từng file bằng **File → Open → File**, chạy toàn bộ file bằng **F5** và kiểm tra tab **Messages**. Nếu có lỗi, xử lý trước khi chạy file tiếp theo. Các script chạy trực tiếp trong SSMS, chưa cần tạo `.env`.
+
+| Thứ tự | File trong `database/` | Cách chạy |
+| --- | --- | --- |
+| 1 | [create_tables.sql](database/create_tables.sql) | Chọn `master`. Script tự tạo `FitLifeHub` nếu chưa có, chuyển sang database này và tạo bảng, khóa, ràng buộc. |
+| 2 | [insert_data.sql](database/insert_data.sql) | Chọn **FitLifeHub** trên thanh công cụ của tab vừa mở. Giữ `@Scale = 1.00` để nạp đầy đủ dữ liệu mẫu. Chờ nạp xong. |
+| 3 | [create_triggers.sql](database/create_triggers.sql) | Chọn **FitLifeHub**. Tạo trigger sau khi nạp dữ liệu để tránh ghi lịch sử hạng hội viên hai lần. |
+| 4 | [create_sp.sql](database/create_sp.sql) | Chọn **FitLifeHub**. Tạo các hàm và stored procedure phục vụ API. |
+
+Kiểm tra lại database đang chọn **ở từng tab**, vì dòng `USE FitLifeHub` trong file nạp dữ liệu đang được chú thích. Không chạy `mock_sp_helpers.sql` trên database này.
+
+Mở **New Query** và chạy truy vấn chỉ đọc sau để kiểm tra.
+
+```sql
+USE FitLifeHub;
+GO
+SELECT DB_NAME() AS TenDB,
+       (SELECT COUNT(*) FROM dbo.CHI_NHANH) AS SoChiNhanh,
+       (SELECT COUNT(*) FROM dbo.HOI_VIEN) AS SoHoiVien,
+       (SELECT COUNT(*) FROM sys.triggers WHERE parent_class = 1) AS SoTrigger,
+       (SELECT COUNT(*) FROM sys.procedures WHERE is_ms_shipped = 0) AS SoThuTuc;
+```
+
+Với bộ dữ liệu mẫu đầy đủ, kết quả cần có `FitLifeHub`, 12 chi nhánh, khoảng 100.000 hội viên và số trigger, thủ tục đều lớn hơn 0.
+
+### Bước 4. Cấu hình `.env` cho từng thành viên
+
+Từ thư mục gốc của repo, tạo hai file cấu hình nếu chưa có. Các lệnh này giữ nguyên cấu hình đã có trên máy.
+
+```powershell
+if (-not (Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+if (-not (Test-Path frontend/.env)) { Copy-Item frontend/.env.example frontend/.env }
+```
+
+**Backend** — Mở `backend/.env` và điền theo [file mẫu](backend/.env.example).
+
+| Biến | Giá trị trên máy cá nhân |
+| --- | --- |
+| `PORT` | `5000` là cổng HTTP của backend. |
+| `DB_HOST` | `localhost` nếu SQL Server chạy trên cùng máy. |
+| `DB_PORT` | `1433` hoặc cổng TCP đã đặt ở bước 2. |
+| `DB_USER` | Tên đăng nhập SQL Server đã kiểm tra ở bước 2. |
+| `DB_PASSWORD` | Mật khẩu của tài khoản SQL trên máy. Đặt trong dấu nháy kép nếu có ký tự `#`. |
+| `DB_NAME` | `FitLifeHub` |
+| `JWT_SECRET` | Bắt buộc. Tạo khóa riêng bằng lệnh bên dưới và dán kết quả sau dấu `=`. |
+| `BGD_USERNAME`, `BGD_PASSWORD_HASH` | Để trống cả hai nếu chưa cần đăng nhập Ban Giám đốc. Khi cần, dùng tên riêng và hash bcrypt theo [hướng dẫn AUTH-01](docs/auth-01.md) sau khi cài thư viện backend. |
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
+```
+
+**Frontend** — Mở `frontend/.env` và kiểm tra [địa chỉ API](frontend/.env.example).
+
+```dotenv
+VITE_API_URL=http://localhost:5000/api
+```
+
+Nếu đổi `PORT` của backend, đổi `5000` trong URL cho khớp và giữ đuôi `/api`. Chỉ lưu thông tin kết nối SQL và khóa bí mật trong `backend/.env`. Mỗi thành viên giữ hai file `.env` trên máy riêng, chỉ commit các file `.env.example` chứa giá trị mẫu. Sau khi sửa `.env`, khởi động lại ứng dụng tương ứng.
+
+### Bước 5. Cài đặt và chạy backend
+
+Trong terminal thứ nhất, từ thư mục gốc của repo.
+
+```powershell
 cd backend
-npm install
+npm ci
 npm run dev
 ```
 
-### Bước 3: Chạy Frontend
-```bash
+Giữ terminal này mở. Truy cập [http://localhost:5000/api/health](http://localhost:5000/api/health) và kiểm tra `success: true`. Backend vẫn có thể mở cổng khi kết nối SQL thất bại. Nếu gặp lỗi, kiểm tra dịch vụ và cổng ở bước 2, tên database ở bước 3 và thông tin đăng nhập trong `backend/.env`.
+
+### Bước 6. Cài đặt và chạy frontend
+
+Mở **terminal thứ hai** tại thư mục gốc của repo.
+
+```powershell
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
+
+Mở [http://localhost:5173/login](http://localhost:5173/login) hoặc dùng địa chỉ Vite in trong terminal nếu cổng đã thay đổi. Đăng nhập bằng tài khoản nhân viên trong dữ liệu mẫu hoặc tài khoản Ban Giám đốc đã cấu hình.
+
+**Những lần chạy sau**, nếu database và cấu hình vẫn còn, chỉ cần bảo đảm SQL Server đang chạy và chạy `npm run dev` trong từng thư mục `backend`, `frontend`. Chạy lại `npm ci` khi có thay đổi thư viện.
 
 ## 4. Phân quyền và quy ước tích hợp
 
@@ -68,9 +153,3 @@ Menu và route dùng chung [bảng quyền](frontend/src/constants/roles.js). Ba
 - Hóa đơn và doanh thu dùng `HOA_DON.MaCN`. Làm tròn tổng sau giảm giá đến hai chữ số thập phân. Chặn hủy hóa đơn đã thanh toán. SCR-63 chỉ tra cứu và in lại.
 - Lịch PT dùng `Đã đặt`, `Đã hoàn thành`, `Hủy`. Còn ít nhất 24 giờ được hủy và hoàn một buổi. Muộn một giây phải trả lỗi, giữ lịch và số buổi.
 - API trả `{ success, data, message, latencyMs }`. Xem [quy trình review](docs/GIT_WORKFLOW.md) khi mở PR.
-
-## 5. Lưu ý cấu hình SQL Server để chạy Backend
-Trước khi chạy `backend`, đảm bảo SQL Server trên máy bạn đã bật:
-1. **Mixed Mode & user `sa`:** Trong SSMS, chuột phải Server → *Properties → Security* → chọn **SQL Server and Windows Authentication mode** → bật user `sa` trong *Security → Logins* và đặt mật khẩu → **Restart** Server.
-2. **Mở Port `1433`:** Mở *SQL Server Configuration Manager* → *SQL Server Network Configuration* → bật **TCP/IP (Enable)** → tab *IP Addresses* mục *IPAll* đặt **TCP Port = `1433`** → **Restart** dịch vụ SQL Server.
-3. Điền đúng `DB_USER=sa` và `DB_PASSWORD=...` vào file `backend/.env`.

@@ -27,9 +27,14 @@ api.interceptors.response.use(
       }
     }
 
-    return Promise.reject(
-      error.response?.data ?? { message: error.message ?? 'Không thể kết nối máy chủ.' }
-    );
+    const responseData = error.response?.data;
+    if (responseData && typeof responseData === 'object') {
+      return Promise.reject({ ...responseData, status: error.response.status });
+    }
+    return Promise.reject({
+      message: error.message ?? 'Không thể kết nối máy chủ.',
+      status: error.response?.status,
+    });
   }
 );
 
