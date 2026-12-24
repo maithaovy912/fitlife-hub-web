@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "fitlife-hub-qa02-collection-2026",
     "name": "FitLife Hub API (QA-02 — Đồng bộ Main & Kiểm thử chéo)",
-    "description": "Bộ Postman Collection QA-02 đồng bộ theo API thực tế trên nhánh main (AUTH-01, HR-01, HR-02, MEM-01/02, PT-01/02/03, INV-01, POS-01, RPT-01/02/03) và các đường dẫn chuẩn cho HR-03, PKG-01, KIOSK-01/02 (chờ tích hợp INT-01).\nBao gồm đầy đủ ca biên bắt buộc: GroupX, hủy PT đúng mốc 24h và thiếu 1 giây (<24h), làm tròn tiền 2 chữ số thập phân (12.345đ giảm 12,34% = 10.821,63đ), tồn kho thấp/bằng ngưỡng, chặn hủy hóa đơn sau khi thanh toán và duyệt chéo chi nhánh.",
+    "description": "Bộ Postman Collection QA-02 đồng bộ theo API thực tế trên nhánh main (AUTH-01, HR-01, HR-02, HR-03, MEM-01/02, PT-01/02/03, INV-01, POS-01, RPT-01/02/03) và các đường dẫn chuẩn cho PKG-01, KIOSK-01/02 (chờ tích hợp INT-01).\nBao gồm đầy đủ ca biên bắt buộc: GroupX, hủy PT đúng mốc 24h và thiếu 1 giây (<24h), làm tròn tiền 2 chữ số thập phân (12.345đ giảm 12,34% = 10.821,63đ), tồn kho thấp/bằng ngưỡng, chặn hủy hóa đơn sau khi thanh toán và duyệt chéo chi nhánh.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -839,7 +839,7 @@
     },
     {
       "name": "2. Chi nhánh, Nhân sự & Lương (HR-01, HR-02, HR-03)",
-      "description": "HR-01 (/branches), HR-02 (/staff) đã có trên main; HR-03 (/payroll) đồng bộ sẵn theo docs/hr-03.md chờ merge.",
+      "description": "HR-01 (/branches), HR-02 (/staff) và HR-03 (/payroll) đều đã merge và hoạt động trên main (commit 560e070).",
       "item": [
         {
           "name": "F02 - Xem thông tin chi nhánh (GET /branches/{{maCN}})",
@@ -1326,7 +1326,7 @@
           ]
         },
         {
-          "name": "[HR-03 chờ merge] F03/F06 - Xem kỳ lương & hoa hồng (GET /payroll)",
+          "name": "F03/F06 - Xem kỳ lương & hoa hồng (GET /payroll)",
           "request": {
             "method": "GET",
             "header": [],
@@ -1353,7 +1353,7 @@
                 }
               ]
             },
-            "description": "Endpoint thuộc HR-03 (nhánh feat/hr-03). Chạy sau khi merge HR-03 vào main."
+            "description": "Endpoint HR-03 đã hoạt động trên main. Trả danh sách nhân sự cuối tháng, buổi dạy PT và version."
           },
           "event": [
             {
@@ -1378,7 +1378,7 @@
           ]
         },
         {
-          "name": "[HR-03 chờ merge] F06 - Tính hoa hồng HLV toàn chi nhánh (POST /payroll/commissions/calculate)",
+          "name": "F06 - Tính hoa hồng HLV toàn chi nhánh (POST /payroll/commissions/calculate)",
           "request": {
             "method": "POST",
             "header": [
@@ -1432,7 +1432,7 @@
           ]
         },
         {
-          "name": "[HR-03 chờ merge] F03 - Lập bảng lương tháng (POST /payroll/generate)",
+          "name": "F03 - Lập bảng lương tháng (POST /payroll/generate)",
           "request": {
             "method": "POST",
             "header": [
@@ -1485,7 +1485,7 @@
           ]
         },
         {
-          "name": "[HR-03 chờ merge] F06 - Duyệt lương & chốt hoa hồng 1 HLV (POST /payroll/commissions/approve)",
+          "name": "F06 - Duyệt lương & chốt hoa hồng 1 HLV (POST /payroll/commissions/approve)",
           "request": {
             "method": "POST",
             "header": [
@@ -1527,6 +1527,11 @@
                   "    const j = pm.response.json();",
                   "    pm.expect(j.success).to.eql(true);",
                   "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
+                  "});",
+                  "pm.test('Cập nhật payrollVersion mới sau khi duyệt HLV', function () {",
+                  "    const d = pm.response.json().data;",
+                  "    pm.expect(d.soDong).to.eql(1);",
+                  "    pm.collectionVariables.set('payrollVersion', d.version);",
                   "});"
                 ]
               }
@@ -1534,7 +1539,55 @@
           ]
         },
         {
-          "name": "[HR-03 chờ merge][Error 403] Duyệt bảng lương chéo chi nhánh (CN01 duyệt CN02)",
+          "name": "F03 - Duyệt bảng lương toàn chi nhánh (POST /payroll/approve)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payroll/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payroll",
+                "approve"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maCN\": \"{{maCN}}\",\n  \"thang\": 12,\n  \"nam\": 2026,\n  \"version\": \"{{payrollVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 & envelope chuẩn', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.success).to.eql(true);",
+                  "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 403] F03 - Duyệt bảng lương chéo chi nhánh (CN01 duyệt CN02)",
           "request": {
             "method": "POST",
             "header": [
@@ -1582,7 +1635,7 @@
           ]
         },
         {
-          "name": "[HR-03 chờ merge][Error 403] Giả mạo maQLDuyet khác người đăng nhập",
+          "name": "[Error 403] F03 - Giả mạo maQLDuyet khác người đăng nhập",
           "request": {
             "method": "POST",
             "header": [
@@ -1620,6 +1673,54 @@
                 "exec": [
                   "pm.test('Chặn giả mạo maQLDuyet (HTTP 403)', function () {",
                   "    pm.expect([403]).to.include(pm.response.code);",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.success).to.eql(false);",
+                  "    pm.expect(j.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Error 409] F03 - Duyệt bảng lương với version cũ (optimistic locking)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payroll/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payroll",
+                "approve"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maCN\": \"{{maCN}}\",\n  \"thang\": 12,\n  \"nam\": 2026,\n  \"version\": \"stale_payroll_version\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Version cũ bị từ chối 409 (HTTP 409)', function () {",
+                  "    pm.expect([409]).to.include(pm.response.code);",
                   "    const j = pm.response.json();",
                   "    pm.expect(j.success).to.eql(false);",
                   "    pm.expect(j.message).to.be.a('string').and.not.empty;",
