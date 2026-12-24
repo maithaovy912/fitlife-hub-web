@@ -1038,3 +1038,95 @@ GO
 -- Sau đó Execute lại toàn bộ file mock_sp_helpers.sql trên FitLifeHub_Mock.
 
    ============================================================================ */
+
+/* ============================================================================
+   PHẦN BỔ SUNG QA-02: BỘ DỮ LIỆU DEMO QUAY 5 PHÚT & KIỂM THỬ CA BIÊN (IDEMPOTENT)
+   Mục đích:
+     - Chuẩn bị nhanh dữ liệu trên DB chính thức FitLifeHub (đã nạp insert_data.sql
+       và create_sp.sql) cho 6 ca kiểm thử bắt buộc + kịch bản quay video 5 phút:
+         1. Tiền (làm tròn 2 số thập phân): SP_12345 (12.345đ), giảm 12,34% = 10.821,63đ.
+         2. Hủy sau trả: hóa đơn đã thanh toán trên CN01 bị chặn POST /cancel & DELETE.
+         3. GroupX: HV_DEMO_GX (gói G06 GroupX còn hạn) & HV_DEMO_GXE (gói G06 hết hạn).
+         4. Hủy PT đúng mốc >= 24h và thiếu 1 giây (< 24h -> SP07 THROW 50184).
+         5. Tồn kho: SP001 (tồn 1), SP016 (tồn 4), SP022 (tồn 10 = định mức 10) tại CN01.
+         6. Duyệt chéo CN: ql_nv0001 (CN01) vs ql_nv0002 (CN02) / lt_nv0253 / BGD.
+     - An toàn khi file này chạy trên FitLifeHub_Mock trống (được đóng gói trong
+       khối comment hướng dẫn chạy riêng trên DB FitLifeHub có đủ bảng).
+
+   CÁCH CHẠY TRƯỚC KHI QUAY DEMO 5 PHÚT (Bôi đen bên trong khối bên dưới và F5 trên FitLifeHub):
+   ----------------------------------------------------------------------------
+
+USE FitLifeHub;
+SET NOCOUNT ON;
+BEGIN TRAN;
+
+-- 1. Sản phẩm giá lẻ 12.345đ để test làm tròn 2 chữ số thập phân (12.345 * (1 - 0.1234) = 10.821,63)
+IF NOT EXISTS (SELECT 1 FROM dbo.SAN_PHAM WHERE MaSP = 'SP_12345')
+    INSERT INTO dbo.SAN_PHAM (MaSP, TenSP, LoaiSP, GiaBan)
+    VALUES ('SP_12345', N'Nước điện giải QA-02 (Giá lẻ 12.345đ)', N'Thực phẩm bổ sung', 12345);
+
+IF NOT EXISTS (SELECT 1 FROM dbo.TON_KHO WHERE MaCN = 'CN01' AND MaSP = 'SP_12345')
+    INSERT INTO dbo.TON_KHO (MaCN, MaSP, SoLuongTon, SoLuongToiThieu, SoLuongToiDa, TrangThai)
+    VALUES ('CN01', 'SP_12345', 50, 10, 200, N'Đang bán');
+ELSE
+    UPDATE dbo.TON_KHO SET SoLuongTon = 50, TrangThai = N'Đang bán'
+    WHERE MaCN = 'CN01' AND MaSP = 'SP_12345';
+
+-- 2. Hội viên demo GroupX còn hạn (HV_DEMO_GX) và GroupX hết hạn (HV_DEMO_GXE)
+IF NOT EXISTS (SELECT 1 FROM dbo.HOI_VIEN WHERE MaHV = 'HV_DEMO_GX')
+    INSERT INTO dbo.HOI_VIEN (MaHV, HoTen, SDT, Email, CCCD, GioiTinh, NgaySinh, DiaChi)
+    VALUES ('HV_DEMO_GX', N'Lê Minh GroupX Còn Hạn', '0988000101', 'demo.gx.ok@fitlife.vn',
+            '079095000101', N'Nam', '1995-05-10', N'Quận 1, TP.HCM');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.HOI_VIEN WHERE MaHV = 'HV_DEMO_GXE')
+    INSERT INTO dbo.HOI_VIEN (MaHV, HoTen, SDT, Email, CCCD, GioiTinh, NgaySinh, DiaChi)
+    VALUES ('HV_DEMO_GXE', N'Trần Lan GroupX Hết Hạn', '0988000102', 'demo.gx.exp@fitlife.vn',
+            '079096000102', N'Nữ', '1996-08-20', N'Quận 1, TP.HCM');
+
+-- Hóa đơn & đăng ký gói GroupX (G06) còn hạn cho HV_DEMO_GX
+IF NOT EXISTS (SELECT 1 FROM dbo.HOA_DON WHERE MaHD = 'HD_DEMO_GX_OK')
+BEGIN
+    INSERT INTO dbo.HOA_DON (MaHD, MaCN, NgayLap, MaHV, MaNVLap, TyLeGiamGia, TongThanhToan, HinhThucThanhToan, NgayThanhToan, TrangThai)
+    VALUES ('HD_DEMO_GX_OK', 'CN01', SYSDATETIME(), 'HV_DEMO_GX', 'NV0001', 0, 2400000.00, N'VNPay', SYSDATETIME(), N'Đã thanh toán');
+    INSERT INTO dbo.DANG_KY_GOI (MaHD, STT, MaGoi, NgayBatDau, NgayHetHan, SoBuoiPTConLai, DaSuDungSpa, DonGia, TrangThai)
+    VALUES ('HD_DEMO_GX_OK', 1, 'G06', CAST(GETDATE() AS DATE), DATEADD(MONTH, 6, CAST(GETDATE() AS DATE)), NULL, 0, 2400000, N'Đang hiệu lực');
+END;
+
+-- Hóa đơn & đăng ký gói GroupX (G06) hết hạn cho HV_DEMO_GXE
+IF NOT EXISTS (SELECT 1 FROM dbo.HOA_DON WHERE MaHD = 'HD_DEMO_GX_EXP')
+BEGIN
+    INSERT INTO dbo.HOA_DON (MaHD, MaCN, NgayLap, MaHV, MaNVLap, TyLeGiamGia, TongThanhToan, HinhThucThanhToan, NgayThanhToan, TrangThai)
+    VALUES ('HD_DEMO_GX_EXP', 'CN01', DATEADD(MONTH, -7, SYSDATETIME()), 'HV_DEMO_GXE', 'NV0001', 0, 2400000.00, N'Tiền mặt', DATEADD(MONTH, -7, SYSDATETIME()), N'Đã thanh toán');
+    INSERT INTO dbo.DANG_KY_GOI (MaHD, STT, MaGoi, NgayBatDau, NgayHetHan, SoBuoiPTConLai, DaSuDungSpa, DonGia, TrangThai)
+    VALUES ('HD_DEMO_GX_EXP', 1, 'G06', DATEADD(MONTH, -7, CAST(GETDATE() AS DATE)), DATEADD(DAY, -10, CAST(GETDATE() AS DATE)), NULL, 0, 2400000, N'Hết hạn');
+END;
+
+-- 3. Tạo 2 lịch PT cho ca biên hủy đúng mốc >= 24h và thiếu 1 giây (< 24h)
+--    Lưu ý: chạy ngay trước khi thử API / quay demo để mốc 24h khớp thời điểm thực tế.
+DECLARE @Now DATETIME2(0) = CAST(SYSDATETIME() AS DATETIME2(0));
+DECLARE @MocDu24h    DATETIME2(0) = DATEADD(SECOND, 86460, @Now); -- +24h01p (đủ >= 24h để bấm kịp)
+DECLARE @MocThieu1s  DATETIME2(0) = DATEADD(SECOND, 86399, @Now); -- +23h59p59s (thiếu đúng 1 giây -> 50184)
+DECLARE @MaLHDu24h INT, @MaLHThieu1s INT;
+
+INSERT INTO dbo.LICH_HEN_PT (MaHD, STT, MaCN, MaHLV, NgayGioTap, TrangThai)
+VALUES ('HD0000100001', 1, 'CN01', 'NV0017', @MocDu24h, N'Đã đặt');
+SET @MaLHDu24h = SCOPE_IDENTITY();
+
+INSERT INTO dbo.LICH_HEN_PT (MaHD, STT, MaCN, MaHLV, NgayGioTap, TrangThai)
+VALUES ('HD0000100001', 2, 'CN01', 'NV0017', @MocThieu1s, N'Đã đặt');
+SET @MaLHThieu1s = SCOPE_IDENTITY();
+
+COMMIT;
+
+-- In ra mã lịch để copy vào Postman Collection Variables (maLHHuyDung24h, maLHHuyThieu1s)
+SELECT @MaLHDu24h   AS maLHHuyDung24h,   @MocDu24h   AS NgayGioTap_Du24h,
+       @MaLHThieu1s AS maLHHuyThieu1s,   @MocThieu1s AS NgayGioTap_Thieu1s;
+
+-- [DỌN DỮ LIỆU DEMO QA-02 SAU KHI QUAY XONG (Tùy chọn)]
+-- DELETE FROM dbo.DANG_KY_GOI WHERE MaHD IN ('HD_DEMO_GX_OK', 'HD_DEMO_GX_EXP');
+-- DELETE FROM dbo.HOA_DON     WHERE MaHD IN ('HD_DEMO_GX_OK', 'HD_DEMO_GX_EXP');
+-- DELETE FROM dbo.HOI_VIEN    WHERE MaHV IN ('HV_DEMO_GX', 'HV_DEMO_GXE');
+-- DELETE FROM dbo.TON_KHO     WHERE MaCN = 'CN01' AND MaSP = 'SP_12345';
+-- DELETE FROM dbo.SAN_PHAM    WHERE MaSP = 'SP_12345';
+
+   ============================================================================ */
