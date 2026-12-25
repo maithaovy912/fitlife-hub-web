@@ -89,8 +89,12 @@
       "value": "0900000001"
     },
     {
-      "key": "maHD",
+      "key": "maHDPT",
       "value": "HD0000100001"
+    },
+    {
+      "key": "maHDChoThanhToan",
+      "value": ""
     },
     {
       "key": "stt",
@@ -2159,6 +2163,59 @@
           ]
         },
         {
+          "name": "[Chuẩn bị F13/F14] Lập hóa đơn Chờ thanh toán cho {{maHV}} (POST /invoices -> {{maHDChoThanhToan}})",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices"
+              ]
+            },
+            "description": "Tạo sẵn 1 hóa đơn trạng thái Chờ thanh toán thuộc CN01 cho {{maHV}} và tự lưu vào {{maHDChoThanhToan}} để chạy nối tiếp F13 (thêm gói) và F14 (gia hạn).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maHV\": \"{{maHV}}\",\n  \"maCN\": \"{{maCN}}\",\n  \"tyLeGiamGia\": 0,\n  \"sanPham\": [\n    {\n      \"maSP\": \"{{maSP}}\",\n      \"soLuong\": 1\n    }\n  ],\n  \"goi\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 & envelope chuẩn', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.success).to.eql(true);",
+                  "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
+                  "});",
+                  "pm.test('Tạo hóa đơn Chờ thanh toán & lưu maHDChoThanhToan', function () {",
+                  "    const d = pm.response.json().data;",
+                  "    pm.expect(d.maHD).to.be.a('string').and.not.empty;",
+                  "    pm.expect(d.trangThai).to.eql('Chờ thanh toán');",
+                  "    pm.collectionVariables.set('maHDChoThanhToan', d.maHD);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "F13 - Thêm gói vào hóa đơn chờ thanh toán (POST /subscriptions/activate)",
           "request": {
             "method": "POST",
@@ -2178,10 +2235,10 @@
                 "activate"
               ]
             },
-            "description": "Cần truyền maHD đang ở trạng thái Chờ thanh toán thuộc cùng chi nhánh; gói được thêm ở trạng thái Chờ kích hoạt cho tới khi thanh toán.",
+            "description": "Dùng {{maHDChoThanhToan}} vừa tạo ở bước chuẩn bị phía trên (trạng thái Chờ thanh toán thuộc CN01); gói được thêm ở trạng thái Chờ kích hoạt cho tới khi thanh toán.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"maHD\": \"{{maHD}}\",\n  \"maGoi\": \"{{maGoiGroupX}}\"\n}",
+              "raw": "{\n  \"maHD\": \"{{maHDChoThanhToan}}\",\n  \"maGoi\": \"{{maGoiGroupX}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2203,6 +2260,7 @@
                   "});",
                   "pm.test('Trả STT và DonGia từ SP_GOI_ThemVaoHoaDon', function () {",
                   "    const d = pm.response.json().data;",
+                  "    pm.expect(d.maHD).to.eql(pm.collectionVariables.get('maHDChoThanhToan'));",
                   "    pm.expect(d.stt).to.be.a('number').and.above(0);",
                   "    pm.expect(d.donGia).to.be.a('number').and.above(0);",
                   "});"
@@ -2231,10 +2289,10 @@
                 "renew"
               ]
             },
-            "description": "Gửi kèm maHV đúng chủ hóa đơn chờ thanh toán (không áp dụng cho gói Spa).",
+            "description": "Dùng {{maHDChoThanhToan}} kèm maHV đúng chủ hóa đơn chờ thanh toán (không áp dụng cho gói Spa).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"maHV\": \"{{maHV}}\",\n  \"maHD\": \"{{maHD}}\",\n  \"maGoi\": \"{{maGoiGroupX}}\"\n}",
+              "raw": "{\n  \"maHV\": \"{{maHV}}\",\n  \"maHD\": \"{{maHDChoThanhToan}}\",\n  \"maGoi\": \"{{maGoiGroupX}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2257,6 +2315,7 @@
                   "pm.test('Trả STT và DonGia từ SP_GOI_GiaHan', function () {",
                   "    const d = pm.response.json().data;",
                   "    pm.expect(d.maHV).to.eql(pm.collectionVariables.get('maHV'));",
+                  "    pm.expect(d.maHD).to.eql(pm.collectionVariables.get('maHDChoThanhToan'));",
                   "    pm.expect(d.stt).to.be.a('number').and.above(0);",
                   "});"
                 ]
@@ -2268,7 +2327,7 @@
     },
     {
       "name": "4. Lịch hẹn PT (PT-01/02/03 — gồm ca biên hủy PT)",
-      "description": "Đã hoạt động trên main (/api/pt). Kiểm tra đầy đủ F16–F20, đặc biệt ca biên hủy PT đúng mốc 24h (>=24h) và thiếu 1 giây (<24h -> 50184).",
+      "description": "Đã hoạt động trên main (/api/pt). Trước khi chạy F18/F19/F20, chạy Khối 1 trong database/mock_sp_helpers.sql trên FitLifeHub để nhận và dán 4 biến: maLHHuyDung24h (+24h10p), maLHHuyThieu1s (+23h30p), maLHHoanThanh (-3h) và maLHDanhGia (F19 cũng tự gán maLHDanhGia = maLHHoanThanh sau khi hoàn thành). Ca biên chính xác +24h00m05s vs +23h59m59s chạy bằng Khối 2 trong mock_sp_helpers.sql.",
       "item": [
         {
           "name": "F16 - Tra cứu lịch trống & đã đặt của HLV (GET /pt/schedule)",
@@ -2384,7 +2443,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"maHV\": \"{{maHV}}\",\n  \"maHD\": \"{{maHD}}\",\n  \"stt\": 1,\n  \"maHLV\": \"{{maHLV}}\",\n  \"maCN\": \"{{maCN}}\",\n  \"ngayGioTap\": \"{{ngayGioTapHopLe}}\"\n}",
+              "raw": "{\n  \"maHV\": \"{{maHV}}\",\n  \"maHD\": \"{{maHDPT}}\",\n  \"stt\": 1,\n  \"maHLV\": \"{{maHLV}}\",\n  \"maCN\": \"{{maCN}}\",\n  \"ngayGioTap\": \"{{ngayGioTapHopLe}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2438,7 +2497,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"maHV\": \"{{maHV}}\",\n  \"maHD\": \"{{maHD}}\",\n  \"stt\": 1,\n  \"maHLV\": \"{{maHLV}}\",\n  \"maCN\": \"{{maCN}}\",\n  \"ngayGioTap\": \"2026-01-01T09:00:00\"\n}",
+              "raw": "{\n  \"maHV\": \"{{maHV}}\",\n  \"maHD\": \"{{maHDPT}}\",\n  \"stt\": 1,\n  \"maHLV\": \"{{maHLV}}\",\n  \"maCN\": \"{{maCN}}\",\n  \"ngayGioTap\": \"2026-01-01T09:00:00\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2464,7 +2523,7 @@
           ]
         },
         {
-          "name": "[Ca biên >= 24h] F18 - Hủy lịch PT đúng mốc >= 24 giờ (Hoàn 1 buổi)",
+          "name": "[Ca biên >= 24h] F18 - Hủy lịch PT hợp lệ >= 24 giờ (Hoàn 1 buổi)",
           "request": {
             "method": "PATCH",
             "header": [],
@@ -2480,7 +2539,7 @@
                 "cancel"
               ]
             },
-            "description": "Dùng lịch có NgayGioTap >= NOW + 24h (tạo bằng script dữ liệu demo 5 phút hoặc bước F17 phía trên). Kỳ vọng HTTP 200, trangThai=\"Hủy\", hoanBuoi=true."
+            "description": "Lấy maLHHuyDung24h (+24h10p) từ Khối 1 trong database/mock_sp_helpers.sql (hoặc dùng maLHDemo từ bước F17). Kỳ vọng HTTP 200, trangThai=\"Hủy\", hoanBuoi=true."
           },
           "event": [
             {
@@ -2505,7 +2564,7 @@
           ]
         },
         {
-          "name": "[Ca biên thiếu 1 giây < 24h][Error 400] F18 - Hủy lịch PT muộn 1 giây (23h59p59s)",
+          "name": "[Ca biên < 24h][Error 400] F18 - Hủy lịch PT quá hạn < 24 giờ (SP 50184)",
           "request": {
             "method": "PATCH",
             "header": [],
@@ -2521,7 +2580,7 @@
                 "cancel"
               ]
             },
-            "description": "Dùng lịch có NgayGioTap = DATEADD(SECOND, 86399, SYSDATETIME()) (thiếu đúng 1 giây so với mốc 24 giờ). SP07 phải THROW 50184 (HTTP 400) và giữ nguyên trạng thái Đã đặt."
+            "description": "Lấy maLHHuyThieu1s từ Khối 1 trong database/mock_sp_helpers.sql (còn < 24 giờ; mốc chính xác thiếu 1 giây 23:59:59 test riêng bằng Khối 2 SQL). SP07 phải THROW 50184 (HTTP 400) và giữ nguyên trạng thái Đã đặt."
           },
           "event": [
             {
@@ -2529,7 +2588,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Hủy lịch PT thiếu 1 giây bị chặn 400 (SP 50184) (HTTP 400)', function () {",
+                  "pm.test('Hủy lịch PT quá hạn < 24h bị chặn 400 (SP 50184) (HTTP 400)', function () {",
                   "    pm.expect([400]).to.include(pm.response.code);",
                   "    const j = pm.response.json();",
                   "    pm.expect(j.success).to.eql(false);",
@@ -2557,7 +2616,7 @@
                 "complete"
               ]
             },
-            "description": "",
+            "description": "Lấy maLHHoanThanh (lịch đã tập xong -3h của NV0017) từ Khối 1 trong database/mock_sp_helpers.sql. Sau khi hoàn thành tự gán maLHDanhGia = maLHHoanThanh cho bước F20.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2581,9 +2640,10 @@
                   "    pm.expect(j.success).to.eql(true);",
                   "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
                   "});",
-                  "pm.test('Trạng thái chuyển thành Đã hoàn thành', function () {",
+                  "pm.test('Trạng thái chuyển thành Đã hoàn thành & lưu maLHDanhGia', function () {",
                   "    const d = pm.response.json().data;",
                   "    pm.expect(d.trangThai).to.eql('Đã hoàn thành');",
+                  "    pm.collectionVariables.set('maLHDanhGia', String(d.maLH));",
                   "});"
                 ]
               }
@@ -2786,7 +2846,7 @@
           ]
         },
         {
-          "name": "F21 - Check-in Gym hợp lệ & kiểm tra SLA latencyMs < 50ms (POST /kiosk/checkin)",
+          "name": "F21 - Check-in Gym hợp lệ (tách kiểm tra chức năng & SLA < 50ms)",
           "request": {
             "method": "POST",
             "header": [
@@ -2805,7 +2865,7 @@
                 "checkin"
               ]
             },
-            "description": "",
+            "description": "Tách riêng 2 assertion: [Chức năng] Mở cổng thành công (HTTP 200) và [Hiệu năng SLA] latencyMs < 50ms (lưu ý: trên DB chưa cài non-clustered index cho CHECK_IN(MaHV, ThoiGianRa), assertion hiệu năng có thể FAIL dù chức năng PASS).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"maHV\": \"{{maHV}}\",\n  \"maCuaVao\": \"{{maCuaVao}}\",\n  \"loaiVao\": \"Gym\"\n}",
@@ -2828,11 +2888,14 @@
                   "    pm.expect(j.success).to.eql(true);",
                   "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
                   "});",
-                  "pm.test('Mở cổng thành công & SLA check-in < 50ms', function () {",
+                  "pm.test('[Chức năng] Mở cổng thành công (HTTP 200, có tenHoiVien & gioVao)', function () {",
                   "    const j = pm.response.json();",
                   "    pm.expect(j.data.maHV).to.eql(pm.collectionVariables.get('maHV'));",
                   "    pm.expect(j.data.tenHoiVien).to.be.a('string').and.not.empty;",
-                  "    pm.expect(j.latencyMs).to.be.below(50);",
+                  "    pm.expect(j.data.gioVao).to.not.be.null;",
+                  "});",
+                  "pm.test('[Hiệu năng SLA] Kiosk check-in latencyMs < 50ms', function () {",
+                  "    pm.expect(pm.response.json().latencyMs).to.be.below(50);",
                   "});"
                 ]
               }
@@ -2859,7 +2922,7 @@
                 "checkin"
               ]
             },
-            "description": "Dùng HV_DEMO_GX (tạo bằng script demo 5 phút trong database/mock_sp_helpers.sql).",
+            "description": "Dùng HV_DEMO_GX (10 ký tự, tạo bằng Khối 1 trong database/mock_sp_helpers.sql).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"maHV\": \"HV_DEMO_GX\",\n  \"maCuaVao\": \"{{maCuaVao}}\",\n  \"loaiVao\": \"GroupX\"\n}",
@@ -2912,10 +2975,10 @@
                 "checkin"
               ]
             },
-            "description": "Dùng HV_DEMO_GXE (gói GroupX hết hạn). Kiosk API map lỗi thiếu gói hợp lệ sang HTTP 403.",
+            "description": "Dùng HV_GX_EXP (9 ký tự, hợp lệ VARCHAR(10), gói GroupX hết hạn). Kiosk API map lỗi thiếu gói hợp lệ sang HTTP 403.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"maHV\": \"HV_DEMO_GXE\",\n  \"maCuaVao\": \"{{maCuaVao}}\",\n  \"loaiVao\": \"GroupX\"\n}",
+              "raw": "{\n  \"maHV\": \"HV_GX_EXP\",\n  \"maCuaVao\": \"{{maCuaVao}}\",\n  \"loaiVao\": \"GroupX\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3362,7 +3425,7 @@
                   "    pm.expect(j.success).to.eql(true);",
                   "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
                   "});",
-                  "pm.test('Tất cả dòng trả về đều Đang bán & SoLuongTon <= SoLuongToiThieu', function () {",
+                  "pm.test('Tất cả dòng trả về Đang bán & SoLuongTon <= SoLuongToiThieu (bắt buộc có SP022 tồn 10/10)', function () {",
                   "    const items = pm.response.json().data.items;",
                   "    pm.expect(items).to.be.an('array').and.not.empty;",
                   "    items.forEach(r => {",
@@ -3370,6 +3433,10 @@
                   "        pm.expect(r.soLuongTon).to.be.at.most(r.soLuongToiThieu);",
                   "        pm.expect(r.sapHetHang).to.eql(true);",
                   "    });",
+                  "    const eqRow = items.find(r => r.maSP === 'SP022');",
+                  "    pm.expect(eqRow, 'Phải có SP022 tồn bằng định mức 10/10 tại CN01').to.be.an('object');",
+                  "    pm.expect(eqRow.soLuongTon).to.eql(10);",
+                  "    pm.expect(eqRow.soLuongToiThieu).to.eql(10);",
                   "});"
                 ]
               }
@@ -4350,10 +4417,14 @@
                   "    pm.expect(j.success).to.eql(true);",
                   "    pm.expect(j.latencyMs).to.be.a('number').and.at.least(0);",
                   "});",
-                  "pm.test('Bao gồm sản phẩm tồn <= định mức và sắp thiếu nhiều nhất lên đầu', function () {",
+                  "pm.test('Bao gồm tồn <= định mức và bắt buộc có SP022 tồn bằng ngưỡng 10/10', function () {",
                   "    const arr = pm.response.json().data;",
                   "    pm.expect(arr).to.be.an('array').and.not.empty;",
                   "    arr.forEach(r => pm.expect(r.SoLuongTon).to.be.at.most(r.SoLuongToiThieu));",
+                  "    const eqRow = arr.find(r => r.MaSP === 'SP022');",
+                  "    pm.expect(eqRow, 'Phải có SP022 tồn bằng định mức 10/10 tại CN01').to.be.an('object');",
+                  "    pm.expect(Number(eqRow.SoLuongTon)).to.eql(10);",
+                  "    pm.expect(Number(eqRow.SoLuongToiThieu)).to.eql(10);",
                   "});"
                 ]
               }
