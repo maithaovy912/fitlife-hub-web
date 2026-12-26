@@ -3141,6 +3141,16 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// CHECK_IN lưu DATETIME2(0) và yêu cầu giờ ra lớn hơn giờ vào.",
+                  "setTimeout(() => {}, 1100);"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
