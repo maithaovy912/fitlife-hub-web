@@ -11,7 +11,7 @@ const password = process.env.AUTH_TEST_PASSWORD;
 test('HR-01 trên SQL Server', { skip: !password && 'Thiếu AUTH_TEST_PASSWORD' }, async t => {
   const pool = await getPool();
   t.after(() => pool.close());
-  assert.equal((await pool.request().query('SELECT DB_NAME() AS dbName')).recordset[0].dbName, 'FitLifeHub');
+  assert.equal((await pool.request().query('SELECT DB_NAME() AS dbName')).recordset[0].dbName, process.env.DB_NAME || 'FitLifeHub');
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());

@@ -12,7 +12,7 @@ test('HR-02 trên SQL Server', { skip: !password }, async t => {
   t.after(() => pool.close());
   const [clock] = (await pool.request().query(`SELECT DB_NAME() AS db,
     CONVERT(char(10),GETDATE(),23) today, CONVERT(char(10),DATEADD(day,1,GETDATE()),23) tomorrow`)).recordset;
-  assert.equal(clock.db, 'FitLifeHub');
+  assert.equal(clock.db, process.env.DB_NAME || 'FitLifeHub');
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());

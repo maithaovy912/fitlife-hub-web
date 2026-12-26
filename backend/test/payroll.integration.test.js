@@ -11,7 +11,7 @@ test('HR-03 trên SQL Server', { skip: !password }, async t => {
   const pool = await getPool();
   t.after(() => pool.close());
   const [db] = (await pool.request().query('SELECT DB_NAME() AS name')).recordset;
-  assert.equal(db.name, 'FitLifeHub');
+  assert.equal(db.name, process.env.DB_NAME || 'FitLifeHub');
   // Dữ liệu mẫu có thể được nạp từ tháng trước.
   const [period] = (await pool.request().query(`
     SELECT TOP 1 b.Thang AS thang, b.Nam AS nam
