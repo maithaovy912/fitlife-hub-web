@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const latencyMiddleware = require('./middlewares/latency');
 const errorHandler = require('./middlewares/errorHandler');
-const { getPool } = require('./config/db');
+const { sql, getPool, databaseName } = require('./config/db');
 const { sendSuccess, sendError } = require('./utils/response');
 
 const app = express();
@@ -15,14 +15,18 @@ app.use(latencyMiddleware);
 app.get('/api/health', async (req, res) => {
   try {
     const pool = await getPool();
-    const { recordset: [health] } = await pool.request().query(`
-      SELECT DB_NAME() AS dbName, GETDATE() AS serverTime,
-        CASE WHEN DB_NAME() = 'FitLifeHub' AND OBJECT_ID('dbo.TAI_KHOAN', 'U') IS NOT NULL
-          THEN 1 ELSE 0 END AS ok`);
-    if (!health.ok) return sendError(req, res, 'Cần kết nối đúng database FitLifeHub.', 503, health);
+    const { recordset: [health] } = await pool.request()
+      .input('DatabaseName', sql.NVarChar(128), databaseName)
+      .query(`
+        SELECT DB_NAME() AS dbName, GETDATE() AS serverTime,
+          CASE WHEN DB_ID() = DB_ID(@DatabaseName) AND OBJECT_ID('dbo.TAI_KHOAN', 'U') IS NOT NULL
+            THEN 1 ELSE 0 END AS ok`);
+    if (!health.ok) {
+      return sendError(req, res, 'Cơ sở dữ liệu đã cấu hình chưa sẵn sàng cho FitLife Hub.', 503, health);
+    }
     return sendSuccess(req, res, health, 'Server & SQL Server hoạt động bình thường');
   } catch {
-    return sendError(req, res, 'Không thể kết nối FitLifeHub.', 503);
+    return sendError(req, res, 'Không thể kết nối cơ sở dữ liệu đã cấu hình.', 503);
   }
 });
 

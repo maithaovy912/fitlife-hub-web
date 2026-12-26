@@ -21,6 +21,10 @@
       "value": "http://localhost:5000/api"
     },
     {
+      "key": "expectedDbName",
+      "value": ""
+    },
+    {
       "key": "password",
       "value": "FitLifeDemo2026"
     },
@@ -220,7 +224,7 @@
                 "health"
               ]
             },
-            "description": "Kiểm tra kết nối SQL Server FitLifeHub (trả 200 nếu DB=FitLifeHub, 503 nếu DB khác).",
+            "description": "Kiểm tra database đã cấu hình và bảng dbo.TAI_KHOAN. Yêu cầu HTTP 200. Có thể đặt expectedDbName để đối chiếu tên database.",
             "auth": {
               "type": "noauth"
             }
@@ -231,10 +235,15 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Trả về JSON có latencyMs', function () {",
+                  "pm.test('HTTP 200 và database đã cấu hình sẵn sàng', function () {",
+                  "    pm.response.to.have.status(200);",
                   "    const j = pm.response.json();",
-                  "    pm.expect([200, 503]).to.include(pm.response.code);",
+                  "    pm.expect(j.success).to.eql(true);",
+                  "    pm.expect(j.data.ok).to.eql(1);",
+                  "    pm.expect(j.data.dbName).to.be.a('string').and.not.empty;",
                   "    pm.expect(j.latencyMs).to.be.a('number');",
+                  "    const expectedDbName = pm.variables.get('expectedDbName');",
+                  "    if (expectedDbName) pm.expect(j.data.dbName).to.eql(expectedDbName);",
                   "});"
                 ]
               }
@@ -3387,12 +3396,12 @@
           ]
         },
         {
-          "name": "F39 - Lọc sản phẩm sắp hết hàng kể cả tồn bằng ngưỡng (sapHetHang=true)",
+          "name": "F39 - Lọc sản phẩm sắp hết hàng kể cả tồn bằng ngưỡng (lowStockOnly=true)",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/inventory/stock?maCN={{maCN}}&sapHetHang=true",
+              "raw": "{{baseUrl}}/inventory/stock?maCN={{maCN}}&lowStockOnly=true",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -3406,7 +3415,7 @@
                   "value": "{{maCN}}"
                 },
                 {
-                  "key": "sapHetHang",
+                  "key": "lowStockOnly",
                   "value": "true"
                 }
               ]

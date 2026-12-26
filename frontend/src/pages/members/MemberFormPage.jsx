@@ -46,7 +46,8 @@ export default function MemberFormPage() {
   const navigate = useNavigate();
   const [form] = Form.useForm();
   const submittingRef = useRef(false);
-  const [loadingMember, setLoadingMember] = useState(isEditing);
+  const [loadedMemberId, setLoadedMemberId] = useState(null);
+  const loadingMember = isEditing && loadedMemberId !== id;
   const [submitting, setSubmitting] = useState(false);
 
   // Lỗi khi tải thông tin hội viên (GET)
@@ -63,7 +64,7 @@ export default function MemberFormPage() {
 
     let active = true;
 
-    setLoadingMember(true);
+    setLoadedMemberId(null);
     setLoadError('');
 
     api.get(`/members/${encodeURIComponent(id)}`)
@@ -75,6 +76,7 @@ export default function MemberFormPage() {
           email: response.data?.email || '',
           diaChi: response.data?.diaChi || '',
         });
+        setLoadedMemberId(id);
       })
       .catch((requestError) => {
         if (active) {
@@ -82,9 +84,6 @@ export default function MemberFormPage() {
             requestError?.message || 'Không thể tải hồ sơ hội viên'
           );
         }
-      })
-      .finally(() => {
-        if (active) setLoadingMember(false);
       });
 
     return () => {
@@ -93,7 +92,7 @@ export default function MemberFormPage() {
   }, [form, id, isEditing, loadAttempt]);
 
   const handleSubmit = async (values) => {
-    if (submittingRef.current) return;
+    if (submittingRef.current || loadingMember) return;
 
     submittingRef.current = true;
     setSubmitError('');
@@ -180,7 +179,7 @@ export default function MemberFormPage() {
                   />
                 )}
         {isEditing ? (
-          <Form form={form} layout="vertical" onFinish={handleSubmit}>
+          <Form form={form} layout="vertical" disabled={loadingMember} onFinish={handleSubmit}>
             <Form.Item
               label="Số điện thoại"
               name="sdt"
