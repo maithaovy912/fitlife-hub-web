@@ -36,7 +36,7 @@ try {
 
 Chỉ lưu hash trong backend. Giữ khóa ký, mật khẩu và cấu hình riêng ngoài Git và các biến `VITE_*`. Khởi động lại backend sau khi đổi cấu hình.
 
-Chạy `npm run dev` trong backend và frontend ở hai terminal. Frontend dùng `VITE_API_URL=http://localhost:5000/api` theo mặc định. Kiểm tra `GET /api/health` trả HTTP 200, `data.dbName = "FitLifeHub"`, `data.ok = 1`. Sai DB hoặc không kết nối được trả 503.
+Chạy `npm run dev` trong backend và frontend ở hai terminal. Frontend dùng `VITE_API_URL=http://localhost:5000/api` theo mặc định. Kiểm tra `GET /api/health` trả HTTP 200, `data.dbName` khớp `DB_NAME` và `data.ok = 1`. API trả 503 nếu kết nối thất bại hoặc database đã cấu hình thiếu bảng `dbo.TAI_KHOAN`.
 
 ## API
 

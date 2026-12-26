@@ -38,7 +38,7 @@ test('AUTH-01 trên SQL Server', { skip: !password && 'Thiếu AUTH_TEST_PASSWOR
   )).recordset[0].lastLogin;
 
   const health = await call('/health', 200);
-  assert.equal(health.dbName, 'FitLifeHub');
+  assert.equal(health.dbName, process.env.DB_NAME || 'FitLifeHub');
   assert.equal(health.ok, 1);
 
   await t.test('Sai thông tin, tài khoản khóa, thiếu hoặc hết hạn JWT', async () => {

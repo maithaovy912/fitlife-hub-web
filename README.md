@@ -64,8 +64,11 @@ Trong SSMS, dùng tài khoản có quyền tạo database và các đối tượ
 | 2 | [insert_data.sql](database/insert_data.sql) | Chọn **FitLifeHub** trên thanh công cụ của tab vừa mở. Giữ `@Scale = 1.00` để nạp đầy đủ dữ liệu mẫu. Chờ nạp xong. |
 | 3 | [create_triggers.sql](database/create_triggers.sql) | Chọn **FitLifeHub**. Tạo trigger sau khi nạp dữ liệu để tránh ghi lịch sử hạng hội viên hai lần. |
 | 4 | [create_sp.sql](database/create_sp.sql) | Chọn **FitLifeHub**. Tạo các hàm và stored procedure phục vụ API. |
+| 5 | [create_f21_indexes.sql](database/create_f21_indexes.sql) | Chọn database FitLife Hub cần dùng. Tạo chỉ mục theo mã hội viên cho lượt vào và hóa đơn để tối ưu check-in F21. |
 
 Kiểm tra lại database đang chọn **ở từng tab**, vì dòng `USE FitLifeHub` trong file nạp dữ liệu đang được chú thích. Không chạy `mock_sp_helpers.sql` trên database này.
+
+Với database đã khởi tạo, có thể chạy riêng create_f21_indexes.sql để bổ sung hai chỉ mục F21. Script kiểm tra chỉ mục đã tồn tại trước khi tạo.
 
 Mở **New Query** và chạy truy vấn chỉ đọc sau để kiểm tra.
 
