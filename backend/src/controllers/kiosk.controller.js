@@ -135,42 +135,40 @@ exports.checkIn = async (req, res, next) => {
 
   try {
     const pool = await getPool();
-    const maCN = await getDoorBranch(pool, input.value.maCua);
-    if (!maCN) return fail(req, res, 404, 'Không tìm thấy cửa kiểm soát');
-    if (!canAccessBranch(req, maCN)) {
-      return fail(req, res, 403, 'Bạn không có quyền thao tác cửa của chi nhánh khác');
-    }
-
+    const branch = String(req.user?.maCN ?? req.user?.MaCN ?? '').trim();
     const result = await pool.request()
       .input('MaHV', sql.VarChar(10), input.value.maHV)
       .input('MaCuaVao', sql.VarChar(10), input.value.maCua)
       .input('LoaiVao', sql.NVarChar(10), input.value.loaiVao)
-      .output('KetQua', sql.Int)
-      .output('ThongBao', sql.NVarChar(255))
-      .output('TenHoiVien', sql.NVarChar(100))
-      .execute('dbo.SP_CHECKIN_QuetVao');
+      .input('UserBranch', sql.VarChar(10), branch)
+      .query(`
+        DECLARE @MaCN varchar(10), @KetQua int, @ThongBao nvarchar(255), @TenHoiVien nvarchar(100);
+        SELECT @MaCN = MaCN FROM dbo.CUA_KIEM_SOAT WHERE MaCua = @MaCuaVao;
+        SELECT @MaCN AS MaCN;
+        IF @MaCN IS NULL OR @MaCN <> @UserBranch RETURN;
 
-    const values = spValues(result, ['KetQua', 'ThongBao', 'TenHoiVien']);
+        EXEC dbo.SP_CHECKIN_QuetVao @MaHV, @MaCuaVao, @LoaiVao,
+             @KetQua OUTPUT, @ThongBao OUTPUT, @TenHoiVien OUTPUT;
+        IF @KetQua = 1
+          SELECT h.TenHang, ci.ThoiGianVao
+          FROM dbo.CHECK_IN ci
+          JOIN dbo.HOI_VIEN hv ON hv.MaHV = ci.MaHV
+          JOIN dbo.HANG_HOI_VIEN h ON h.MaHang = hv.MaHang
+          WHERE ci.MaHV = @MaHV AND ci.MaCuaVao = @MaCuaVao
+            AND ci.MaCN = @MaCN AND ci.ThoiGianRa IS NULL;`);
+    const [door, outcome, openVisits] = result.recordsets;
+    if (!door[0].MaCN) return fail(req, res, 404, 'Không tìm thấy cửa kiểm soát');
+    if (!canAccessBranch(req, door[0].MaCN)) {
+      return fail(req, res, 403, 'Bạn không có quyền thao tác cửa của chi nhánh khác');
+    }
+
+    const values = outcome[0];
     const message = values.ThongBao || 'Check-in không thành công';
     if (Number(values.KetQua) !== 1) {
       return fail(req, res, checkInFailureStatus(message), message);
     }
 
-    const details = await pool.request()
-      .input('MaHV', sql.VarChar(10), input.value.maHV)
-      .input('MaCuaVao', sql.VarChar(10), input.value.maCua)
-      .input('MaCN', sql.VarChar(10), maCN)
-      .query(`
-        SELECT TOP (1) hv.HoTen, h.TenHang, ci.ThoiGianVao
-        FROM dbo.CHECK_IN ci
-        JOIN dbo.HOI_VIEN hv ON hv.MaHV = ci.MaHV
-        JOIN dbo.HANG_HOI_VIEN h ON h.MaHang = hv.MaHang
-        WHERE ci.MaHV = @MaHV
-          AND ci.MaCuaVao = @MaCuaVao
-          AND ci.MaCN = @MaCN
-          AND ci.ThoiGianRa IS NULL
-        ORDER BY ci.MaCheckIn DESC`);
-    const checkIn = details.recordset[0];
+    const checkIn = openVisits?.[0];
     if (!checkIn) {
       return fail(req, res, 500, 'SP check-in thành công nhưng không tìm thấy lượt vào vừa ghi');
     }
@@ -178,7 +176,7 @@ exports.checkIn = async (req, res, next) => {
     return sendSuccess(req, res, {
       maHV: input.value.maHV,
       maCuaVao: input.value.maCua,
-      tenHoiVien: checkIn.HoTen || values.TenHoiVien,
+      tenHoiVien: values.TenHoiVien,
       tenHang: checkIn.TenHang,
       gioVao: checkIn.ThoiGianVao,
     }, message);
