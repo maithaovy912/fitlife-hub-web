@@ -2,8 +2,6 @@
 
 Hệ thống Web nội bộ & REST API quản lý chuỗi 12 phòng tập **FitLife Hub**, kết nối trực tiếp với **Microsoft SQL Server 2019+**.
 
-Xem [kết quả INT-01 và checklist chạy lại trên main](docs/int-01.md) trước khi bàn giao QA-02.
-
 ## 1. Tech Stack
 - **Backend:** Node.js, Express, `mssql`, `bcryptjs`, `jsonwebtoken`, `cors`, `dotenv`
 - **Frontend:** React (Vite), React Router, Ant Design, Axios
@@ -12,10 +10,8 @@ Xem [kết quả INT-01 và checklist chạy lại trên main](docs/int-01.md) t
 ## 2. Cấu trúc thư mục
 ```text
 fitlife-hub-web/
-├── .github/
-│   └── pull_request_template.md   # Mẫu checklist khi mở Pull Request
 ├── docs/
-│   └── GIT_WORKFLOW.md            # Quy tắc Git, Review chéo & SLA
+│   └── AI Usage Log.md            # Nhật ký sử dụng AI
 ├── database/                      # Script tạo bảng, dữ liệu mẫu, trigger và thủ tục
 ├── tests/                         # Postman Collection test toàn bộ API
 ├── backend/
@@ -104,10 +100,23 @@ if (-not (Test-Path frontend/.env)) { Copy-Item frontend/.env.example frontend/.
 | `DB_PASSWORD` | Mật khẩu của tài khoản SQL trên máy. Đặt trong dấu nháy kép nếu có ký tự `#`. |
 | `DB_NAME` | `FitLifeHub` |
 | `JWT_SECRET` | Bắt buộc. Tạo khóa riêng bằng lệnh bên dưới và dán kết quả sau dấu `=`. |
-| `BGD_USERNAME`, `BGD_PASSWORD_HASH` | Để trống cả hai nếu chưa cần đăng nhập Ban Giám đốc. Khi cần, dùng tên riêng và hash bcrypt theo [hướng dẫn AUTH-01](docs/auth-01.md) sau khi cài thư viện backend. |
+| `BGD_USERNAME`, `BGD_PASSWORD_HASH` | Để trống cả hai nếu chưa cần đăng nhập Ban Giám đốc. Khi cần, dùng tên riêng (không trùng tài khoản nhân viên) và tạo hash bcrypt bằng lệnh PowerShell bên dưới (chạy trong `backend/` sau `npm ci`). |
 
 ```powershell
 node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
+```
+
+Tạo `BGD_PASSWORD_HASH` (chạy trong thư mục `backend/`):
+
+```powershell
+$secret = Read-Host 'Nhập mật khẩu demo Ban Giám đốc' -AsSecureString
+try {
+  $env:BGD_INPUT = [System.Net.NetworkCredential]::new('', $secret).Password
+  node -e "const s=process.env.BGD_INPUT; if(!s || Buffer.byteLength(s)>72) throw Error('1–72 bytes'); console.log(require('bcryptjs').hashSync(s,10))"
+} finally {
+  Remove-Item Env:BGD_INPUT -ErrorAction SilentlyContinue
+  Remove-Variable secret
+}
 ```
 
 **Frontend** — Mở `frontend/.env` và kiểm tra [địa chỉ API](frontend/.env.example).
@@ -146,7 +155,14 @@ Mở [http://localhost:5173/login](http://localhost:5173/login) hoặc dùng đ�
 
 ## 4. Phân quyền và quy ước tích hợp
 
-AUTH-01 xác thực nhân viên qua SQL Server và tài khoản Ban Giám đốc riêng qua `BGD_USERNAME`, `BGD_PASSWORD_HASH` (bcrypt) trong môi trường backend. Đăng nhập tại `/login`, chọn Đăng xuất để đổi tài khoản. Xem [API và cách kiểm thử](docs/auth-01.md).
+AUTH-01 xác thực nhân viên qua SQL Server và tài khoản Ban Giám đốc riêng qua `BGD_USERNAME`, `BGD_PASSWORD_HASH` (bcrypt) trong môi trường backend. Đăng nhập tại `/login` (`POST /api/auth/login`), kiểm tra phiên qua `GET /api/auth/me` (JWT HS256 hạn 8 giờ), chọn Đăng xuất để đổi tài khoản.
+
+Tài khoản mẫu trong bộ seed để kiểm thử nhanh: `ql_nv0001` (Quản lý CN01), `hlv_nv0013` (HLV CN02), `lt_nv0253` (Lễ tân CN02), `bh_nv0373` (Bán hàng CN02), `lt_nv0262` (ngừng hoạt động, 403). Chạy bộ test tích hợp backend bằng:
+
+```powershell
+cd backend
+node --test --test-concurrency=1
+```
 
 Menu và route dùng chung [bảng quyền](frontend/src/constants/roles.js). Backend phải kiểm tra lại quyền và phạm vi dữ liệu từ phiên đã xác thực.
 
@@ -157,4 +173,4 @@ Menu và route dùng chung [bảng quyền](frontend/src/constants/roles.js). Ba
 - Kiosk và ô **Khách hiện tại** trên báo cáo vận hành dùng chung `FN_CHECKIN_DemKhachHienTai`. Mọi lượt chưa quét ra đều được tính, kể cả từ ngày trước. Bộ lọc thời gian áp dụng cho thống kê theo khung giờ.
 - Hóa đơn và doanh thu dùng `HOA_DON.MaCN`. Làm tròn tổng sau giảm giá đến hai chữ số thập phân. Chặn hủy hóa đơn đã thanh toán. SCR-63 chỉ tra cứu và in lại.
 - Lịch PT dùng `Đã đặt`, `Đã hoàn thành`, `Hủy`. Còn ít nhất 24 giờ được hủy và hoàn một buổi. Muộn một giây phải trả lỗi, giữ lịch và số buổi.
-- API trả `{ success, data, message, latencyMs }`. Xem [quy trình review](docs/GIT_WORKFLOW.md) khi mở PR.
+- API trả `{ success, data, message, latencyMs }`.

@@ -341,11 +341,11 @@ export default function InvoicesPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <Space align="center" wrap>
-            <Title level={3} style={{ margin: 0 }}>Tra cứu và in lại hóa đơn</Title>
-            {user?.maCN && <Tag color="blue">Chi nhánh: {user.maCN}</Tag>}
+            <Title level={3} style={{ margin: 0 }}>Hóa đơn</Title>
+            {user?.maCN && <Tag color="blue">Chi nhánh {user.maCN}</Tag>}
             {lastLatencyMs !== null && (
-              <Tag icon={<ThunderboltOutlined />} color="green">
-                Thời gian phản hồi: {lastLatencyMs} ms
+              <Tag icon={<ThunderboltOutlined />}>
+                Phản hồi {lastLatencyMs} ms
               </Tag>
             )}
           </Space>
@@ -425,7 +425,7 @@ export default function InvoicesPage() {
             title="Đến ngày"
             style={{ width: 145 }}
           />
-          <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
+          <Button icon={<SearchOutlined />} onClick={handleSearch}>
             Tra cứu
           </Button>
         </Space>
@@ -446,6 +446,7 @@ export default function InvoicesPage() {
             pageSize: size,
             total,
             showSizeChanger: true,
+            locale: { items_per_page: '/ trang' },
             pageSizeOptions: [10, 15, 30, 50],
             showTotal: (cnt) => `${cnt} hóa đơn`,
             onChange: (nextPage, nextSize) => {
@@ -495,7 +496,7 @@ export default function InvoicesPage() {
               <Descriptions.Item label="Thanh toán">
                 {detailData.hinhThucThanhToan ? `${detailData.hinhThucThanhToan} · ${formatDateTime(detailData.ngayThanhToan)}` : 'Chưa thanh toán'}
               </Descriptions.Item>
-              <Descriptions.Item label="Tỷ lệ giảm giá">{`${(Number(detailData.tyLeGiamGia) * 100).toFixed(2)}%`}</Descriptions.Item>
+              <Descriptions.Item label="Tỷ lệ giảm giá">{`${(Number(detailData.tyLeGiamGia) * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`}</Descriptions.Item>
               <Descriptions.Item label="Tổng thanh toán">
                 <Text strong style={{ color: '#cf1322', fontSize: 16 }}>
                   {formatVnd(detailData.tongThanhToan)}

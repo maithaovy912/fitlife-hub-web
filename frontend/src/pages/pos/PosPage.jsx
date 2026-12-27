@@ -12,7 +12,6 @@ import {
   Input,
   InputNumber,
   Radio,
-  Result,
   Row,
   Select,
   Space,
@@ -429,11 +428,11 @@ export default function PosPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <Space align="center" wrap>
-            <Title level={3} style={{ margin: 0 }}>Bán hàng và thanh toán</Title>
-            {user?.maCN && <Tag color="blue">Chi nhánh: {user.maCN}</Tag>}
+            <Title level={3} style={{ margin: 0 }}>Bán hàng POS</Title>
+            {user?.maCN && <Tag color="blue">Chi nhánh {user.maCN}</Tag>}
             {lastLatencyMs !== null && (
-              <Tag icon={<ThunderboltOutlined />} color="green">
-                Thời gian phản hồi: {lastLatencyMs} ms
+              <Tag icon={<ThunderboltOutlined />}>
+                Phản hồi {lastLatencyMs} ms
               </Tag>
             )}
           </Space>
@@ -461,7 +460,7 @@ export default function PosPage() {
           <Space direction="vertical" size="middle" style={{ display: 'flex' }}>
             <Card
               size="small"
-              title={<Space><UserOutlined /><span>1. Chọn hội viên mua hàng</span></Space>}
+              title={<Space><UserOutlined /><span>Hội viên mua hàng</span></Space>}
               extra={selectedMember && (
                 <Tag color="blue" closable onClose={() => setSelectedMember(null)}>
                   {selectedMember.maHV} · {selectedMember.tenHang} · {selectedMember.diemLoyalty} điểm
@@ -472,13 +471,12 @@ export default function PosPage() {
                 <Space.Compact style={{ width: '100%' }}>
                   <Input
                     allowClear
-                    placeholder="Nhập Mã HV, Họ tên, SĐT hoặc CCCD (vd: HV00000001)"
+                    placeholder="Mã hội viên, họ tên, số điện thoại hoặc CCCD"
                     value={memberKeyword}
                     onChange={(e) => setMemberKeyword(e.target.value)}
                     onPressEnter={() => handleSearchMember()}
                   />
                   <Button
-                    type="primary"
                     icon={<SearchOutlined />}
                     loading={memberSearching}
                     onClick={() => handleSearchMember()}
@@ -508,7 +506,7 @@ export default function PosPage() {
                   <Descriptions size="small" bordered column={{ xs: 1, sm: 3 }}>
                     <Descriptions.Item label="Hội viên">{selectedMember.hoTen}</Descriptions.Item>
                     <Descriptions.Item label="Hạng">{selectedMember.tenHang}</Descriptions.Item>
-                    <Descriptions.Item label="Điểm Loyalty">{selectedMember.diemLoyalty}</Descriptions.Item>
+                    <Descriptions.Item label="Điểm thưởng">{selectedMember.diemLoyalty}</Descriptions.Item>
                   </Descriptions>
                 )}
               </Space>
@@ -516,7 +514,7 @@ export default function PosPage() {
 
             <Card
               size="small"
-              title={<Space><ShoppingCartOutlined /><span>2. Chọn sản phẩm hoặc gói dịch vụ</span></Space>}
+              title={<Space><ShoppingCartOutlined /><span>Sản phẩm và gói dịch vụ</span></Space>}
             >
               <Tabs
                 activeKey={catalogTab}
@@ -721,6 +719,7 @@ export default function PosPage() {
                             pageSize: pendingSize,
                             total: pendingTotal,
                             showSizeChanger: true,
+            locale: { items_per_page: '/ trang' },
                             pageSizeOptions: [6, 10, 20, 50],
                             showTotal: (cnt) => `${cnt} hóa đơn chờ`,
                             onChange: (nextPage, nextSize) => {
@@ -759,7 +758,7 @@ export default function PosPage() {
         <Col xs={24} lg={10}>
           <Card
             size="small"
-            title="3. Chi tiết hóa đơn & Thanh toán"
+            title="Chi tiết hóa đơn"
             extra={
               <Button size="small" onClick={handleResetPos}>
                 Làm mới phiếu
@@ -769,31 +768,18 @@ export default function PosPage() {
             {actionError && <Alert type="error" showIcon message={actionError} style={{ marginBottom: 12 }} />}
 
             {paymentResult ? (
-              <Result
-                status="success"
-                icon={<CheckCircleOutlined />}
-                title={`Đã thanh toán ${paymentResult.maHD}`}
-                subTitle={`${paymentResult.hinhThucThanhToan} · ${formatDateTime(paymentResult.ngayThanhToan)} · Tổng: ${formatVnd(paymentResult.tongThanhToan)}`}
-                extra={[
-                  <Button
-                    key="receipt"
-                    type="primary"
-                    icon={<PrinterOutlined />}
-                    onClick={() => navigate(`/invoices?maHD=${encodeURIComponent(paymentResult.maHD)}`)}
-                  >
-                    Xem &amp; In phiếu thu
-                  </Button>,
-                  <Button key="new" onClick={handleResetPos}>
-                    Tạo hóa đơn mới
-                  </Button>,
-                ]}
-              >
+              <Space direction="vertical" size="middle" style={{ display: 'flex' }}>
+                <Alert type="success" showIcon message="Đã thanh toán"
+                  description={<Text strong>{paymentResult.maHD}</Text>} />
                 <Descriptions size="small" bordered column={1}>
-                  <Descriptions.Item label="Điểm Loyalty mới (TG02)">
+                  <Descriptions.Item label="Hội viên">{activeInvoice?.maHV || '—'}</Descriptions.Item>
+                  <Descriptions.Item label="Tổng thanh toán"><Text strong>{formatVnd(paymentResult.tongThanhToan)}</Text></Descriptions.Item>
+                  <Descriptions.Item label="Thanh toán">{paymentResult.hinhThucThanhToan} · {formatDateTime(paymentResult.ngayThanhToan)}</Descriptions.Item>
+                  <Descriptions.Item label="Điểm thưởng sau thanh toán">
                     <Text strong>{paymentResult.diemLoyalty}</Text>
                     {paymentResult.tenHang && <Tag color="blue" style={{ marginLeft: 8 }}>{paymentResult.tenHang}</Tag>}
                   </Descriptions.Item>
-                  <Descriptions.Item label="Chi tiêu 12 tháng (TG02)">
+                  <Descriptions.Item label="Chi tiêu 12 tháng">
                     {formatVnd(paymentResult.tongChiTieu12T)}
                   </Descriptions.Item>
                   {paymentResult.tonKho?.length > 0 && (
@@ -808,11 +794,11 @@ export default function PosPage() {
                     </Descriptions.Item>
                   )}
                   {paymentResult.goi?.length > 0 && (
-                    <Descriptions.Item label="Gói đã kích hoạt (SP17)">
+                    <Descriptions.Item label="Gói đã kích hoạt">
                       <Space direction="vertical" size={4}>
                         {paymentResult.goi.map((g) => (
                           <div key={g.stt}>
-                            <Tag color="green">STT {g.stt}</Tag>
+                            <Tag color="green">{g.maGoi}</Tag>
                             <Text strong>{g.tenGoi}</Text> ({g.trangThai} · {g.ngayBatDau} → {g.ngayHetHan}
                             {g.soBuoiPTConLai !== null && g.soBuoiPTConLai !== undefined
                               ? ` · ${g.soBuoiPTConLai} buổi PT`
@@ -823,7 +809,19 @@ export default function PosPage() {
                     </Descriptions.Item>
                   )}
                 </Descriptions>
-              </Result>
+                <Space wrap>
+                  <Button
+                    type="primary"
+                    icon={<PrinterOutlined />}
+                    onClick={() => navigate(`/invoices?maHD=${encodeURIComponent(paymentResult.maHD)}`)}
+                  >
+                    Xem &amp; In phiếu thu
+                  </Button>
+                  <Button onClick={handleResetPos}>
+                    Tạo hóa đơn mới
+                  </Button>
+                </Space>
+              </Space>
             ) : activeInvoice ? (
               <Space direction="vertical" size="middle" style={{ display: 'flex' }}>
                 <Alert
@@ -1034,10 +1032,10 @@ export default function PosPage() {
 
                 <Descriptions size="small" bordered column={1}>
                   <Descriptions.Item label="Tạm tính">{formatVnd(tamTinh)}</Descriptions.Item>
-                  <Descriptions.Item label={`Giảm giá (${(normalizedRatio * 100).toFixed(2)}% = ${normalizedRatio})`}>
+                  <Descriptions.Item label={`Giảm giá (${currencyFmt.format(normalizedRatio * 100)}%)`}>
                     {formatVnd(roundVnd2(tamTinh - tongDuKien))}
                   </Descriptions.Item>
-                  <Descriptions.Item label="Tổng dự kiến (làm tròn 2 chữ số)">
+                  <Descriptions.Item label="Tổng dự kiến">
                     <Text strong style={{ color: '#cf1322', fontSize: 16 }}>
                       {formatVnd(tongDuKien)}
                     </Text>

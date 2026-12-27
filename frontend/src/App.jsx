@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { ConfigProvider } from 'antd';
 import { AuthProvider } from './contexts/AuthContext';
 import PrivateRoute from './components/PrivateRoute';
 import AppLayout from './layouts/AppLayout';
@@ -23,10 +24,41 @@ import MemberFormPage from './pages/members/MemberFormPage';
 import MemberDetailsPage from './pages/members/MemberDetailsPage';
 import { ACCESS } from './constants/roles';
 
+const THEME_CONFIG = {
+  token: {
+    colorPrimary: '#2563EB',
+    colorInfo: '#2563EB',
+    colorSuccess: '#0D9488',
+    colorWarning: '#D97706',
+    colorBgLayout: '#F3F5F8',
+    colorBorderSecondary: '#EDF0F5',
+    borderRadius: 10,
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+  },
+  components: {
+    Card: {
+      borderRadiusLG: 14,
+    },
+    Table: {
+      headerBg: '#F6F8FB',
+      headerColor: '#4B5565',
+      borderColor: '#EDF0F5',
+      rowHoverBg: '#F8FAFC',
+    },
+    Button: {
+      borderRadius: 8,
+    },
+    Input: {
+      borderRadius: 8,
+    },
+  },
+};
+
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
+    <ConfigProvider theme={THEME_CONFIG}>
+      <AuthProvider>
+        <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
 
@@ -114,5 +146,6 @@ export default function App() {
         </Routes>
       </BrowserRouter>
     </AuthProvider>
+    </ConfigProvider>
   );
 }

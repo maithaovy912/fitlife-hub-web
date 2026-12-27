@@ -768,11 +768,11 @@ export default function AnalyticsReportPage() {
   ];
 
   return (
-    <Card>
+    <section>
       <Space direction="vertical" size="small" style={{ width: '100%', marginBottom: 16 }}>
         <Space align="center">
-          <Title level={4} style={{ margin: 0 }}>
-            Top Gói/Sản phẩm, Cảnh báo Kho &amp; Hiệu suất HLV
+          <Title level={3} style={{ margin: 0 }}>
+            Báo cáo phân tích
           </Title>
         </Space>
         <Text type="secondary">
@@ -783,6 +783,6 @@ export default function AnalyticsReportPage() {
       {branchError && <Alert type="warning" showIcon message={branchError} style={{ marginBottom: 16 }} />}
 
       <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />
-    </Card>
+    </section>
   );
 }

@@ -500,11 +500,11 @@ export default function InventoryPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <Space align="center" wrap>
-            <Title level={3} style={{ margin: 0 }}>Sản phẩm và tồn kho</Title>
-            {user?.maCN && <Tag color="blue">Chi nhánh: {user.maCN}</Tag>}
+            <Title level={3} style={{ margin: 0 }}>Sản phẩm & Kho</Title>
+            {user?.maCN && <Tag color="blue">Chi nhánh {user.maCN}</Tag>}
             {lastLatencyMs !== null && (
-              <Tag icon={<ThunderboltOutlined />} color="green">
-                Thời gian phản hồi: {lastLatencyMs} ms
+              <Tag icon={<ThunderboltOutlined />}>
+                Phản hồi {lastLatencyMs} ms
               </Tag>
             )}
           </Space>
@@ -647,6 +647,7 @@ export default function InventoryPage() {
                       pageSize: stockSize,
                       total: stockTotal,
                       showSizeChanger: true,
+            locale: { items_per_page: '/ trang' },
                       pageSizeOptions: [10, 15, 30, 50],
                       showTotal: (cnt) => `${cnt} mặt hàng`,
                       onChange: (nextPage, nextSize) => {

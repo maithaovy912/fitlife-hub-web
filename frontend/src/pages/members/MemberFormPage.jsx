@@ -13,6 +13,7 @@ import {
   message,
 } from 'antd';
 import { ArrowLeftOutlined, SaveOutlined } from '@ant-design/icons';
+import './MemberPages.css';
 import api from '../../services/api';
 
 const { Title, Text } = Typography;
@@ -135,163 +136,132 @@ export default function MemberFormPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ display: 'flex', maxWidth: 880 }}>
-      <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(isEditing ? `/members/${encodeURIComponent(id)}` : '/members')}>
-        Quay lại
-      </Button>
-      <div>
-        <Title level={3} style={{ marginBottom: 4 }}>
-          {isEditing ? 'Cập nhật hồ sơ hội viên' : 'Đăng ký hội viên mới'}
-        </Title>
-        <Text type="secondary">
-          {isEditing
-            ? 'Chỉ có thể cập nhật số điện thoại, email và địa chỉ.'
-            : 'Các thông tin hạng, điểm Loyalty và chi tiêu được quản lý bởi cơ sở dữ liệu.'}
-        </Text>
+      <div className="member-page-heading">
+        <div>
+          <Title level={3} style={{ marginBottom: 4 }}>
+            {isEditing ? 'Cập nhật hồ sơ hội viên' : 'Đăng ký hội viên'}
+          </Title>
+          <Text type="secondary">
+            {isEditing ? <>Mã hội viên <Text strong>{id}</Text></> : 'Nhập thông tin cá nhân và liên hệ của hội viên.'}
+          </Text>
+        </div>
+        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(isEditing ? `/members/${encodeURIComponent(id)}` : '/members')}>
+          Quay lại
+        </Button>
       </div>
 
-          {isEditing && loadError ? (
-            <Space direction="vertical" style={{ width: '100%' }}>
+      {isEditing && loadError ? (
+        <Alert
+          type="error"
+          showIcon
+          message="Không thể tải hồ sơ hội viên"
+          description={loadError}
+          action={<Button onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Thử tải lại</Button>}
+        />
+      ) : (
+        <Spin spinning={loadingMember}>
+          <Card>
+            {submitError && (
               <Alert
                 type="error"
                 showIcon
-                message="Không thể tải hồ sơ hội viên"
-                description={loadError}
+                message="Không thể lưu hồ sơ hội viên"
+                description={submitError}
+                closable
+                onClose={() => setSubmitError('')}
+                style={{ marginBottom: 16 }}
               />
-              <Button
-                type="primary"
-                onClick={() => setLoadAttempt((attempt) => attempt + 1)}
-              >
-                Thử tải lại
-              </Button>
-            </Space>
-          ) : (
-            <Spin spinning={loadingMember}>
-              <Card>
-                {submitError && (
-                  <Alert
-                    type="error"
-                    showIcon
-                    message="Không thể lưu hồ sơ hội viên"
-                    description={submitError}
-                    closable
-                    onClose={() => setSubmitError('')}
-                    style={{ marginBottom: 16 }}
-                  />
+            )}
+            <Form key={isEditing ? 'edit' : 'new'} form={isEditing ? form : undefined} layout="vertical" disabled={loadingMember} onFinish={handleSubmit}>
+              <div className="member-form-grid">
+                {!isEditing && (
+                  <Form.Item
+                    label="Họ và tên"
+                    name="hoTen"
+                    rules={[
+                      { required: true, whitespace: true, message: 'Vui lòng nhập họ tên' },
+                      { max: 100, message: 'Họ tên không được vượt quá 100 ký tự' },
+                    ]}
+                  >
+                    <Input maxLength={100} />
+                  </Form.Item>
                 )}
-        {isEditing ? (
-          <Form form={form} layout="vertical" disabled={loadingMember} onFinish={handleSubmit}>
-            <Form.Item
-              label="Số điện thoại"
-              name="sdt"
-              rules={[
-                { required: true, message: 'Vui lòng nhập số điện thoại' },
-                { pattern: /^0\d{9}$/, message: 'Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0' },
-              ]}
-            >
-              <Input maxLength={10} />
-            </Form.Item>
-            <Form.Item
-              label="Email"
-              name="email"
-              rules={[
-                { type: 'email', message: 'Email không hợp lệ' },
-                { max: 100, message: 'Email không được vượt quá 100 ký tự' },
-              ]}
-            >
-              <Input maxLength={100} />
-            </Form.Item>
-            <Form.Item
-              label="Địa chỉ"
-              name="diaChi"
-              rules={[{ max: 255, message: 'Địa chỉ không được vượt quá 255 ký tự' }]}
-            >
-              <Input.TextArea rows={3} maxLength={255} showCount />
-            </Form.Item>
-            <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={submitting}>
-              Lưu thay đổi
-            </Button>
-          </Form>
-        ) : (
-          <Form layout="vertical" onFinish={handleSubmit}>
-            <Form.Item
-              label="Họ và tên"
-              name="hoTen"
-              rules={[
-                { required: true, whitespace: true, message: 'Vui lòng nhập họ tên' },
-                { max: 100, message: 'Họ tên không được vượt quá 100 ký tự' },
-              ]}
-            >
-              <Input maxLength={100} />
-            </Form.Item>
-            <Form.Item
-              label="Số điện thoại"
-              name="sdt"
-              rules={[
-                { required: true, message: 'Vui lòng nhập số điện thoại' },
-                { pattern: /^0\d{9}$/, message: 'Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0' },
-              ]}
-            >
-              <Input maxLength={10} inputMode="numeric" />
-            </Form.Item>
-            <Form.Item
-              label="CCCD"
-              name="cccd"
-              rules={[
-                { required: true, message: 'Vui lòng nhập CCCD' },
-                { pattern: /^\d{12}$/, message: 'CCCD phải gồm đúng 12 chữ số' },
-              ]}
-            >
-              <Input maxLength={12} inputMode="numeric" />
-            </Form.Item>
-            <Form.Item
-              label="Email"
-              name="email"
-              rules={[
-                { type: 'email', message: 'Email không hợp lệ' },
-                { max: 100, message: 'Email không được vượt quá 100 ký tự' },
-              ]}
-            >
-              <Input maxLength={100} />
-            </Form.Item>
-            <Form.Item
-              label="Giới tính"
-              name="gioiTinh"
-              rules={[{ required: true, message: 'Vui lòng chọn giới tính' }]}
-            >
-              <Select
-                options={[
-                  { value: 'Nam', label: 'Nam' },
-                  { value: 'Nữ', label: 'Nữ' },
-                  { value: 'Khác', label: 'Khác' },
-                ]}
-              />
-            </Form.Item>
-            <Form.Item
-              label="Ngày sinh"
-              name="ngaySinh"
-              rules={[
-                { required: true, message: 'Vui lòng chọn ngày sinh' },
-                {
-                  validator: (_, value) => isAtLeast12(value)
-                    ? Promise.resolve()
-                    : Promise.reject(new Error('Hội viên phải đủ 12 tuổi theo quy định hiện tại')),
-                },
-              ]}
-            >
-              <Input type="date" />
-            </Form.Item>
-            <Form.Item
-              label="Địa chỉ"
-              name="diaChi"
-              rules={[{ max: 255, message: 'Địa chỉ không được vượt quá 255 ký tự' }]}
-            >
-              <Input.TextArea rows={3} maxLength={255} showCount />
-            </Form.Item>
-            <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={submitting}>
-              Đăng ký hội viên
-            </Button>
-          </Form>
-        )}
+                {!isEditing && (
+                  <Form.Item
+                    label="CCCD"
+                    name="cccd"
+                    rules={[
+                      { required: true, message: 'Vui lòng nhập CCCD' },
+                      { pattern: /^\d{12}$/, message: 'CCCD phải gồm đúng 12 chữ số' },
+                    ]}
+                  >
+                    <Input maxLength={12} inputMode="numeric" />
+                  </Form.Item>
+                )}
+                {!isEditing && (
+                  <Form.Item
+                    label="Giới tính"
+                    name="gioiTinh"
+                    rules={[{ required: true, message: 'Vui lòng chọn giới tính' }]}
+                  >
+                    <Select
+                      options={[
+                        { value: 'Nam', label: 'Nam' },
+                        { value: 'Nữ', label: 'Nữ' },
+                        { value: 'Khác', label: 'Khác' },
+                      ]}
+                    />
+                  </Form.Item>
+                )}
+                {!isEditing && (
+                  <Form.Item
+                    label="Ngày sinh"
+                    name="ngaySinh"
+                    rules={[
+                      { required: true, message: 'Vui lòng chọn ngày sinh' },
+                      {
+                        validator: (_, value) => isAtLeast12(value)
+                          ? Promise.resolve()
+                          : Promise.reject(new Error('Hội viên phải đủ 12 tuổi theo quy định hiện tại')),
+                      },
+                    ]}
+                  >
+                    <Input type="date" />
+                  </Form.Item>
+                )}
+                <Form.Item
+                  label="Số điện thoại"
+                  name="sdt"
+                  rules={[
+                    { required: true, message: 'Vui lòng nhập số điện thoại' },
+                    { pattern: /^0\d{9}$/, message: 'Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0' },
+                  ]}
+                >
+                  <Input maxLength={10} inputMode="numeric" />
+                </Form.Item>
+                <Form.Item
+                  label="Email"
+                  name="email"
+                  rules={[
+                    { type: 'email', message: 'Email không hợp lệ' },
+                    { max: 100, message: 'Email không được vượt quá 100 ký tự' },
+                  ]}
+                >
+                  <Input maxLength={100} />
+                </Form.Item>
+                <Form.Item
+                  className="member-form-wide"
+                  label="Địa chỉ"
+                  name="diaChi"
+                  rules={[{ max: 255, message: 'Địa chỉ không được vượt quá 255 ký tự' }]}
+                >
+                  <Input.TextArea rows={3} maxLength={255} showCount />
+                </Form.Item>
+              </div>
+              <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={submitting}>
+                {isEditing ? 'Lưu thay đổi' : 'Đăng ký hội viên'}
+              </Button>
+            </Form>
           </Card>
         </Spin>
       )}

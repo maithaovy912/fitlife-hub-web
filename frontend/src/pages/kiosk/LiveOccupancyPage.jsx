@@ -64,13 +64,15 @@ export default function LiveOccupancyPage() {
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-        <Title level={3} style={{ margin: 0 }}>Giám sát khách đang có mặt</Title>
+        <div>
+          <Title level={3} style={{ margin: '0 0 4px' }}>Khách đang có mặt</Title>
+          <Text type="secondary">Chi nhánh <Text strong>{maCN || 'Chưa xác định'}</Text> · Tự cập nhật mỗi 15 giây</Text>
+        </div>
         <Button icon={<ReloadOutlined />} onClick={() => fetchOccupancy(maCN)} loading={loadingOccupancy}>
           Làm mới
         </Button>
       </div>
 
-      <Text type="secondary">Chi nhánh: <Text strong>{maCN || 'Chưa xác định'}</Text></Text>
       {loadError && <Alert type="error" showIcon message={loadError} />}
 
       <Spin spinning={loadingOccupancy}>
@@ -79,15 +81,16 @@ export default function LiveOccupancyPage() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 24, alignItems: 'center' }}>
               <div>
                 <Text type="secondary">Đang có mặt</Text>
-                <div style={{ fontSize: 72, lineHeight: 1, fontWeight: 800, color: overCapacity ? '#cf1322' : '#1677ff' }}>
+                <div style={{ fontSize: 54, lineHeight: 1.25, fontWeight: 650, color: overCapacity ? '#cf1322' : '#1677ff' }}>
                   {present}
                 </div>
               </div>
               <div>
                 <Text type="secondary">Sức chứa tối đa</Text>
-                <div style={{ fontSize: 72, lineHeight: 1, fontWeight: 800 }}>{capacity}</div>
+                <div style={{ fontSize: 54, lineHeight: 1.25, fontWeight: 650 }}>{capacity}</div>
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
+                <Text type="secondary">Tỷ lệ lấp đầy</Text>
                 <Progress
                   percent={ratio}
                   status={overCapacity ? 'exception' : nearlyFull ? 'active' : 'normal'}

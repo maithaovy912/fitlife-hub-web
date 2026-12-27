@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Button,
@@ -135,7 +135,9 @@ export default function PtSessionsPage() {
   const [reviewError, setReviewError] = useState(null);
   const [reviewForm] = Form.useForm();
 
+  const pendingRequest = useRef(0);
   const fetchPending = useCallback(async (pageOverride, sizeOverride) => {
+    const sequence = ++pendingRequest.current;
     setPendingLoading(true);
     try {
       const p = pageOverride ?? pendingPage;
@@ -153,17 +155,21 @@ export default function PtSessionsPage() {
       if (pendingFilters.denNgay) params.denNgay = pendingFilters.denNgay;
 
       const res = await api.get('/pt/bookings', { params });
+      if (sequence !== pendingRequest.current) return;
       setPendingItems(res.data?.items || []);
       setPendingTotal(res.data?.total || 0);
       if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
     } catch (err) {
+      if (sequence !== pendingRequest.current) return;
       message.error(err?.message || 'Không thể tải danh sách buổi PT chờ xác nhận');
     } finally {
-      setPendingLoading(false);
+      if (sequence === pendingRequest.current) setPendingLoading(false);
     }
   }, [isTrainer, pendingFilters, pendingPage, pendingSize, user?.maCN]);
 
+  const completedRequest = useRef(0);
   const fetchCompleted = useCallback(async (pageOverride, sizeOverride) => {
+    const sequence = ++completedRequest.current;
     setCompletedLoading(true);
     try {
       const p = pageOverride ?? completedPage;
@@ -182,13 +188,15 @@ export default function PtSessionsPage() {
       if (completedFilters.chuaDanhGia !== undefined) params.chuaDanhGia = completedFilters.chuaDanhGia;
 
       const res = await api.get('/pt/bookings', { params });
+      if (sequence !== completedRequest.current) return;
       setCompletedItems(res.data?.items || []);
       setCompletedTotal(res.data?.total || 0);
       if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
     } catch (err) {
+      if (sequence !== completedRequest.current) return;
       message.error(err?.message || 'Không thể tải danh sách buổi PT đã hoàn thành');
     } finally {
-      setCompletedLoading(false);
+      if (sequence === completedRequest.current) setCompletedLoading(false);
     }
   }, [completedFilters, completedPage, completedSize, isTrainer, user?.maCN]);
 
@@ -288,17 +296,17 @@ export default function PtSessionsPage() {
   // Cột bảng Tab 1: Chờ xác nhận hoàn thành (F19)
   const pendingColumns = [
     {
-      title: 'Mã LH',
+      title: 'Mã lịch',
       dataIndex: 'maLH',
       key: 'maLH',
-      width: 85,
+      width: 74,
       render: (v) => <Text strong>#{v}</Text>,
     },
     {
       title: 'Khung giờ buổi tập',
       dataIndex: 'ngayGioTap',
       key: 'ngayGioTap',
-      width: 195,
+      width: 155,
       render: (v) => (
         <Space size={4}>
           <ClockCircleOutlined style={{ color: '#1677ff' }} />
@@ -309,7 +317,7 @@ export default function PtSessionsPage() {
     {
       title: 'Hội viên',
       key: 'hoiVien',
-      width: 195,
+      width: 155,
       render: (_, r) => (
         <div>
           <Text strong>{r.tenHoiVien}</Text>
@@ -318,9 +326,9 @@ export default function PtSessionsPage() {
       ),
     },
     {
-      title: 'HLV & Chi nhánh',
+      title: 'HLV / Chi nhánh',
       key: 'hlv',
-      width: 185,
+      width: 146,
       render: (_, r) => (
         <div>
           <div>{r.tenHLV} ({r.maHLV})</div>
@@ -331,7 +339,7 @@ export default function PtSessionsPage() {
     {
       title: 'Gói PT & Buổi còn lại',
       key: 'goi',
-      width: 175,
+      width: 145,
       render: (_, r) => (
         <div>
           <Text code>{r.maHD}</Text> #{r.stt}
@@ -346,17 +354,17 @@ export default function PtSessionsPage() {
     {
       title: 'Điều kiện 60 phút',
       key: 'eligible',
-      width: 155,
+      width: 134,
       render: (_, r) => (
         isEligibleToComplete(r.ngayGioTap)
-          ? <Tag icon={<CheckCircleOutlined />} color="green">Đủ 60p · Sẵn sàng</Tag>
+          ? <Tag icon={<CheckCircleOutlined />} color="green">Đủ 60 phút</Tag>
           : <Tag icon={<ClockCircleOutlined />} color="orange">Chưa đủ 60 phút</Tag>
       ),
     },
     {
       title: 'Thao tác',
       key: 'action',
-      width: 165,
+      width: 125,
       fixed: 'right',
       render: (_, r) => {
         if (!canCompleteRow(r)) {
@@ -373,7 +381,7 @@ export default function PtSessionsPage() {
             description={
               eligible
                 ? 'Trạng thái sẽ chuyển sang Đã hoàn thành; số buổi PT còn lại giữ nguyên (không trừ lần hai).'
-                : 'Buổi tập chưa qua đủ 60 phút: SP08 sẽ từ chối (mã 50193). Vẫn gửi yêu cầu để kiểm tra?'
+                : 'Buổi tập chưa đủ 60 phút để xác nhận hoàn thành.'
             }
             okText="Xác nhận"
             cancelText="Đóng"
@@ -396,23 +404,23 @@ export default function PtSessionsPage() {
   // Cột bảng Tab 2: Đã hoàn thành & Đánh giá (F20)
   const completedColumns = [
     {
-      title: 'Mã LH',
+      title: 'Mã lịch',
       dataIndex: 'maLH',
       key: 'maLH',
-      width: 85,
+      width: 74,
       render: (v) => <Text strong>#{v}</Text>,
     },
     {
       title: 'Khung giờ buổi tập',
       dataIndex: 'ngayGioTap',
       key: 'ngayGioTap',
-      width: 190,
+      width: 153,
       render: (v) => formatSessionWindow(v),
     },
     {
       title: 'Hội viên',
       key: 'hoiVien',
-      width: 185,
+      width: 146,
       render: (_, r) => (
         <div>
           <Text strong>{r.tenHoiVien}</Text>
@@ -421,9 +429,9 @@ export default function PtSessionsPage() {
       ),
     },
     {
-      title: 'HLV & Chi nhánh',
+      title: 'HLV / Chi nhánh',
       key: 'hlv',
-      width: 180,
+      width: 150,
       render: (_, r) => (
         <div>
           <div>{r.tenHLV} ({r.maHLV})</div>
@@ -435,13 +443,13 @@ export default function PtSessionsPage() {
       title: 'Trạng thái',
       dataIndex: 'trangThai',
       key: 'trangThai',
-      width: 130,
+      width: 112,
       render: (status) => <Tag color={STATUS_COLOR[status] || 'default'}>{status}</Tag>,
     },
     {
       title: 'Đánh giá HLV (1–5 sao)',
       key: 'rating',
-      width: 260,
+      width: 210,
       render: (_, r) => {
         if (r.diemDanhGia === null || r.diemDanhGia === undefined) {
           return <Tag color="default">Chưa đánh giá</Tag>;
@@ -470,13 +478,13 @@ export default function PtSessionsPage() {
     {
       title: 'Thao tác',
       key: 'action',
-      width: 145,
+      width: 125,
       fixed: 'right',
       render: (_, r) => {
         const isRated = r.diemDanhGia !== null && r.diemDanhGia !== undefined;
         if (isRated) {
           return (
-            <Tooltip title="Mỗi buổi PT chỉ được đánh giá tối đa một lần (RB-LH-07)">
+            <Tooltip title="Mỗi buổi PT chỉ được đánh giá tối đa một lần">
               <Button size="small" disabled icon={<StarFilled />}>
                 Đã đánh giá
               </Button>
@@ -509,23 +517,14 @@ export default function PtSessionsPage() {
       {/* Header */}
       <Row justify="space-between" align="middle" gutter={[12, 12]} style={{ marginBottom: 16 }}>
         <Col>
-          <Space align="center">
-            <CheckCircleOutlined style={{ fontSize: 22, color: '#52c41a' }} />
-            <div>
-              <Title level={4} style={{ margin: 0 }}>
-                Xác nhận và đánh giá buổi PT
-              </Title>
-              <Text type="secondary">
-                Xác nhận sau khi tập đủ 60 phút. Mỗi buổi chỉ được đánh giá một lần, từ 1 đến 5 sao.
-              </Text>
-            </div>
-          </Space>
+          <Title level={3} style={{ margin: '0 0 4px' }}>Buổi tập & Đánh giá</Title>
+          <Text type="secondary">Xác nhận sau 60 phút tập. Mỗi buổi đã hoàn thành được đánh giá một lần.</Text>
         </Col>
         <Col>
           <Space wrap>
             {lastLatencyMs !== null && (
-              <Tag icon={<ThunderboltOutlined />} color="purple">
-                API: {lastLatencyMs} ms
+              <Tag icon={<ThunderboltOutlined />} color="default">
+                Phản hồi {lastLatencyMs} ms
               </Tag>
             )}
             <Button
@@ -543,7 +542,7 @@ export default function PtSessionsPage() {
         <Col xs={12} sm={6}>
           <Card size="small">
             <Statistic
-              title="Lịch 'Đã đặt' chờ xác nhận"
+              title="Buổi chờ xác nhận"
               value={pendingTotal}
               valueStyle={{ fontSize: 20, color: '#1677ff' }}
             />
@@ -552,7 +551,7 @@ export default function PtSessionsPage() {
         <Col xs={12} sm={6}>
           <Card size="small">
             <Statistic
-              title="Đủ 60p trên trang hiện tại"
+              title="Đủ 60 phút trên trang"
               value={readyToCompleteCount}
               valueStyle={{ fontSize: 20, color: '#389e0d' }}
             />
@@ -561,7 +560,7 @@ export default function PtSessionsPage() {
         <Col xs={12} sm={6}>
           <Card size="small">
             <Statistic
-              title="Buổi 'Đã hoàn thành'"
+              title="Buổi đã hoàn thành"
               value={completedTotal}
               valueStyle={{ fontSize: 20 }}
             />
@@ -585,7 +584,7 @@ export default function PtSessionsPage() {
         items={[
           {
             key: 'pending',
-            label: `Chờ xác nhận hoàn thành (${pendingTotal})`,
+            label: `Chờ xác nhận (${pendingTotal})`,
             children: (
               <div>
                 <Card size="small" style={{ marginBottom: 12 }}>
@@ -593,7 +592,7 @@ export default function PtSessionsPage() {
                     <Col xs={24} sm={6} md={4}>
                       <Text type="secondary" style={{ fontSize: 12 }}>Mã hội viên</Text>
                       <Input
-                        placeholder="VD: HV_TESTPT2"
+                        placeholder="Nhập mã hội viên"
                         value={pendingFilters.maHV}
                         onChange={(e) => setPendingFilters((f) => ({ ...f, maHV: e.target.value }))}
                       />
@@ -602,7 +601,7 @@ export default function PtSessionsPage() {
                       <Col xs={24} sm={6} md={4}>
                         <Text type="secondary" style={{ fontSize: 12 }}>Mã HLV</Text>
                         <Input
-                          placeholder="VD: NV0021"
+                          placeholder="Nhập mã HLV"
                           value={pendingFilters.maHLV}
                           onChange={(e) => setPendingFilters((f) => ({ ...f, maHLV: e.target.value }))}
                         />
@@ -663,13 +662,14 @@ export default function PtSessionsPage() {
                   loading={pendingLoading}
                   columns={pendingColumns}
                   dataSource={pendingItems}
-                  scroll={{ x: 1140 }}
+                  scroll={{ x: 1060 }}
                   locale={{ emptyText: <Empty description="Không có buổi tập PT nào đang chờ xác nhận" /> }}
                   pagination={{
                     current: pendingPage,
                     pageSize: pendingSize,
                     total: pendingTotal,
                     showSizeChanger: true,
+                    locale: { items_per_page: '/ trang' },
                     showTotal: (t) => `Tổng ${t} buổi chờ xác nhận`,
                     onChange: (p, s) => {
                       setPendingPage(p);
@@ -682,7 +682,7 @@ export default function PtSessionsPage() {
           },
           {
             key: 'completed',
-            label: `Đã hoàn thành & Đánh giá (${completedTotal})`,
+            label: `Đã hoàn thành (${completedTotal})`,
             children: (
               <div>
                 <Card size="small" style={{ marginBottom: 12 }}>
@@ -690,7 +690,7 @@ export default function PtSessionsPage() {
                     <Col xs={24} sm={6} md={4}>
                       <Text type="secondary" style={{ fontSize: 12 }}>Mã hội viên</Text>
                       <Input
-                        placeholder="VD: HV_TESTPT2"
+                        placeholder="Nhập mã hội viên"
                         value={completedFilters.maHV}
                         onChange={(e) => setCompletedFilters((f) => ({ ...f, maHV: e.target.value }))}
                       />
@@ -699,7 +699,7 @@ export default function PtSessionsPage() {
                       <Col xs={24} sm={6} md={4}>
                         <Text type="secondary" style={{ fontSize: 12 }}>Mã HLV</Text>
                         <Input
-                          placeholder="VD: NV0021"
+                          placeholder="Nhập mã HLV"
                           value={completedFilters.maHLV}
                           onChange={(e) => setCompletedFilters((f) => ({ ...f, maHLV: e.target.value }))}
                         />
@@ -774,13 +774,14 @@ export default function PtSessionsPage() {
                   loading={completedLoading}
                   columns={completedColumns}
                   dataSource={completedItems}
-                  scroll={{ x: 1180 }}
+                  scroll={{ x: 1060 }}
                   locale={{ emptyText: <Empty description="Chưa có buổi tập PT nào đã hoàn thành theo bộ lọc" /> }}
                   pagination={{
                     current: completedPage,
                     pageSize: completedSize,
                     total: completedTotal,
                     showSizeChanger: true,
+                    locale: { items_per_page: '/ trang' },
                     showTotal: (t) => `Tổng ${t} buổi đã hoàn thành`,
                     onChange: (p, s) => {
                       setCompletedPage(p);

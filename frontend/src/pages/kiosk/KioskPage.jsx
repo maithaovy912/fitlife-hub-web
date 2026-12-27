@@ -112,12 +112,12 @@ export default function KioskPage() {
       const allowed = response?.success === true &&
         (response.data?.ketQua === undefined || response.data.ketQua === 1);
       showResult({
-        success: allowed, mode, data: response?.data,
+        success: allowed, mode, memberCode, data: response?.data,
         message: response?.message || 'Không xác nhận được quyền qua cổng.',
       });
     } catch (error) {
       setLatencyMs(error?.latencyMs ?? null);
-      showResult({ success: false, mode, message: errorMessage(error, 'Không thể gửi yêu cầu.') });
+      showResult({ success: false, mode, memberCode, message: errorMessage(error, 'Không thể gửi yêu cầu.') });
     } finally {
       setMaHV('');
       setSubmitting(false);
@@ -135,7 +135,7 @@ export default function KioskPage() {
       <div style={{ maxWidth: 980, margin: '0 auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, alignItems: 'center', marginBottom: 24 }}>
           <Link to="/dashboard" style={{ color: '#bcdcff' }}>← Về tổng quan</Link>
-          <Title level={2} style={{ color: '#fff', margin: 0 }}>FITLIFE KIOSK</Title>
+          <Title level={2} style={{ color: '#fff', margin: 0 }}>Kiosk vào/ra</Title>
           <Tag color={latencyColor} style={{ fontSize: 14, padding: '6px 10px' }}>
             Thời gian phản hồi: {latencyMs == null ? '—' : latencyMs + ' ms'}
           </Tag>
@@ -153,7 +153,7 @@ export default function KioskPage() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 16 }}>
           <div>
-            <Text style={{ color: '#d0d5dd', display: 'block', marginBottom: 6 }}>Cửa</Text>
+            <Text style={{ color: '#d0d5dd', display: 'block', marginBottom: 6 }}>Cổng · {maCN}</Text>
             <Spin spinning={loadingGates}>
               <Select
                 style={{ width: '100%' }}
@@ -173,8 +173,8 @@ export default function KioskPage() {
               size="large"
               value={mode}
               options={[
-                { value: 'Vào', icon: <LoginOutlined /> },
-                { value: 'Ra', icon: <LogoutOutlined /> },
+                { value: 'Vào', label: 'Vào', icon: <LoginOutlined /> },
+                { value: 'Ra', label: 'Ra', icon: <LogoutOutlined /> },
               ]}
               disabled={submitting}
               onChange={value => { clearResult(); setMode(value); }}
@@ -203,7 +203,7 @@ export default function KioskPage() {
             disabled={submitting}
           />
           <Button type="primary" size="large" loading={submitting} disabled={loadingGates || !gate || submitting} onClick={submit} style={{ height: 72, minWidth: 130 }}>
-            Gửi
+            Xác nhận {mode.toLowerCase()}
           </Button>
         </div>
 
@@ -211,7 +211,7 @@ export default function KioskPage() {
           <Spin /> Đang kiểm tra hội viên…
         </div>}
         {result && (
-          <div style={{
+          <div role="status" style={{
             minHeight: 230, display: 'flex', flexDirection: 'column',
             justifyContent: 'center', alignItems: 'center', textAlign: 'center',
             borderRadius: 16, background: result.success ? '#067647' : '#b42318',
@@ -220,6 +220,7 @@ export default function KioskPage() {
             <div style={{ fontSize: 38, fontWeight: 800 }}>
               {result.success ? 'MỞ CỔNG' : 'TỪ CHỐI'}
             </div>
+            <Text style={{ color: '#fff', fontSize: 18 }}>{result.memberCode} · {result.mode} · {gate}</Text>
             {result.success ? (
               <>
                 <Text style={{ color: '#fff', fontSize: 28, marginTop: 12 }}>

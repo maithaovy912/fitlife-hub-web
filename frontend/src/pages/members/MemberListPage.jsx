@@ -12,6 +12,7 @@ import {
   Typography,
 } from 'antd';
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import './MemberPages.css';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { ACCESS, hasAnyRole } from '../../constants/roles';
@@ -80,24 +81,24 @@ export default function MemberListPage() {
       title: 'Mã hội viên',
       dataIndex: 'maHV',
       key: 'maHV',
-      width: 140,
+      width: 128,
       render: (value) => <Text strong>{value}</Text>,
     },
     { title: 'Họ và tên', dataIndex: 'hoTen', key: 'hoTen' },
-    { title: 'Số điện thoại', dataIndex: 'sdt', key: 'sdt', width: 150 },
-    { title: 'CCCD', dataIndex: 'cccd', key: 'cccd', width: 150 },
+    { title: 'Số điện thoại', dataIndex: 'sdt', key: 'sdt', width: 132 },
+    { title: 'CCCD', dataIndex: 'cccd', key: 'cccd', width: 132 },
     {
       title: 'Hạng',
       dataIndex: 'tenHang',
       key: 'tenHang',
-      width: 120,
+      width: 96,
       render: (value) => <Tag color="blue">{value || '—'}</Tag>,
     },
-    { title: 'Điểm Loyalty', dataIndex: 'diemLoyalty', key: 'diemLoyalty', width: 130 },
+    { title: 'Điểm thưởng', dataIndex: 'diemLoyalty', key: 'diemLoyalty', width: 128, align: 'right' },
     {
       title: '',
       key: 'actions',
-      width: 120,
+      width: 96,
       render: (_, record) => (
         <Button type="link" onClick={() => navigate(`/members/${encodeURIComponent(record.maHV)}`)}>
           Chi tiết
@@ -108,7 +109,7 @@ export default function MemberListPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ display: 'flex' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
+      <div className="member-page-heading">
         <div>
           <Title level={3} style={{ marginBottom: 4 }}>Hội viên</Title>
           <Text type="secondary">Tìm theo mã hội viên, họ tên, số điện thoại hoặc CCCD.</Text>
@@ -125,11 +126,12 @@ export default function MemberListPage() {
           <Input
             allowClear
             value={query}
-            placeholder="Nhập mã hội viên, họ tên, số điện thoại hoặc CCCD"
+            aria-label="Từ khóa tìm hội viên"
+            placeholder="Nhập từ khóa"
             onChange={(event) => setQuery(event.target.value)}
             onPressEnter={handleSearch}
           />
-          <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
+          <Button icon={<SearchOutlined />} onClick={handleSearch}>
             Tìm kiếm
           </Button>
         </Space.Compact>
@@ -148,12 +150,13 @@ export default function MemberListPage() {
             columns={columns}
             dataSource={items}
             loading={loading}
-            scroll={{ x: 900 }}
+            scroll={{ x: 840 }}
             pagination={{
               current: page,
               pageSize: size,
               total,
               showSizeChanger: true,
+              locale: { items_per_page: '/ trang' },
               pageSizeOptions: [10, 20, 50, 100],
               showTotal: (count) => `${count} hội viên`,
               onChange: (nextPage, nextSize) => {

@@ -1009,11 +1009,11 @@ export default function OperationsReportPage() {
   ];
 
   return (
-    <Card>
+    <section>
       <Space direction="vertical" size="small" style={{ width: '100%', marginBottom: 16 }}>
         <Space align="center">
-          <Title level={4} style={{ margin: 0 }}>
-            Báo cáo Doanh thu &amp; Tỷ lệ Lấp đầy
+          <Title level={3} style={{ margin: 0 }}>
+            Báo cáo vận hành
           </Title>
         </Space>
         <Text type="secondary">
@@ -1022,6 +1022,6 @@ export default function OperationsReportPage() {
       </Space>
 
       <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />
-    </Card>
+    </section>
   );
 }

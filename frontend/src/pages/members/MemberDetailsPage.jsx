@@ -13,6 +13,7 @@ import {
   Typography,
 } from 'antd';
 import { ArrowLeftOutlined, EditOutlined } from '@ant-design/icons';
+import './MemberPages.css';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { ACCESS, hasAnyRole } from '../../constants/roles';
@@ -21,7 +22,7 @@ const { Title, Text } = Typography;
 const numberFormat = new Intl.NumberFormat('vi-VN');
 
 function displayDate(value) {
-  return value ? String(value).slice(0, 10) : '—';
+  return value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 }
 
 function displayAmount(value) {
@@ -94,7 +95,7 @@ export default function MemberDetailsPage() {
       title: 'Trạng thái',
       dataIndex: 'trangThai',
       key: 'trangThai',
-      render: (value) => <Tag color={value === 'Đang hiệu lực' ? 'green' : 'default'}>{value || '—'}</Tag>,
+      render: (value) => <Tag color={value === 'Đang hiệu lực' ? 'green' : value === 'Hết hạn' ? 'orange' : 'default'}>{value || '—'}</Tag>,
     },
   ];
 
@@ -104,14 +105,20 @@ export default function MemberDetailsPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ display: 'flex' }}>
-      <Space wrap>
-        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/members')}>Danh sách hội viên</Button>
-        {member && canWrite && (
-          <Button icon={<EditOutlined />} onClick={() => navigate(`/members/${encodeURIComponent(member.maHV)}/edit`)}>
-            Cập nhật hồ sơ
-          </Button>
-        )}
-      </Space>
+      <div className="member-page-heading">
+        <div>
+          <Title level={3} style={{ marginBottom: 4 }}>{member?.hoTen || 'Hồ sơ hội viên'}</Title>
+          <Text type="secondary">Mã hội viên <Text strong>{id}</Text></Text>
+        </div>
+        <Space wrap>
+          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/members')}>Danh sách hội viên</Button>
+          {member && canWrite && (
+            <Button type="primary" icon={<EditOutlined />} onClick={() => navigate(`/members/${encodeURIComponent(member.maHV)}/edit`)}>
+              Cập nhật hồ sơ
+            </Button>
+          )}
+        </Space>
+      </div>
 
       {error ? (
         <Alert
@@ -122,13 +129,8 @@ export default function MemberDetailsPage() {
         />
       ) : member ? (
         <>
-          <div>
-            <Title level={3} style={{ marginBottom: 4 }}>{member.hoTen || 'Hồ sơ hội viên'}</Title>
-            <Text type="secondary">{member.maHV}</Text>
-          </div>
-
           <Card title="Thông tin hồ sơ">
-            <Descriptions bordered column={{ xs: 1, sm: 2, lg: 3 }}>
+            <Descriptions size="small" bordered column={{ xs: 1, sm: 2, lg: 3 }}>
               <Descriptions.Item label="Số điện thoại">{member.sdt || '—'}</Descriptions.Item>
               <Descriptions.Item label="Email">{member.email || '—'}</Descriptions.Item>
               <Descriptions.Item label="CCCD">{member.cccd || '—'}</Descriptions.Item>
@@ -139,7 +141,7 @@ export default function MemberDetailsPage() {
               <Descriptions.Item label="Hạng hội viên">
                 <Tag color="blue">{member.tenHang || '—'}</Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="Điểm Loyalty">{member.diemLoyalty ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="Điểm thưởng">{member.diemLoyalty ?? '—'}</Descriptions.Item>
               <Descriptions.Item label="Chi tiêu 12 tháng">
                 {displayAmount(member.tongChiTieu12T)}
               </Descriptions.Item>
