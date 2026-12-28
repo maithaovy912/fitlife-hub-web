@@ -797,15 +797,20 @@ BEGIN
         IF @LoaiVao IN (N'Gym', N'Yoga', N'GroupX')
         BEGIN
             -- Gói Gym / Yoga / GroupX đúng loại, còn hiệu lực hôm nay
-            SELECT TOP 1 @MaHD = dkg.MaHD, @STT = dkg.STT
-            FROM   HOA_DON hd
-            JOIN   DANG_KY_GOI dkg ON dkg.MaHD = hd.MaHD
-            JOIN   GOI_DICH_VU g   ON g.MaGoi  = dkg.MaGoi
-            WHERE  hd.MaHV = @MaHV
-              AND  g.LoaiGoi = @LoaiVao
-              AND  dkg.TrangThai = N'Đang hiệu lực'
-              AND  @Today BETWEEN dkg.NgayBatDau AND dkg.NgayHetHan
-            ORDER BY dkg.NgayHetHan;
+            -- MIN giữ thứ tự ưu tiên hết hạn sớm mà không cần sort cấp bộ nhớ.
+            ;WITH GoiHopLe AS (
+                SELECT dkg.MaHD, dkg.STT, dkg.NgayHetHan
+                FROM HOA_DON hd
+                JOIN DANG_KY_GOI dkg ON dkg.MaHD = hd.MaHD
+                JOIN GOI_DICH_VU g ON g.MaGoi = dkg.MaGoi
+                WHERE hd.MaHV = @MaHV
+                  AND g.LoaiGoi = @LoaiVao
+                  AND dkg.TrangThai = N'Đang hiệu lực'
+                  AND @Today BETWEEN dkg.NgayBatDau AND dkg.NgayHetHan
+            )
+            SELECT TOP (1) @MaHD = MaHD, @STT = STT
+            FROM GoiHopLe
+            WHERE NgayHetHan = (SELECT MIN(NgayHetHan) FROM GoiHopLe);
 
             IF @MaHD IS NULL
             BEGIN
