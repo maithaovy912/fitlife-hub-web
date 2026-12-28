@@ -1,8 +1,8 @@
+import { formatVnd, formatDateTime, formatDate } from '../../utils/displayFormat';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Alert,
-  Badge,
   Button,
   Card,
   Col,
@@ -39,27 +39,8 @@ import { ROLE } from '../../constants/roles';
 
 const { Title, Text } = Typography;
 
-const currencyFmt = new Intl.NumberFormat('vi-VN', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
-
-function formatVnd(val) {
-  const num = Number(val);
-  return Number.isFinite(num) ? `${currencyFmt.format(num)} ₫` : '—';
-}
-
 function roundVnd2(val) {
   return Math.round((Number(val) + Number.EPSILON) * 100) / 100;
-}
-
-function formatDateTime(isoStr) {
-  if (!isoStr) return '—';
-  const clean = String(isoStr).replace('Z', '').replace('T', ' ').slice(0, 19);
-  const [d, t] = clean.split(' ');
-  if (!d) return clean;
-  const [y, m, day] = d.split('-');
-  return t ? `${day}/${m}/${y} ${t}` : `${day}/${m}/${y}`;
 }
 
 export default function PosPage() {
@@ -69,7 +50,6 @@ export default function PosPage() {
 
   const [lastLatencyMs, setLastLatencyMs] = useState(null);
 
-  // ---------- Danh mục POS (Sản phẩm tồn kho CN + Gói dịch vụ) ----------
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState('');
   const [products, setProducts] = useState([]);
@@ -79,18 +59,15 @@ export default function PosPage() {
   const [packageType, setPackageType] = useState(undefined);
   const [catalogTab, setCatalogTab] = useState('products');
 
-  // ---------- Hội viên ----------
   const [memberKeyword, setMemberKeyword] = useState('');
   const [memberOptions, setMemberOptions] = useState([]);
   const [memberSearching, setMemberSearching] = useState(false);
   const [selectedMember, setSelectedMember] = useState(null);
 
-  // ---------- Giỏ hàng & Giảm giá ----------
-  const [cartProducts, setCartProducts] = useState([]); // { maSP, tenSP, giaBan, soLuong, soLuongTon }
-  const [cartPackages, setCartPackages] = useState([]); // { maGoi, tenGoi, loaiGoi, gia, soLuong }
-  const [discountPercent, setDiscountPercent] = useState(0); // 0..100 (vd 12.34 -> 0.1234)
+  const [cartProducts, setCartProducts] = useState([]);
+  const [cartPackages, setCartPackages] = useState([]);
+  const [discountPercent, setDiscountPercent] = useState(0);
 
-  // ---------- Hóa đơn chờ thanh toán (phân trang server theo total) ----------
   const [pendingInvoices, setPendingInvoices] = useState([]);
   const [pendingTotal, setPendingTotal] = useState(0);
   const [pendingPage, setPendingPage] = useState(1);
@@ -100,7 +77,6 @@ export default function PosPage() {
   const [pendingSearch, setPendingSearch] = useState({ maHD: '', sdt: '' });
   const [appliedPendingSearch, setAppliedPendingSearch] = useState({ maHD: '', sdt: '' });
 
-  // ---------- Trạng thái lập & thanh toán hóa đơn ----------
   const [activeInvoice, setActiveInvoice] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('Tiền mặt');
   const [paymentResult, setPaymentResult] = useState(null);
@@ -428,7 +404,7 @@ export default function PosPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <Space align="center" wrap>
-            <Title level={3} style={{ margin: 0 }}>Bán hàng POS</Title>
+            <Title className="page-title" level={1} style={{ margin: 0 }}>Bán hàng POS</Title>
             {user?.maCN && <Tag color="blue">Chi nhánh {user.maCN}</Tag>}
             {lastLatencyMs !== null && (
               <Tag icon={<ThunderboltOutlined />}>
@@ -455,7 +431,6 @@ export default function PosPage() {
       {catalogError && <Alert type="error" showIcon message={catalogError} />}
 
       <Row gutter={[16, 16]}>
-        {/* CỘT TRÁI: CHỌN HỘI VIÊN + DANH MỤC SẢN PHẨM / GÓI */}
         <Col xs={24} lg={14}>
           <Space direction="vertical" size="middle" style={{ display: 'flex' }}>
             <Card
@@ -506,7 +481,7 @@ export default function PosPage() {
                   <Descriptions size="small" bordered column={{ xs: 1, sm: 3 }}>
                     <Descriptions.Item label="Hội viên">{selectedMember.hoTen}</Descriptions.Item>
                     <Descriptions.Item label="Hạng">{selectedMember.tenHang}</Descriptions.Item>
-                    <Descriptions.Item label="Điểm thưởng">{selectedMember.diemLoyalty}</Descriptions.Item>
+                    <Descriptions.Item label="Điểm thưởng"><strong className="numeric-value">{selectedMember.diemLoyalty}</strong></Descriptions.Item>
                   </Descriptions>
                 )}
               </Space>
@@ -562,11 +537,11 @@ export default function PosPage() {
                               render: (v, r) => (
                                 <div>
                                   <Text strong>{v}</Text>
-                                  <div><Text type="secondary" style={{ fontSize: 12 }}>{r.loaiSP}</Text></div>
+                                  <div><Text type="secondary" style={{ fontSize: 13 }}>{r.loaiSP}</Text></div>
                                 </div>
                               ),
                             },
-                            { title: 'Giá', dataIndex: 'giaBan', width: 115, align: 'right', render: (v) => formatVnd(v) },
+                            { title: 'Giá', dataIndex: 'giaBan', className: 'numeric-value', width: 115, align: 'right', render: formatVnd },
                             {
                               title: 'Tồn',
                               dataIndex: 'soLuongTon',
@@ -641,7 +616,7 @@ export default function PosPage() {
                                 <div>
                                   <Text strong>{v}</Text>
                                   <div>
-                                    <Text type="secondary" style={{ fontSize: 12 }}>
+                                    <Text type="secondary" style={{ fontSize: 13 }}>
                                       {r.loaiGoi}
                                       {r.thoiHan ? ` · ${r.thoiHan} tháng` : ' · Trong ngày'}
                                       {r.soBuoiPT ? ` · ${r.soBuoiPT} buổi PT` : ''}
@@ -650,7 +625,7 @@ export default function PosPage() {
                                 </div>
                               ),
                             },
-                            { title: 'Giá', dataIndex: 'gia', width: 120, align: 'right', render: (v) => formatVnd(v) },
+                            { title: 'Giá', dataIndex: 'gia', className: 'numeric-value', width: 120, align: 'right', render: formatVnd },
                             {
                               title: '',
                               key: 'add',
@@ -674,11 +649,7 @@ export default function PosPage() {
                   },
                   {
                     key: 'pending',
-                    label: (
-                      <Badge count={pendingTotal} overflowCount={9999} offset={[8, 0]} size="small">
-                        <span>Hóa đơn chờ thanh toán</span>
-                      </Badge>
-                    ),
+                    label: `Hóa đơn chờ thanh toán (${pendingTotal})`,
                     children: (
                       <Space direction="vertical" size="small" style={{ display: 'flex' }}>
                         <Space wrap>
@@ -730,9 +701,9 @@ export default function PosPage() {
                           locale={{ emptyText: <Empty description="Không có hóa đơn chờ thanh toán tại chi nhánh" /> }}
                           columns={[
                             { title: 'Mã HĐ', dataIndex: 'maHD', width: 145, render: (v) => <Text strong>{v}</Text> },
-                            { title: 'Ngày lập', dataIndex: 'ngayLap', width: 145, render: (v) => formatDateTime(v) },
+                            { title: 'Ngày lập', dataIndex: 'ngayLap', width: 145, render: formatDateTime },
                             { title: 'Hội viên', dataIndex: 'hoTen', render: (v, r) => `${v} (${r.maHV})` },
-                            { title: 'Tổng tiền', dataIndex: 'tongThanhToan', align: 'right', render: (v) => formatVnd(v) },
+                            { title: 'Tổng tiền', dataIndex: 'tongThanhToan', className: 'numeric-value', align: 'right', render: formatVnd },
                             {
                               title: '',
                               key: 'pick',
@@ -754,7 +725,6 @@ export default function PosPage() {
           </Space>
         </Col>
 
-        {/* CỘT PHẢI: GIỎ HÀNG, TÍNH TIỀN, LẬP HÓA ĐƠN & THANH TOÁN */}
         <Col xs={24} lg={10}>
           <Card
             size="small"
@@ -780,7 +750,7 @@ export default function PosPage() {
                     {paymentResult.tenHang && <Tag color="blue" style={{ marginLeft: 8 }}>{paymentResult.tenHang}</Tag>}
                   </Descriptions.Item>
                   <Descriptions.Item label="Chi tiêu 12 tháng">
-                    {formatVnd(paymentResult.tongChiTieu12T)}
+                    <strong className="numeric-value">{formatVnd(paymentResult.tongChiTieu12T)}</strong>
                   </Descriptions.Item>
                   {paymentResult.tonKho?.length > 0 && (
                     <Descriptions.Item label="Tồn kho còn lại sau trừ">
@@ -799,7 +769,7 @@ export default function PosPage() {
                         {paymentResult.goi.map((g) => (
                           <div key={g.stt}>
                             <Tag color="green">{g.maGoi}</Tag>
-                            <Text strong>{g.tenGoi}</Text> ({g.trangThai} · {g.ngayBatDau} → {g.ngayHetHan}
+                            <Text strong>{g.tenGoi}</Text> ({g.trangThai} · {formatDate(g.ngayBatDau)} → {formatDate(g.ngayHetHan)}
                             {g.soBuoiPTConLai !== null && g.soBuoiPTConLai !== undefined
                               ? ` · ${g.soBuoiPTConLai} buổi PT`
                               : ''})
@@ -834,9 +804,9 @@ export default function PosPage() {
                 <Descriptions size="small" bordered column={2}>
                   <Descriptions.Item label="Mã hóa đơn">{activeInvoice.maHD}</Descriptions.Item>
                   <Descriptions.Item label="Chi nhánh">{activeInvoice.maCN}</Descriptions.Item>
-                  <Descriptions.Item label="Giảm giá">{`${roundVnd2(activeInvoice.tyLeGiamGia * 100)}%`}</Descriptions.Item>
+                  <Descriptions.Item label="Giảm giá"><strong className="numeric-value">{`${roundVnd2(activeInvoice.tyLeGiamGia * 100)}%`}</strong></Descriptions.Item>
                   <Descriptions.Item label="Tổng thanh toán">
-                    <Text strong style={{ color: '#cf1322', fontSize: 16 }}>
+                    <Text strong className="invoice-amount" style={{ color: '#cf1322', fontSize: 16 }}>
                       {formatVnd(activeInvoice.tongThanhToan)}
                     </Text>
                   </Descriptions.Item>
@@ -847,11 +817,13 @@ export default function PosPage() {
                     size="small"
                     rowKey="maSP"
                     pagination={false}
+                    className="invoice-lines"
+                    scroll={{ x: 'max-content' }}
                     dataSource={activeInvoice.chiTietSanPham}
                     columns={[
                       { title: 'Sản phẩm', dataIndex: 'tenSP' },
-                      { title: 'SL', dataIndex: 'soLuong', width: 55, align: 'center' },
-                      { title: 'Thành tiền', dataIndex: 'thanhTien', width: 115, align: 'right', render: (v) => formatVnd(v) },
+                      { title: 'SL', dataIndex: 'soLuong', className: 'numeric-value', width: 55, align: 'center' },
+                      { title: 'Thành tiền', dataIndex: 'thanhTien', className: 'numeric-value', width: 115, align: 'right', render: formatVnd },
                     ]}
                   />
                 )}
@@ -861,11 +833,13 @@ export default function PosPage() {
                     size="small"
                     rowKey="stt"
                     pagination={false}
+                    className="invoice-lines"
+                    scroll={{ x: 'max-content' }}
                     dataSource={activeInvoice.chiTietGoi}
                     columns={[
                       { title: 'STT', dataIndex: 'stt', width: 50 },
                       { title: 'Gói', dataIndex: 'tenGoi' },
-                      { title: 'Giá', dataIndex: 'donGia', width: 115, align: 'right', render: (v) => formatVnd(v) },
+                      { title: 'Giá', dataIndex: 'donGia', className: 'numeric-value', width: 115, align: 'right', render: formatVnd },
                     ]}
                   />
                 )}
@@ -911,6 +885,8 @@ export default function PosPage() {
                         size="small"
                         rowKey="maSP"
                         pagination={false}
+                        className="invoice-lines"
+                        scroll={{ x: 430 }}
                         dataSource={cartProducts}
                         columns={[
                           { title: 'Sản phẩm', dataIndex: 'tenSP', render: (v, r) => `${r.maSP} · ${v}` },
@@ -935,7 +911,8 @@ export default function PosPage() {
                           {
                             title: 'Tiền',
                             key: 'total',
-                            width: 105,
+                            className: 'numeric-value',
+                            width: 135,
                             align: 'right',
                             render: (_, r) => formatVnd(r.giaBan * r.soLuong),
                           },
@@ -962,6 +939,8 @@ export default function PosPage() {
                         size="small"
                         rowKey="maGoi"
                         pagination={false}
+                        className="invoice-lines"
+                        scroll={{ x: 430 }}
                         dataSource={cartPackages}
                         columns={[
                           { title: 'Gói dịch vụ', dataIndex: 'tenGoi', render: (v, r) => `${r.maGoi} · ${v}` },
@@ -986,7 +965,8 @@ export default function PosPage() {
                           {
                             title: 'Tiền',
                             key: 'total',
-                            width: 105,
+                            className: 'numeric-value',
+                            width: 135,
                             align: 'right',
                             render: (_, r) => formatVnd(r.gia * r.soLuong),
                           },
@@ -1031,9 +1011,9 @@ export default function PosPage() {
                 </Row>
 
                 <Descriptions size="small" bordered column={1}>
-                  <Descriptions.Item label="Tạm tính">{formatVnd(tamTinh)}</Descriptions.Item>
-                  <Descriptions.Item label={`Giảm giá (${currencyFmt.format(normalizedRatio * 100)}%)`}>
-                    {formatVnd(roundVnd2(tamTinh - tongDuKien))}
+                  <Descriptions.Item label="Tạm tính"><strong className="numeric-value">{formatVnd(tamTinh)}</strong></Descriptions.Item>
+                  <Descriptions.Item label={`Giảm giá (${(normalizedRatio * 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%)`}>
+                    <strong className="numeric-value">{formatVnd(roundVnd2(tamTinh - tongDuKien))}</strong>
                   </Descriptions.Item>
                   <Descriptions.Item label="Tổng dự kiến">
                     <Text strong style={{ color: '#cf1322', fontSize: 16 }}>

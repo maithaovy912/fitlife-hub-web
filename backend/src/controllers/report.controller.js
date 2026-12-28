@@ -112,8 +112,6 @@ function parseTopN(rawTopN) {
   return { value: num };
 }
 
-// Danh sách chi nhánh cho bộ lọc báo cáo (SCR-71, SCR-72)
-// GET /api/reports/branches
 async function listReportBranches(req, res, next) {
   try {
     const { chucVu } = req.user || {};
@@ -142,8 +140,6 @@ async function listReportBranches(req, res, next) {
   }
 }
 
-// F30: Báo cáo doanh thu chi nhánh theo kỳ và theo hình thức thanh toán
-// GET /api/reports/revenue?MaCN=&kyThongKe=ngay|thang|quy|nam&tuNgay=&denNgay=
 async function getBranchRevenue(req, res, next) {
   try {
     const branchCheck = resolveBranchAccess(req, { allowAllForChainManager: false });
@@ -222,8 +218,6 @@ async function getBranchRevenue(req, res, next) {
   }
 }
 
-// F31: Báo cáo doanh thu toàn hệ thống (chỉ Quản lý cấp cao)
-// GET /api/reports/revenue/system?tuNgay=&denNgay=
 async function getSystemRevenue(req, res, next) {
   try {
     if (req.user?.chucVu !== ROLE_CHAIN_MANAGER) {
@@ -286,8 +280,6 @@ async function getSystemRevenue(req, res, next) {
   }
 }
 
-// F32: Báo cáo mật độ check-in & tỷ lệ lấp đầy theo khung giờ
-// GET /api/reports/occupancy?MaCN=&tuNgay=&denNgay=&khungGio=17:00-19:00
 async function getOccupancyReport(req, res, next) {
   try {
     const branchCheck = resolveBranchAccess(req, { allowAllForChainManager: false });
@@ -452,8 +444,6 @@ async function getOccupancyReport(req, res, next) {
   }
 }
 
-// Số khách hiện tại đang có mặt tại chi nhánh (cùng cách đếm lượt mở với kiosk, kể cả qua ngày)
-// GET /api/reports/occupancy/live?MaCN=
 async function getLiveOccupancy(req, res, next) {
   try {
     const branchCheck = resolveBranchAccess(req, { allowAllForChainManager: false });
@@ -498,8 +488,6 @@ async function getLiveOccupancy(req, res, next) {
   }
 }
 
-// F33: Báo cáo sản phẩm & gói dịch vụ bán chạy
-// GET /api/reports/best-sellers?MaCN=&tuNgay=&denNgay=&topN=10
 async function getBestSellers(req, res, next) {
   try {
     const branchCheck = resolveBranchAccess(req, { allowAllForChainManager: true });
@@ -611,8 +599,6 @@ async function getBestSellers(req, res, next) {
   }
 }
 
-// F34: Báo cáo cảnh báo tồn kho thấp
-// GET /api/reports/low-stock?MaCN=
 async function getLowStock(req, res, next) {
   try {
     const branchCheck = resolveBranchAccess(req, { allowAllForChainManager: false });
@@ -662,8 +648,6 @@ async function getLowStock(req, res, next) {
   }
 }
 
-// F35: Báo cáo hiệu suất huấn luyện viên
-// GET /api/reports/trainer-performance?MaCN=&MaHLV=&tuNgay=&denNgay=
 async function getTrainerPerformance(req, res, next) {
   try {
     const branchCheck = resolveBranchAccess(req, { allowAllForChainManager: false });

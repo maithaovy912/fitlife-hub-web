@@ -1,4 +1,3 @@
-// INV-01 – API Danh mục Sản phẩm & Tồn kho chi nhánh (F26, F39)
 const { createHash } = require('node:crypto');
 const { sql, getPool } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
@@ -228,7 +227,6 @@ function handleControllerError(req, res, next, err) {
   return next(err);
 }
 
-// F26 (GET): Danh mục sản phẩm (SAN_PHAM)
 async function listProducts(req, res, next) {
   try {
     const rawLoai = pickField(req.query, 'loaiSP', 'LoaiSP');
@@ -288,7 +286,6 @@ async function listProducts(req, res, next) {
   }
 }
 
-// F26 (POST): Thêm sản phẩm mới vào danh mục SAN_PHAM (Chỉ Quản lý chi nhánh)
 async function createProduct(req, res, next) {
   let tx;
   try {
@@ -334,7 +331,6 @@ async function createProduct(req, res, next) {
   }
 }
 
-// F26 (PUT): Cập nhật thông tin sản phẩm (Chỉ Quản lý chi nhánh, có kiểm tra version)
 async function updateProduct(req, res, next) {
   let tx;
   try {
@@ -393,7 +389,6 @@ async function updateProduct(req, res, next) {
   }
 }
 
-// F39 (GET): Tra cứu tồn kho chi nhánh (khóa theo req.user.maCN)
 async function listStock(req, res, next) {
   try {
     const rawMaCN = pickField(req.query, 'maCN', 'MaCN');
@@ -504,7 +499,6 @@ async function listStock(req, res, next) {
   }
 }
 
-// F39 (POST): Khởi tạo tồn kho cho 1 sản phẩm danh mục tại chi nhánh hiện tại
 async function createBranchStock(req, res, next) {
   let tx;
   try {
@@ -573,7 +567,6 @@ async function createBranchStock(req, res, next) {
   }
 }
 
-// F39 (PATCH): Cập nhật số lượng tồn, ngưỡng tối thiểu/tối đa, trạng thái bán tại chi nhánh
 async function updateStock(req, res, next) {
   let tx;
   try {

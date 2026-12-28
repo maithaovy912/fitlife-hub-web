@@ -1,3 +1,4 @@
+import { formatVnd, formatDate } from '../../utils/displayFormat';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -19,16 +20,6 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ACCESS, hasAnyRole } from '../../constants/roles';
 
 const { Title, Text } = Typography;
-const numberFormat = new Intl.NumberFormat('vi-VN');
-
-function displayDate(value) {
-  return value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
-}
-
-function displayAmount(value) {
-  const amount = Number(value);
-  return Number.isFinite(amount) ? `${numberFormat.format(amount)} ₫` : '—';
-}
 
 export default function MemberDetailsPage() {
   const { id } = useParams();
@@ -71,11 +62,12 @@ export default function MemberDetailsPage() {
     {
       title: 'Thời hạn',
       key: 'dates',
-      render: (_, record) => `${displayDate(record.ngayBatDau)} – ${displayDate(record.ngayHetHan)}`,
+      render: (_, record) => `${formatDate(record.ngayBatDau)} – ${formatDate(record.ngayHetHan)}`,
     },
     {
       title: 'Buổi PT còn lại',
       dataIndex: 'soBuoiPTConLai',
+      className: 'numeric-value',
       key: 'soBuoiPTConLai',
       render: (value) => value ?? '—',
     },
@@ -107,7 +99,7 @@ export default function MemberDetailsPage() {
     <Space direction="vertical" size="large" style={{ display: 'flex' }}>
       <div className="member-page-heading">
         <div>
-          <Title level={3} style={{ marginBottom: 4 }}>{member?.hoTen || 'Hồ sơ hội viên'}</Title>
+          <Title className="page-title" level={1} style={{ marginBottom: 4 }}>{member?.hoTen || 'Hồ sơ hội viên'}</Title>
           <Text type="secondary">Mã hội viên <Text strong>{id}</Text></Text>
         </div>
         <Space wrap>
@@ -135,15 +127,15 @@ export default function MemberDetailsPage() {
               <Descriptions.Item label="Email">{member.email || '—'}</Descriptions.Item>
               <Descriptions.Item label="CCCD">{member.cccd || '—'}</Descriptions.Item>
               <Descriptions.Item label="Giới tính">{member.gioiTinh || '—'}</Descriptions.Item>
-              <Descriptions.Item label="Ngày sinh">{displayDate(member.ngaySinh)}</Descriptions.Item>
-              <Descriptions.Item label="Ngày đăng ký">{displayDate(member.ngayDangKy)}</Descriptions.Item>
+              <Descriptions.Item label="Ngày sinh">{formatDate(member.ngaySinh)}</Descriptions.Item>
+              <Descriptions.Item label="Ngày đăng ký">{formatDate(member.ngayDangKy)}</Descriptions.Item>
               <Descriptions.Item label="Địa chỉ" span={3}>{member.diaChi || '—'}</Descriptions.Item>
               <Descriptions.Item label="Hạng hội viên">
                 <Tag color="blue">{member.tenHang || '—'}</Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="Điểm thưởng">{member.diemLoyalty ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="Điểm thưởng"><strong className="numeric-value">{member.diemLoyalty ?? '—'}</strong></Descriptions.Item>
               <Descriptions.Item label="Chi tiêu 12 tháng">
-                {displayAmount(member.tongChiTieu12T)}
+                <strong className="numeric-value">{formatVnd(member.tongChiTieu12T)}</strong>
               </Descriptions.Item>
             </Descriptions>
           </Card>

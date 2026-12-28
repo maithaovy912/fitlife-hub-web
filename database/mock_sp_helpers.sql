@@ -1,4 +1,4 @@
-/* ============================================================================
+/*
    FitLife Hub - Mock Stored Procedures & Functions (QA-01)
    Mục đích:
      - Cung cấp 15 Mock SP/Function với TÊN, CHỮ KÝ (Input/Output/Result Set)
@@ -111,20 +111,13 @@
                                         | @MaCN='CN_CHUA_HH' -> THROW 50034 (còn HLV chưa tính HH)
      SP18 | SP_HOAHONG_TinhChiNhanh     | @Thang/@Nam không hợp lệ -> THROW 50065
                                         | @MaCN='CN_404' -> THROW 50067
-   ============================================================================ */
+*/
 
 -- IF DB_ID(N'FitLifeHub_Mock') IS NULL CREATE DATABASE FitLifeHub_Mock;
 -- GO
 -- USE FitLifeHub_Mock;
 -- GO
 
-/* ============================================================================
-   1. SP01 (F04) - dbo.SP_DIEUCHUYEN_NHANSU (nguồn: create_sp_1.sql)
-   Input : @MaNV VARCHAR(10), @MaCNMoi VARCHAR(10), @NgayBatDau DATE
-   Output: @MaLoi INT OUTPUT, @ThongBao NVARCHAR(255) OUTPUT
-   RS1   : MaNV, NgayBatDau, MaLoi, ThongBao
-   RS2   : MaLH, NgayGioTap (chỉ khi @MaLoi = 50043)
-   ============================================================================ */
 IF OBJECT_ID(N'dbo.SP_DIEUCHUYEN_NHANSU', N'P') IS NULL
 BEGIN
     EXEC(N'
@@ -185,14 +178,6 @@ BEGIN
 END
 GO
 
-/* ============================================================================
-   2. SP02 (F06) - dbo.SP_HOAHONG_Tinh (nguồn: create_sp_1.sql)
-   Input : @MaHLV VARCHAR(10), @Thang TINYINT, @Nam SMALLINT
-   Output: @SoBuoi INT OUTPUT, @TongTien DECIMAL(15,0) OUTPUT,
-           @TrangThaiDuyet NVARCHAR(10) OUTPUT
-   RS1   : MaNV, Thang, Nam, SoBuoi, TongTien, TrangThaiDuyet
-   RS2   : MaCN, SoBuoi, TongTien
-   ============================================================================ */
 IF OBJECT_ID(N'dbo.SP_HOAHONG_Tinh', N'P') IS NULL
 BEGIN
     EXEC(N'
@@ -232,15 +217,7 @@ BEGIN
 END
 GO
 
-/* ============================================================================
-   3. SP15 (F03/F06) - dbo.SP_BANGLUONG_Duyet (nguồn: create_sp_1.sql)
-   Lưu ý: Trong create_sp_1.sql, SP_HOAHONG_Duyet đã bị comment và thay bằng
-          SP_BANGLUONG_Duyet (chốt cả bảng lương lẫn hoa hồng trong 1 giao dịch).
-   Input : @MaCN VARCHAR(10), @Thang TINYINT, @Nam SMALLINT,
-           @MaQLDuyet VARCHAR(10), @MaNV VARCHAR(10) = NULL
-   Output: @SoDongDuyet INT OUTPUT
-   RS    : MaCN, Thang, Nam, SoDongDuyet, MaQLDuyet
-   ============================================================================ */
+/* Lưu ý: Trong create_sp_1.sql, SP_HOAHONG_Duyet đã bị comment và thay bằng SP_BANGLUONG_Duyet (chốt cả bảng lương lẫn hoa hồng trong 1 giao dịch). */
 IF OBJECT_ID(N'dbo.SP_BANGLUONG_Duyet', N'P') IS NULL
 BEGIN
     EXEC(N'
@@ -282,12 +259,6 @@ BEGIN
 END
 GO
 
-/* ============================================================================
-   4. SP04 (F13) - dbo.SP_GOI_ThemVaoHoaDon (nguồn: create_sp_2.sql)
-   Input : @MaHD VARCHAR(15), @MaGoi VARCHAR(10)
-   Output: @STT SMALLINT OUTPUT, @DonGia DECIMAL(15,0) OUTPUT
-   RS    : Không trả Result Set (trả qua tham số OUTPUT, lỗi dùng THROW)
-   ============================================================================ */
 IF OBJECT_ID(N'dbo.SP_GOI_ThemVaoHoaDon', N'P') IS NULL
 BEGIN
     EXEC(N'
@@ -318,12 +289,6 @@ BEGIN
 END
 GO
 
-/* ============================================================================
-   5. SP05 (F14) - dbo.SP_GOI_GiaHan (nguồn: create_sp_2.sql)
-   Input : @MaHV VARCHAR(10), @MaHD VARCHAR(15), @MaGoi VARCHAR(10)
-   Output: @STT SMALLINT OUTPUT, @DonGia DECIMAL(15,0) OUTPUT
-   RS    : Không trả Result Set (trả qua tham số OUTPUT, lỗi dùng THROW)
-   ============================================================================ */
 IF OBJECT_ID(N'dbo.SP_GOI_GiaHan', N'P') IS NULL
 BEGIN
     EXEC(N'
@@ -358,17 +323,6 @@ BEGIN
 END
 GO
 
-/* ============================================================================
-   6. SP06 (F17) - dbo.SP_LICHHEN_DatLich (nguồn: create_sp_1.sql)
-   Input : @MaHV VARCHAR(10), @MaHD VARCHAR(15), @STT SMALLINT,
-           @MaHLV VARCHAR(10), @MaCN VARCHAR(10), @NgayGioTap DATETIME2(0)
-   Output: @MaLH INT OUTPUT, @KetQua NVARCHAR(100) OUTPUT
-   RS    : MaLH, KetQua
-   Hành vi lỗi thật: KHÔNG THROW; kết thúc bình thường với MaLH = NULL và
-   KetQua chứa lý do thất bại. Controller phải kiểm tra MaLH IS NULL để trả lỗi,
-   không được trả HTTP 201 / success: true.
-   Lưu ý DB thật: SP06 trừ SoBuoiPTConLai = SoBuoiPTConLai - 1 ngay khi đặt lịch.
-   ============================================================================ */
 IF OBJECT_ID(N'dbo.SP_LICHHEN_DatLich', N'P') IS NULL
 BEGIN
     EXEC(N'
@@ -432,18 +386,6 @@ BEGIN
 END
 GO
 
-/* ============================================================================
-   7. SP07 (F18) - dbo.SP_LICHHEN_HuyLich (nguồn: create_sp_1.sql)
-   Input : @MaLH INT
-   Output: @TrangThai NVARCHAR(50) OUTPUT, @HoanBuoi BIT OUTPUT
-   RS    : MaLH, TrangThai, HoanBuoi (chỉ trả khi thành công)
-   Hành vi thật:
-     - Mốc hủy chính xác 24 giờ trước giờ tập (@Now > DATEADD(HOUR, -24, @NgayGioTap) -> THROW 50184).
-     - Hủy hợp lệ (trước >= 24h, VD 09:00:00 thứ Hai cho lịch 09:00:00 thứ Ba):
-       TrangThai = N''Hủy'', HoanBuoi = 1, hoàn +1 buổi trong DANG_KY_GOI.SoBuoiPTConLai.
-     - Hủy muộn (dưới 24h, VD 09:00:01 thứ Hai): THROW 50184, lịch giữ N''Đã đặt'', không hoàn buổi.
-     - Toàn bộ quy tắc nằm trong SP07 (không có trigger trên LICH_HEN_PT trong create_trigger_2.sql).
-   ============================================================================ */
 IF OBJECT_ID(N'dbo.SP_LICHHEN_HuyLich', N'P') IS NULL
 BEGIN
     EXEC(N'
@@ -481,17 +423,6 @@ BEGIN
 END
 GO
 
-/* ============================================================================
-   8. SP08 (F19) - dbo.SP_LICHHEN_XacNhanHoanThanh (nguồn: create_sp_1.sql)
-   Input : @MaLH INT
-   Output: @TrangThaiMoi NVARCHAR(50) OUTPUT, @SoBuoiConLai INT OUTPUT
-   RS    : MaLH, TrangThaiMoi, SoBuoiConLai (chỉ trả khi thành công)
-   Hành vi thật:
-     - Chuyển trạng thái sang N''Đã hoàn thành'' (đồng nhất SP08, SP02, SP16, SP18).
-     - Từ chối nếu chưa đủ 60 phút kể từ giờ bắt đầu (@Now < DATEADD(MINUTE, 60, @NgayGioTap) -> THROW 50193).
-     - KHÔNG trừ số buổi (đã trừ lúc đặt lịch ở SP06), chỉ đọc SoBuoiPTConLai trả về.
-     - Kiểm tra đúng HLV phụ trách do tầng backend xử lý (HTTP 403), không nằm trong SP08.
-   ============================================================================ */
 IF OBJECT_ID(N'dbo.SP_LICHHEN_XacNhanHoanThanh', N'P') IS NULL
 BEGIN
     EXEC(N'
@@ -529,20 +460,6 @@ BEGIN
 END
 GO
 
-/* ============================================================================
-   9. SP09 (F21) - dbo.SP_CHECKIN_QuetVao (nguồn: create_sp_1.sql)
-   Input : @MaHV VARCHAR(10), @MaCuaVao VARCHAR(10), @LoaiVao NVARCHAR(10)
-           (@LoaiVao thuộc: N''Gym'', N''Yoga'', N''GroupX'', N''PT 1-1'', N''Spa'')
-   Output: @KetQua INT OUTPUT (1: Mở cổng, 0: Chặn),
-           @ThongBao NVARCHAR(255) OUTPUT,
-           @TenHoiVien NVARCHAR(100) OUTPUT
-   RS    : KetQua, ThongBao, TenHoiVien
-   Hành vi thật:
-     - KHÔNG THROW; mọi lỗi nghiệp vụ đều trả KetQua = 0 và ThongBao = <lý do>.
-     - GroupX có quyền vào cổng tương đương Gym/Yoga (kiểm tra gói LoaiGoi = @LoaiVao
-       đang hiệu lực trong ngày).
-     - Anti-passback (còn lượt mở ở bất kỳ CN nào, hoặc quét lại < 5 phút) nằm trong SP09.
-   ============================================================================ */
 IF OBJECT_ID(N'dbo.SP_CHECKIN_QuetVao', N'P') IS NULL
 BEGIN
     EXEC(N'
@@ -623,17 +540,6 @@ BEGIN
 END
 GO
 
-/* ============================================================================
-   10. SP10 (F22) - dbo.SP_CHECKIN_QuetRa (nguồn: create_sp_1.sql)
-   Input : @MaHV VARCHAR(10), @MaCuaRa VARCHAR(10)
-   Output: @KetQua INT OUTPUT (1: Mở cửa ra, 0: Chặn),
-           @ThoiLuongTap INT OUTPUT (phút),
-           @ThongBao NVARCHAR(255) OUTPUT
-   RS    : KetQua, ThoiLuongTap, ThongBao
-   Hành vi thật:
-     - KHÔNG THROW; không có lượt mở / sai chi nhánh / sai cửa -> KetQua = 0,
-       ThoiLuongTap = NULL, ThongBao = <lý do>.
-   ============================================================================ */
 IF OBJECT_ID(N'dbo.SP_CHECKIN_QuetRa', N'P') IS NULL
 BEGIN
     EXEC(N'
@@ -680,12 +586,7 @@ BEGIN
 END
 GO
 
-/* ============================================================================
-   11. SP14 (F25) - dbo.FN_CHECKIN_DemKhachHienTai (nguồn: create_sp_2.sql)
-   Lưu ý: Trong DB thật đây là Inline Table-Valued Function, không phải SP.
-   Input : @MaCN VARCHAR(10) (NULL trả toàn hệ thống)
-   Output: MaCN, SoKhachHienTai, SucChuaToiDa, TyLeLapDay DECIMAL(5,2), CanhBao
-   ============================================================================ */
+/* Lưu ý: Trong DB thật đây là Inline Table-Valued Function, không phải SP. */
 IF OBJECT_ID(N'dbo.FN_CHECKIN_DemKhachHienTai', N'IF') IS NULL
    AND OBJECT_ID(N'dbo.FN_CHECKIN_DemKhachHienTai', N'TF') IS NULL
 BEGIN
@@ -718,22 +619,7 @@ BEGIN
 END
 GO
 
-/* ============================================================================
-   12. SP11 (F27) - dbo.SP_HOADON_Lap (nguồn: create_sp_2.sql)
-   Input : @MaNVLap VARCHAR(10), @MaCN VARCHAR(10), @MaHV VARCHAR(10),
-           @TyLeGiamGia DECIMAL(5,4) (trong [0, 1], VD 0.1234 = 12,34%),
-           @ChiTietXML XML (<ChiTiet><SP MaSP="SP01" SoLuong="2"/><Goi MaGoi="G01"/></ChiTiet>)
-   Output: @MaHD VARCHAR(15) OUTPUT, @TongThanhToan DECIMAL(15,2) OUTPUT
-   RS    : Không trả Result Set (trả qua tham số OUTPUT, lỗi dùng THROW)
-   Lưu ý :
-     - Chi nhánh phát hành lưu trực tiếp tại HOA_DON.MaCN (không có HOA_DON_CN).
-     - Hàm FN_N2_TongHoaDon trong create_sp_2.sql làm tròn đến 2 chữ số thập
-       phân sau khi áp dụng giảm giá bằng ROUND(..., 2):
-       Với tổng trước giảm 12.345đ và @TyLeGiamGia = 0.1234 ->
-       12345 * (1 - 0.1234) = 10821.627 -> ROUND(..., 2) = 10821.63đ
-       (thống nhất ở cả bước lập SP11 và thanh toán SP12; ca xuyên suốt vẫn
-       cần chạy lại trên SP thật vì mock dùng giá gốc cố định theo mã SP_12345).
-   ============================================================================ */
+/* Lưu ý : - Chi nhánh phát hành lưu trực tiếp tại HOA_DON.MaCN (không có HOA_DON_CN). - Hàm FN_N2_TongHoaDon trong create_sp_2.sql làm tròn đến 2 chữ số thập phân sau khi áp dụng giảm giá bằng ROUND(..., 2): Với tổng trước giảm 12.345đ và @TyLeGiamGia = 0.1234 -> 12345 * (1 - 0.1234) = 10821.627 -> ROUND(..., 2) = 10821.63đ (thống nhất ở cả bước lập SP11 và thanh toán SP12; ca xuyên suốt vẫn cần chạy lại trên SP thật vì mock dùng giá gốc cố định theo mã SP_12345). */
 IF OBJECT_ID(N'dbo.SP_HOADON_Lap', N'P') IS NULL
 BEGIN
     EXEC(N'
@@ -799,17 +685,6 @@ BEGIN
 END
 GO
 
-/* ============================================================================
-   13. SP12 (F28) - dbo.SP_HOADON_ThanhToanTruKho (nguồn: create_sp_2.sql)
-   Input : @MaHD VARCHAR(15), @HinhThucTT NVARCHAR(10) (N''Tiền mặt'', N''VNPay'', N''Thẻ'')
-   Output: @KetQua INT OUTPUT (1: Thành công), @NgayThanhToan DATETIME2(0) OUTPUT
-   RS    : Không trả Result Set (trả qua tham số OUTPUT, lỗi dùng THROW)
-   Lưu ý DB thật:
-     - Trừ tồn kho tại chi nhánh HOA_DON.MaCN và gọi nội bộ SP17 (SP_GOI_KichHoat).
-     - Cập nhật lại TongThanhToan từ FN_N2_TongHoaDon và đổi TrangThai -> N''Đã thanh toán''.
-     - Trigger TG02 (TRG_HOADON_TichDiemVaChiTieu trong create_trigger_2.sql) tự cộng
-       HOI_VIEN.DiemLoyalty và HOI_VIEN.TongChiTieu12T khi TrangThai đổi sang N''Đã thanh toán''.
-   ============================================================================ */
 IF OBJECT_ID(N'dbo.SP_HOADON_ThanhToanTruKho', N'P') IS NULL
 BEGIN
     EXEC(N'
@@ -851,15 +726,6 @@ BEGIN
 END
 GO
 
-/* ============================================================================
-   14. SP16 (F03) - dbo.SP_BANGLUONG_Lap (nguồn: create_sp_1.sql)
-   Input : @MaCN VARCHAR(10), @Thang TINYINT, @Nam SMALLINT
-   Output: @SoDongCapNhat INT OUTPUT
-   RS    : MaCN, Thang, Nam, SoDongCapNhat
-   Hành vi thật:
-     - Lập/cập nhật bảng lương 'Chưa duyệt' cho toàn bộ NV tại @MaCN vào cuối tháng.
-     - Từ chối nếu còn HLV có buổi 'Đã hoàn thành' nhưng chưa chạy tính hoa hồng (50034).
-   ============================================================================ */
 IF OBJECT_ID(N'dbo.SP_BANGLUONG_Lap', N'P') IS NULL
 BEGIN
     EXEC(N'
@@ -898,15 +764,6 @@ BEGIN
 END
 GO
 
-/* ============================================================================
-   15. SP18 (F06/F03) - dbo.SP_HOAHONG_TinhChiNhanh (nguồn: create_sp_1.sql)
-   Input : @MaCN VARCHAR(10), @Thang TINYINT, @Nam SMALLINT
-   Output: @SoHLVCapNhat INT OUTPUT
-   RS    : MaNV, HoTen, SoBuoi, TongTien, TrangThaiDuyet (danh sách HLV chi nhánh)
-   Hành vi thật:
-     - Tính/cập nhật hoa hồng 'Chưa duyệt' toàn chi nhánh theo số buổi 'Đã hoàn thành'
-       trước khi gọi SP16 lập bảng lương tháng; giữ nguyên dòng 'Đã duyệt'.
-   ============================================================================ */
 IF OBJECT_ID(N'dbo.SP_HOAHONG_TinhChiNhanh', N'P') IS NULL
 BEGIN
     EXEC(N'
@@ -947,9 +804,9 @@ BEGIN
 END
 GO
 
-/* ============================================================================
+/*
    LỆNH EXEC MẪU (Bỏ comment từng khối để kiểm thử nhanh trên SSMS)
-   ============================================================================
+
 
 -- [SP01 - Điều chuyển nhân sự]
 -- DECLARE @MaLoi INT, @TB NVARCHAR(255);
@@ -1037,9 +894,9 @@ GO
 -- DROP FUNCTION IF EXISTS dbo.FN_CHECKIN_DemKhachHienTai;
 -- Sau đó Execute lại toàn bộ file mock_sp_helpers.sql trên FitLifeHub_Mock.
 
-   ============================================================================ */
+*/
 
-/* ============================================================================
+/*
    PHẦN BỔ SUNG QA-02: BỘ DỮ LIỆU DEMO QUAY 5 PHÚT & KIỂM THỬ CA BIÊN (IDEMPOTENT)
    Mục đích:
      - Chuẩn bị nhanh dữ liệu trên DB chính thức FitLifeHub (đã nạp insert_data.sql
@@ -1256,4 +1113,4 @@ BEGIN CATCH
     THROW;
 END CATCH;
 
-   ============================================================================ */
+*/

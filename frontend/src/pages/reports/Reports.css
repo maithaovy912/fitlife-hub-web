@@ -1,0 +1,24 @@
+.report-page .ant-statistic-content {
+  white-space: nowrap;
+  overflow-x: auto;
+}
+
+/* Let a long currency amount claim space before the next card wraps. */
+.report-metrics > .ant-col {
+  flex: 1 1 190px;
+  min-width: min-content;
+  max-width: 100%;
+}
+
+.report-page td.report-value {
+  white-space: nowrap;
+  word-break: normal;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+
+.report-page .ant-progress-text { font-weight: 750; }
+
+@media (max-width: 575px) {
+  .report-metrics > .ant-col { flex-basis: 100%; min-width: 0; }
+}

@@ -1,6 +1,3 @@
-// POS-01 – API Lập Hóa đơn, Thanh toán Trừ kho & Tra cứu/In lại Hóa đơn (F27–F29)
-// Đồng bộ 100% với SP thật: dbo.SP_HOADON_Lap (SP11) và dbo.SP_HOADON_ThanhToanTruKho (SP12),
-// dùng trực tiếp HOA_DON.MaCN và làm tròn TongThanhToan 2 chữ số thập phân (FN_N2_TongHoaDon).
 const { sql, getPool } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
 
@@ -210,7 +207,6 @@ async function fetchInvoiceDetail(pool, maHD) {
   };
 }
 
-// Danh mục phục vụ màn hình POS (SCR-62): sản phẩm đang bán tại chi nhánh + danh mục gói dịch vụ
 async function getPosCatalog(req, res, next) {
   try {
     const targetMaCN = resolveBranchScope(req.user, pickField(req.query, 'maCN', 'MaCN'));
@@ -261,7 +257,6 @@ async function getPosCatalog(req, res, next) {
   }
 }
 
-// F27: Lập hóa đơn bán lẻ / gói dịch vụ qua SP11 (dbo.SP_HOADON_Lap)
 async function createInvoice(req, res, next) {
   try {
     const body = req.body;
@@ -374,7 +369,6 @@ async function createInvoice(req, res, next) {
   }
 }
 
-// F28: Thanh toán hóa đơn nguyên tử qua SP12 (dbo.SP_HOADON_ThanhToanTruKho)
 async function payInvoice(req, res, next) {
   try {
     const maHD = String(req.params.maHD || '').trim();
@@ -468,7 +462,6 @@ async function payInvoice(req, res, next) {
   }
 }
 
-// F29 (GET list): Tra cứu hóa đơn theo chi nhánh (HOA_DON.MaCN)
 async function listInvoices(req, res, next) {
   try {
     const targetMaCN = resolveBranchScope(req.user, pickField(req.query, 'maCN', 'MaCN'));
@@ -584,7 +577,6 @@ async function listInvoices(req, res, next) {
   }
 }
 
-// F29 (GET detail): Xem chi tiết & dữ liệu in lại phiếu thu
 async function getInvoiceById(req, res, next) {
   try {
     const maHD = String(req.params.maHD || '').trim();
@@ -607,7 +599,6 @@ async function getInvoiceById(req, res, next) {
   }
 }
 
-// Chặn hủy hóa đơn đã thanh toán / không hỗ trợ hủy hóa đơn trên Web
 async function rejectVoidInvoice(req, res, next) {
   try {
     const maHD = String(req.params.maHD || '').trim();

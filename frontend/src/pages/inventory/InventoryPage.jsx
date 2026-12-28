@@ -1,3 +1,4 @@
+import { formatVnd, formatDateTime } from '../../utils/displayFormat';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -17,12 +18,13 @@ import {
   Table,
   Tabs,
   Tag,
+  Tooltip,
   Typography,
   message,
 } from 'antd';
 import {
   EditOutlined,
-  ExclamationCircleOutlined,
+  ExclamationCircleFilled,
   InboxOutlined,
   PlusOutlined,
   ReloadOutlined,
@@ -45,21 +47,7 @@ const PRODUCT_TYPES = [
 
 const STOCK_STATUSES = ['Đang bán', 'Ngừng bán'];
 
-const currencyFormatter = new Intl.NumberFormat('vi-VN');
-
-function formatVnd(amount) {
-  const num = Number(amount);
-  return Number.isFinite(num) ? `${currencyFormatter.format(num)} ₫` : '—';
-}
-
-function formatDateTime(isoStr) {
-  if (!isoStr) return '—';
-  const clean = String(isoStr).replace('Z', '').replace('T', ' ').slice(0, 19);
-  const [d, t] = clean.split(' ');
-  if (!d) return clean;
-  const [y, m, day] = d.split('-');
-  return t ? `${day}/${m}/${y} ${t}` : `${day}/${m}/${y}`;
-}
+const LOW_STOCK_COLOR = '#d46b08';
 
 export default function InventoryPage() {
   const { user } = useAuth();
@@ -68,7 +56,6 @@ export default function InventoryPage() {
   const [activeTab, setActiveTab] = useState('stock');
   const [lastLatencyMs, setLastLatencyMs] = useState(null);
 
-  // ---------- Tab 1 (F39): Tồn kho chi nhánh ----------
   const [stockFilters, setStockFilters] = useState({
     q: '',
     loaiSP: undefined,
@@ -95,19 +82,16 @@ export default function InventoryPage() {
   const [stockLoading, setStockLoading] = useState(false);
   const [stockError, setStockError] = useState('');
 
-  // Modal chỉnh tồn kho (PATCH /api/inventory/stock/:maCN/:maSP)
   const [editStockTarget, setEditStockTarget] = useState(null);
   const [stockSaving, setStockSaving] = useState(false);
   const [stockModalErr, setStockModalErr] = useState(null);
   const [stockForm] = Form.useForm();
 
-  // Modal nhập sản phẩm danh mục vào tồn kho CN (POST /api/inventory/stock)
   const [initStockOpen, setInitStockOpen] = useState(false);
   const [initStockSaving, setInitStockSaving] = useState(false);
   const [initStockErr, setInitStockErr] = useState('');
   const [initStockForm] = Form.useForm();
 
-  // ---------- Tab 2 (F26): Danh mục sản phẩm ----------
   const [productFilters, setProductFilters] = useState({ q: '', loaiSP: undefined });
   const [appliedProductFilters, setAppliedProductFilters] = useState({ q: '', loaiSP: undefined });
   const [products, setProducts] = useState([]);
@@ -115,7 +99,6 @@ export default function InventoryPage() {
   const [productsLoading, setProductsLoading] = useState(false);
   const [productsError, setProductsError] = useState('');
 
-  // Modal Tạo / Sửa sản phẩm (POST / PUT /api/inventory/products)
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [productSaving, setProductSaving] = useState(false);
@@ -175,7 +158,6 @@ export default function InventoryPage() {
     fetchProducts();
   }, [fetchProducts]);
 
-  // Sản phẩm trong danh mục chưa có trong danh sách tồn kho CN (nếu danh sách không lọc)
   const stockCodeSet = useMemo(() => new Set(stockItems.map((s) => s.maSP)), [stockItems]);
 
   const openEditStock = (record) => {
@@ -384,7 +366,7 @@ export default function InventoryPage() {
         <div>
           <Text strong>{v}</Text>
           <div>
-            <Text type="secondary" style={{ fontSize: 12 }}>{r.loaiSP}</Text>
+            <Text type="secondary" style={{ fontSize: 13 }}>{r.loaiSP}</Text>
           </div>
         </div>
       ),
@@ -392,10 +374,11 @@ export default function InventoryPage() {
     {
       title: 'Giá bán',
       dataIndex: 'giaBan',
+      className: 'numeric-value',
       key: 'giaBan',
       width: 130,
       align: 'right',
-      render: (v) => formatVnd(v),
+      render: formatVnd,
     },
     {
       title: 'Tồn hiện tại',
@@ -413,10 +396,12 @@ export default function InventoryPage() {
         }
         if (r.sapHetHang) {
           return (
-            <Space size={4}>
-              <Text strong style={{ color: '#d46b08' }}>{v}</Text>
-              <Tag color="warning" icon={<ExclamationCircleOutlined />}>Tồn thấp</Tag>
-            </Space>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', color: LOW_STOCK_COLOR }}>
+              <Text strong style={{ color: 'inherit' }}>{v}</Text>
+              <Tooltip title="Tồn thấp" trigger={['hover', 'focus']}>
+                <ExclamationCircleFilled aria-label="Tồn thấp" tabIndex={0} style={{ fontSize: 16 }} />
+              </Tooltip>
+            </span>
           );
         }
         return <Text strong>{v}</Text>;
@@ -425,6 +410,7 @@ export default function InventoryPage() {
     {
       title: 'Ngưỡng Min / Max',
       key: 'bounds',
+      className: 'numeric-value',
       width: 135,
       render: (_, r) => `${r.soLuongToiThieu} / ${r.soLuongToiDa}`,
     },
@@ -440,7 +426,7 @@ export default function InventoryPage() {
       dataIndex: 'thoiDiemCapNhat',
       key: 'thoiDiemCapNhat',
       width: 155,
-      render: (v) => formatDateTime(v),
+      render: formatDateTime,
     },
     {
       title: 'Thao tác',
@@ -474,6 +460,7 @@ export default function InventoryPage() {
     {
       title: 'Giá bán niêm yết',
       dataIndex: 'giaBan',
+      className: 'numeric-value',
       key: 'giaBan',
       width: 150,
       align: 'right',
@@ -500,7 +487,7 @@ export default function InventoryPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <Space align="center" wrap>
-            <Title level={3} style={{ margin: 0 }}>Sản phẩm & Kho</Title>
+            <Title className="page-title" level={1} style={{ margin: 0 }}>Sản phẩm & Kho</Title>
             {user?.maCN && <Tag color="blue">Chi nhánh {user.maCN}</Tag>}
             {lastLatencyMs !== null && (
               <Tag icon={<ThunderboltOutlined />}>
@@ -548,8 +535,8 @@ export default function InventoryPage() {
             <Statistic
               title="Cảnh báo tồn thấp (≤ Min)"
               value={stockSummary.sapHetHang}
-              valueStyle={{ color: stockSummary.sapHetHang > 0 ? '#d46b08' : undefined }}
-              prefix={<ExclamationCircleOutlined />}
+              valueStyle={{ color: stockSummary.sapHetHang > 0 ? LOW_STOCK_COLOR : undefined }}
+              prefix={<ExclamationCircleFilled />}
             />
           </Card>
         </Col>
@@ -719,7 +706,6 @@ export default function InventoryPage() {
         ]}
       />
 
-      {/* Modal F39: Điều chỉnh tồn kho & ngưỡng */}
       <Modal
         open={Boolean(editStockTarget)}
         title={editStockTarget ? `Điều chỉnh tồn kho · ${editStockTarget.maSP} — ${editStockTarget.tenSP}` : ''}
@@ -792,7 +778,6 @@ export default function InventoryPage() {
         </Form>
       </Modal>
 
-      {/* Modal F39: Thêm sản phẩm danh mục vào tồn kho CN */}
       <Modal
         open={initStockOpen}
         title={`Khởi tạo tồn kho tại ${user?.maCN || ''}`}
@@ -854,7 +839,6 @@ export default function InventoryPage() {
         </Form>
       </Modal>
 
-      {/* Modal F26: Tạo / Sửa sản phẩm (Quản lý chi nhánh) */}
       <Modal
         open={productModalOpen}
         title={editingProduct ? `Cập nhật sản phẩm · ${editingProduct.maSP}` : 'Thêm sản phẩm mới vào danh mục'}

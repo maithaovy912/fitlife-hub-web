@@ -1,9 +1,9 @@
+import { formatVnd } from '../../utils/displayFormat';
 import { useState } from 'react';
 import { Alert, Button, Drawer, Form, Input, InputNumber, Modal, Select, Space } from 'antd';
 import api from '../../services/api';
 import { ROLE } from '../../constants/roles';
 
-export const currency = amount => amount.toLocaleString('vi-VN') + ' đ';
 const required = { required: true, whitespace: true, message: 'Vui lòng nhập thông tin.' };
 const roles = [ROLE.TRAINER, ROLE.RECEPTIONIST, ROLE.SALES];
 const amountField = (name, label, min) => (
@@ -38,7 +38,7 @@ export default function StaffEditor({ person, onClose, onReload, onSaved }) {
         if (changes.length && !await modal.confirm({
           title: 'Xác nhận thay đổi thông tin lương',
           content: <>
-            {changes.map(([key, label]) => <p key={key}>{label} · {currency(person[key])} → {currency(body[key])}</p>)}
+            {changes.map(([key, label]) => <p key={key}>{label} · <strong>{formatVnd(person[key])}</strong> → <strong>{formatVnd(body[key])}</strong></p>)}
             <p style={{ marginTop: 12 }}>Mức mới áp dụng khi lập mới hoặc lập lại bảng lương chưa duyệt, kể cả kỳ trước. Bảng lương đã duyệt được giữ nguyên.</p>
           </>,
           okText: 'Xác nhận cập nhật', cancelText: 'Hủy',

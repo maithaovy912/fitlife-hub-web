@@ -1,3 +1,4 @@
+import { formatDate, formatVnd } from '../../utils/displayFormat';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Avatar, Button, Input, Result, Select, Skeleton, Space, Table, Tag, Timeline, message } from 'antd';
@@ -5,11 +6,10 @@ import { ArrowLeftOutlined, EditOutlined, PlusOutlined, SwapOutlined, UserOutlin
 import { useAuth } from '../../contexts/AuthContext';
 import { EMPLOYEE_ROLES, ROLE } from '../../constants/roles';
 import api from '../../services/api';
-import StaffEditor, { currency } from './StaffEditor';
+import StaffEditor from './StaffEditor';
 import TransferModal from './TransferModal';
 import './StaffPage.css';
 
-const date = value => value.split('-').reverse().join('/');
 const options = values => values.map(value => ({ value, label: value }));
 const status = value => <Tag color={value === 'Còn hoạt động' ? 'success' : 'default'}>{value}</Tag>;
 
@@ -21,13 +21,13 @@ function Directory({ data, query, filter, add, loading }) {
       <Link to={'/staff/' + row.maNV}><strong>{name}</strong></Link> },
     { title: 'Chức vụ', dataIndex: 'chucVu' },
     { title: 'Số điện thoại', dataIndex: 'sdt' },
-    { title: 'Bắt đầu tại CN', dataIndex: 'ngayBatDau', render: date },
+    { title: 'Bắt đầu tại CN', dataIndex: 'ngayBatDau', render: formatDate },
     { title: 'Tài khoản', dataIndex: 'trangThai', render: status },
     { title: '', render: (_, row) => <Link to={'/staff/' + row.maNV}>Chi tiết</Link> },
   ];
   return <>
     <header>
-      <div><div className="staff-eyebrow">{summary.tenCN}</div><h1>Nhân sự & Công tác</h1></div>
+      <div><div className="staff-eyebrow">{summary.tenCN}</div><h1 className="page-title">Nhân sự & Công tác</h1></div>
       <Button type="primary" icon={<PlusOutlined />} onClick={add}>Thêm nhân viên</Button>
     </header>
     <div className="staff-stats">
@@ -55,18 +55,18 @@ function Profile({ person, manager, edit, transfer }) {
   const pending = person.history.find(h => h.period === 'future');
   const fields = [
     ['Mã nhân viên', person.maNV], ['Số điện thoại', person.sdt],
-    ['Tên đăng nhập', person.tenDangNhap], ['Lương cơ bản', currency(person.luongCoBan) + '/tháng'],
+    ['Tên đăng nhập', person.tenDangNhap], ['Lương cơ bản', formatVnd(person.luongCoBan) + '/tháng'],
   ];
   if (person.chucVu === ROLE.TRAINER) fields.push(
     ['Chứng chỉ', person.chungChi], ['Chuyên môn', person.chuyenMon],
-    ['Đơn giá hoa hồng', currency(person.donGiaHoaHong) + '/buổi']);
+    ['Đơn giá hoa hồng', formatVnd(person.donGiaHoaHong) + '/buổi']);
   return <>
     {manager && <Link to="/staff"><ArrowLeftOutlined /> Danh sách nhân viên</Link>}
     <header>
       <Space size={16}>
         <Avatar size={58} style={{ background: '#e5f1ff', color: '#1468bd' }} icon={<UserOutlined />} />
         <div>
-          <Space wrap><h1>{person.hoTen}</h1>{status(person.trangThai)}</Space>
+          <Space wrap><h1 className="page-title">{person.hoTen}</h1>{status(person.trangThai)}</Space>
           <p>{person.chucVu} · {person.tenCN}</p>
         </div>
       </Space>
@@ -76,7 +76,7 @@ function Profile({ person, manager, edit, transfer }) {
           disabled={!!pending} onClick={transfer}>Điều chuyển</Button>}
       </Space>}
     </header>
-    {pending && <Alert type="info" showIcon message={'Sẽ chuyển đến ' + pending.tenCNMoi + ' từ ' + date(pending.ngayBatDau)} />}
+    {pending && <Alert type="info" showIcon message={'Sẽ chuyển đến ' + pending.tenCNMoi + ' từ ' + formatDate(pending.ngayBatDau)} />}
     <div className="staff-details">
       <section><h2>Hồ sơ nhân viên</h2>
         <dl>{fields.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value || 'Chưa cập nhật'}</dd></div>)}</dl>
@@ -86,7 +86,7 @@ function Profile({ person, manager, edit, transfer }) {
           color: { current: 'green', future: 'blue', past: 'gray' }[row.period],
           children: <>
             <strong>{row.tenCNMoi}</strong> · {row.maCNMoi}
-            <p>{date(row.ngayBatDau)} – {row.ngayKetThuc ? date(row.ngayKetThuc) : row.period === 'future' ? 'Chưa xác định' : 'Hiện tại'}</p>
+            <p>{formatDate(row.ngayBatDau)} – {row.ngayKetThuc ? formatDate(row.ngayKetThuc) : row.period === 'future' ? 'Chưa xác định' : 'Hiện tại'}</p>
             {row.period !== 'past' && <Tag color={row.period === 'current' ? 'green' : 'blue'}>
               {row.period === 'current' ? 'Đang công tác' : 'Sắp điều chuyển'}
             </Tag>}
@@ -153,7 +153,7 @@ export default function StaffPage() {
       }} onSaved={saved} />}
     {panel === 'transfer' && <TransferModal person={data} onClose={() => setPanel(null)}
       onSaved={move => {
-        saved('Đã ghi nhận điều chuyển đến ' + move.maCNMoi + ' từ ' + date(move.ngayBatDau));
+        saved('Đã ghi nhận điều chuyển đến ' + move.maCNMoi + ' từ ' + formatDate(move.ngayBatDau));
         navigate('/staff', { replace: true });
       }} />}
   </section>;

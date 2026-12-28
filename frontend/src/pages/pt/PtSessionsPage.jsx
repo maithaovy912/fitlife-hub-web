@@ -1,3 +1,4 @@
+import CalendarDateInput from '../../components/CalendarDateInput';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -67,14 +68,19 @@ function parseWallClockLocalDate(isoStr) {
   return new Date(Number(y), Number(mo) - 1, Number(d), Number(hh), Number(mm), Number(ss));
 }
 
-function formatSessionWindow(isoStr) {
+function SessionWindow({ isoStr }) {
   const start = parseWallClockLocalDate(isoStr);
   if (!start) return isoStr || '—';
   const end = new Date(start.getTime() + PT_DURATION_MINUTES * 60 * 1000);
   const datePart = `${pad2(start.getDate())}/${pad2(start.getMonth() + 1)}/${start.getFullYear()}`;
   const startHm = `${pad2(start.getHours())}:${pad2(start.getMinutes())}`;
   const endHm = `${pad2(end.getHours())}:${pad2(end.getMinutes())}`;
-  return `${datePart} ${startHm}–${endHm}`;
+  return (
+    <span style={{ display: 'inline-flex', flexWrap: 'wrap', columnGap: '0.4em' }}>
+      <span style={{ whiteSpace: 'nowrap' }}>{datePart}</span>
+      <span style={{ whiteSpace: 'nowrap' }}>{startHm}–{endHm}</span>
+    </span>
+  );
 }
 
 function formatWallClockDisplay(isoStr) {
@@ -83,7 +89,6 @@ function formatWallClockDisplay(isoStr) {
   return `${pad2(dt.getDate())}/${pad2(dt.getMonth() + 1)}/${dt.getFullYear()} ${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`;
 }
 
-// Kiểm tra buổi tập đã trôi qua đủ 60 phút kể từ NgayGioTap chưa (khớp điều kiện SP08)
 function isEligibleToComplete(isoStr) {
   const start = parseWallClockLocalDate(isoStr);
   if (!start) return false;
@@ -99,7 +104,6 @@ export default function PtSessionsPage() {
   const [activeTab, setActiveTab] = useState(() => (canComplete ? 'pending' : 'completed'));
   const [lastLatencyMs, setLastLatencyMs] = useState(null);
 
-  // ---------- Tab 1 (F19): Chờ xác nhận hoàn thành ----------
   const [pendingFilters, setPendingFilters] = useState({
     maHV: '',
     maHLV: '',
@@ -114,13 +118,12 @@ export default function PtSessionsPage() {
   const [completingId, setCompletingId] = useState(null);
   const [completeFeedback, setCompleteFeedback] = useState(null);
 
-  // ---------- Tab 2 (F20): Đã hoàn thành & Đánh giá ----------
   const [completedFilters, setCompletedFilters] = useState({
     maHV: '',
     maHLV: '',
     tuNgay: '',
     denNgay: '',
-    chuaDanhGia: undefined, // undefined | 'true' | 'false'
+    chuaDanhGia: undefined,
   });
   const [completedItems, setCompletedItems] = useState([]);
   const [completedTotal, setCompletedTotal] = useState(0);
@@ -129,7 +132,6 @@ export default function PtSessionsPage() {
   const [completedLoading, setCompletedLoading] = useState(false);
   const [reviewFeedback, setReviewFeedback] = useState(null);
 
-  // ---------- Modal Đánh giá buổi tập (F20) ----------
   const [reviewTarget, setReviewTarget] = useState(null);
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewError, setReviewError] = useState(null);
@@ -293,7 +295,6 @@ export default function PtSessionsPage() {
     return { ratedCount: rated.length, unratedCount: completedItems.length - rated.length, avg };
   }, [completedItems]);
 
-  // Cột bảng Tab 1: Chờ xác nhận hoàn thành (F19)
   const pendingColumns = [
     {
       title: 'Mã lịch',
@@ -310,7 +311,7 @@ export default function PtSessionsPage() {
       render: (v) => (
         <Space size={4}>
           <ClockCircleOutlined style={{ color: '#1677ff' }} />
-          <span>{formatSessionWindow(v)}</span>
+          <SessionWindow isoStr={v} />
         </Space>
       ),
     },
@@ -321,7 +322,7 @@ export default function PtSessionsPage() {
       render: (_, r) => (
         <div>
           <Text strong>{r.tenHoiVien}</Text>
-          <div style={{ fontSize: 12, color: '#666' }}>{r.maHV} · {r.sdtHoiVien}</div>
+          <div style={{ fontSize: 13, color: '#666' }}>{r.maHV} · {r.sdtHoiVien}</div>
         </div>
       ),
     },
@@ -344,7 +345,7 @@ export default function PtSessionsPage() {
         <div>
           <Text code>{r.maHD}</Text> #{r.stt}
           {r.soBuoiPTConLai !== null && r.soBuoiPTConLai !== undefined && (
-            <div style={{ fontSize: 12, color: '#555' }}>
+            <div style={{ fontSize: 13, color: '#555' }}>
               Còn lại: <b>{r.soBuoiPTConLai}</b> buổi
             </div>
           )}
@@ -401,7 +402,6 @@ export default function PtSessionsPage() {
     },
   ];
 
-  // Cột bảng Tab 2: Đã hoàn thành & Đánh giá (F20)
   const completedColumns = [
     {
       title: 'Mã lịch',
@@ -415,7 +415,7 @@ export default function PtSessionsPage() {
       dataIndex: 'ngayGioTap',
       key: 'ngayGioTap',
       width: 153,
-      render: (v) => formatSessionWindow(v),
+      render: (v) => <SessionWindow isoStr={v} />,
     },
     {
       title: 'Hội viên',
@@ -424,7 +424,7 @@ export default function PtSessionsPage() {
       render: (_, r) => (
         <div>
           <Text strong>{r.tenHoiVien}</Text>
-          <div style={{ fontSize: 12, color: '#666' }}>{r.maHV}</div>
+          <div style={{ fontSize: 13, color: '#666' }}>{r.maHV}</div>
         </div>
       ),
     },
@@ -461,13 +461,13 @@ export default function PtSessionsPage() {
               <Text strong>{r.diemDanhGia}/5</Text>
             </Space>
             {r.nhanXet && (
-              <div style={{ fontSize: 12, color: '#444', marginTop: 2 }}>
+              <div style={{ fontSize: 13, color: '#444', marginTop: 2 }}>
                 <CommentOutlined style={{ marginRight: 4, color: '#888' }} />
                 {r.nhanXet}
               </div>
             )}
             {r.ngayDanhGia && (
-              <div style={{ fontSize: 11, color: '#888' }}>
+              <div style={{ fontSize: 12, color: '#888' }}>
                 Gửi lúc {formatWallClockDisplay(r.ngayDanhGia)}
               </div>
             )}
@@ -514,10 +514,9 @@ export default function PtSessionsPage() {
 
   return (
     <div>
-      {/* Header */}
       <Row justify="space-between" align="middle" gutter={[12, 12]} style={{ marginBottom: 16 }}>
         <Col>
-          <Title level={3} style={{ margin: '0 0 4px' }}>Buổi tập & Đánh giá</Title>
+          <Title className="page-title" level={1} style={{ margin: '0 0 4px' }}>Buổi tập & Đánh giá</Title>
           <Text type="secondary">Xác nhận sau 60 phút tập. Mỗi buổi đã hoàn thành được đánh giá một lần.</Text>
         </Col>
         <Col>
@@ -537,7 +536,6 @@ export default function PtSessionsPage() {
         </Col>
       </Row>
 
-      {/* KPI tổng quan nhanh */}
       <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
         <Col xs={12} sm={6}>
           <Card size="small">
@@ -590,7 +588,7 @@ export default function PtSessionsPage() {
                 <Card size="small" style={{ marginBottom: 12 }}>
                   <Row gutter={[8, 8]} align="bottom">
                     <Col xs={24} sm={6} md={4}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Mã hội viên</Text>
+                      <Text type="secondary" style={{ fontSize: 13 }}>Mã hội viên</Text>
                       <Input
                         placeholder="Nhập mã hội viên"
                         value={pendingFilters.maHV}
@@ -599,7 +597,7 @@ export default function PtSessionsPage() {
                     </Col>
                     {!isTrainer && (
                       <Col xs={24} sm={6} md={4}>
-                        <Text type="secondary" style={{ fontSize: 12 }}>Mã HLV</Text>
+                        <Text type="secondary" style={{ fontSize: 13 }}>Mã HLV</Text>
                         <Input
                           placeholder="Nhập mã HLV"
                           value={pendingFilters.maHLV}
@@ -608,20 +606,14 @@ export default function PtSessionsPage() {
                       </Col>
                     )}
                     <Col xs={12} sm={6} md={4}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Từ ngày</Text>
-                      <Input
-                        type="date"
-                        value={pendingFilters.tuNgay}
-                        onChange={(e) => setPendingFilters((f) => ({ ...f, tuNgay: e.target.value }))}
-                      />
+                      <Text type="secondary" style={{ fontSize: 13 }}>Từ ngày</Text>
+                      <CalendarDateInput value={pendingFilters.tuNgay}
+                        onChange={value => setPendingFilters((f) => ({ ...f, tuNgay: value }))} />
                     </Col>
                     <Col xs={12} sm={6} md={4}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Đến ngày</Text>
-                      <Input
-                        type="date"
-                        value={pendingFilters.denNgay}
-                        onChange={(e) => setPendingFilters((f) => ({ ...f, denNgay: e.target.value }))}
-                      />
+                      <Text type="secondary" style={{ fontSize: 13 }}>Đến ngày</Text>
+                      <CalendarDateInput value={pendingFilters.denNgay}
+                        onChange={value => setPendingFilters((f) => ({ ...f, denNgay: value }))} />
                     </Col>
                     <Col xs={24} md={8}>
                       <Space>
@@ -688,7 +680,7 @@ export default function PtSessionsPage() {
                 <Card size="small" style={{ marginBottom: 12 }}>
                   <Row gutter={[8, 8]} align="bottom">
                     <Col xs={24} sm={6} md={4}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Mã hội viên</Text>
+                      <Text type="secondary" style={{ fontSize: 13 }}>Mã hội viên</Text>
                       <Input
                         placeholder="Nhập mã hội viên"
                         value={completedFilters.maHV}
@@ -697,7 +689,7 @@ export default function PtSessionsPage() {
                     </Col>
                     {!isTrainer && (
                       <Col xs={24} sm={6} md={4}>
-                        <Text type="secondary" style={{ fontSize: 12 }}>Mã HLV</Text>
+                        <Text type="secondary" style={{ fontSize: 13 }}>Mã HLV</Text>
                         <Input
                           placeholder="Nhập mã HLV"
                           value={completedFilters.maHLV}
@@ -706,7 +698,7 @@ export default function PtSessionsPage() {
                       </Col>
                     )}
                     <Col xs={24} sm={6} md={4}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Tình trạng đánh giá</Text>
+                      <Text type="secondary" style={{ fontSize: 13 }}>Tình trạng đánh giá</Text>
                       <Select
                         allowClear
                         placeholder="Tất cả"
@@ -720,20 +712,14 @@ export default function PtSessionsPage() {
                       />
                     </Col>
                     <Col xs={12} sm={6} md={4}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Từ ngày</Text>
-                      <Input
-                        type="date"
-                        value={completedFilters.tuNgay}
-                        onChange={(e) => setCompletedFilters((f) => ({ ...f, tuNgay: e.target.value }))}
-                      />
+                      <Text type="secondary" style={{ fontSize: 13 }}>Từ ngày</Text>
+                      <CalendarDateInput value={completedFilters.tuNgay}
+                        onChange={value => setCompletedFilters((f) => ({ ...f, tuNgay: value }))} />
                     </Col>
                     <Col xs={12} sm={6} md={4}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Đến ngày</Text>
-                      <Input
-                        type="date"
-                        value={completedFilters.denNgay}
-                        onChange={(e) => setCompletedFilters((f) => ({ ...f, denNgay: e.target.value }))}
-                      />
+                      <Text type="secondary" style={{ fontSize: 13 }}>Đến ngày</Text>
+                      <CalendarDateInput value={completedFilters.denNgay}
+                        onChange={value => setCompletedFilters((f) => ({ ...f, denNgay: value }))} />
                     </Col>
                     <Col xs={24} md={4}>
                       <Space>
@@ -795,7 +781,6 @@ export default function PtSessionsPage() {
         ]}
       />
 
-      {/* Modal Đánh giá buổi tập PT (F20) */}
       <Modal
         title={reviewTarget ? `Đánh giá buổi tập PT #${reviewTarget.maLH}` : 'Đánh giá buổi tập PT'}
         open={Boolean(reviewTarget)}
@@ -815,7 +800,7 @@ export default function PtSessionsPage() {
               {reviewTarget.tenHLV} ({reviewTarget.maHLV}) · {reviewTarget.maCN}
             </Descriptions.Item>
             <Descriptions.Item label="Thời gian tập">
-              {formatSessionWindow(reviewTarget.ngayGioTap)}
+              <SessionWindow isoStr={reviewTarget.ngayGioTap} />
             </Descriptions.Item>
           </Descriptions>
         )}

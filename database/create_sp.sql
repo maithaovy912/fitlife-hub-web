@@ -334,14 +334,8 @@ RETURNS TABLE AS RETURN
 );
 GO
 
-/* 
-    ==============================
-    SP NHÂN SỰ VÀ LỊCH HẸN PT
-    ==============================
-*/ 
 
 GO
---SP01: Dieu chuyen nhan su
 CREATE OR ALTER PROCEDURE SP_DIEUCHUYEN_NHANSU
     @MaNV        VARCHAR(10),
     @MaCNMoi     VARCHAR(10),
@@ -362,7 +356,6 @@ BEGIN
     BEGIN TRY
         BEGIN TRAN;
 
-        -- Kiểm tra dữ liệu vào tồn tại
         IF NOT EXISTS (SELECT 1 FROM NHAN_VIEN WHERE MaNV = @MaNV)
             THROW 50040, N'Nhân viên không tồn tại', 1;
 
@@ -375,7 +368,6 @@ BEGIN
         FROM   LICH_SU_CONG_TAC WITH (UPDLOCK, HOLDLOCK)
         WHERE  MaNV = @MaNV;
 
-        -- Kỳ đang mở (nếu có)
         SELECT @MaCNCu   = MaCNMoi,
                @NgayBDCu = NgayBatDau
         FROM   LICH_SU_CONG_TAC
@@ -447,7 +439,6 @@ END;
 GO
 
 GO
---SP06: ĐẶT LỊCH HẸN PT
 CREATE OR ALTER PROCEDURE SP_LICHHEN_DatLich
     @MaHV        VARCHAR(10),
     @MaHD        VARCHAR(15),
@@ -589,7 +580,6 @@ END;
 GO
 
 GO
---SP07: HỦY LỊCH HẸN PT
 CREATE OR ALTER PROCEDURE SP_LICHHEN_HuyLich
     @MaLH       INT,
     @TrangThai  NVARCHAR(50) = NULL OUTPUT,
@@ -663,7 +653,6 @@ END;
 GO
 
 GO
---SP08: XÁC NHẬN HOÀN THÀNH LỊCH TẬP
 CREATE OR ALTER PROCEDURE SP_LICHHEN_XacNhanHoanThanh
     @MaLH          INT,
     @TrangThaiMoi  NVARCHAR(50) = NULL OUTPUT,
@@ -730,12 +719,8 @@ BEGIN
 END;
 GO
 
-/*
-    SP CHEKC IN _ CHECK OUT
-*/
 
 GO
---SP09: CHECK IN
 CREATE OR ALTER PROCEDURE SP_CHECKIN_QuetVao
     @MaHV        VARCHAR(10),
     @MaCuaVao    VARCHAR(10),
@@ -891,7 +876,6 @@ END;
 GO
 
 GO
---SP10: CHECK OUT
 CREATE OR ALTER PROCEDURE SP_CHECKIN_QuetRa
     @MaHV          VARCHAR(10),
     @MaCuaRa       VARCHAR(10),
@@ -973,12 +957,8 @@ BEGIN
 END;
 GO
 
-/*
-    SP HOA HỒNG VÀ LƯƠNG
-*/
 
 GO
---SP02: TÍNH HOA HỒNG
 CREATE OR ALTER PROCEDURE SP_HOAHONG_Tinh
     @MaHLV           VARCHAR(10),
     @Thang           TINYINT,
@@ -1054,7 +1034,6 @@ BEGIN
               AND  TrangThaiDuyet = N'Chưa duyệt';
         -- Dòng 'Đã duyệt': giữ nguyên
 
-        -- (4) Đọc lại tổng tháng đã lưu
         SELECT @SoBuoi         = SoBuoi,
                @TongTien       = TongTien,
                @TrangThaiDuyet = TrangThaiDuyet
@@ -1081,90 +1060,6 @@ BEGIN
 END;
 GO
 
-/*--SP15: DUYỆT HOA HỒNG HVL
-CREATE PROCEDURE SP_HOAHONG_Duyet
-    @MaNV            VARCHAR(10),
-    @Thang           TINYINT,
-    @Nam             SMALLINT,
-    @MaQLDuyet       VARCHAR(10)   OUTPUT,
-    @TrangThaiDuyet  NVARCHAR(10)  = NULL OUTPUT
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT ON;
-    SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
-
-    DECLARE @CuoiThang   DATE,
-            @MaCNHLV     VARCHAR(10),
-            @TrangThaiCu NVARCHAR(10);
-
-    SET @TrangThaiDuyet = NULL;
-
-    BEGIN TRY
-        IF @Thang NOT BETWEEN 1 AND 12 OR @Nam NOT BETWEEN 2000 AND 2100
-            THROW 50065, N'Kỳ hoa hồng không hợp lệ', 1;
-
-        SET @CuoiThang = EOMONTH(DATEFROMPARTS(@Nam, @Thang, 1));
-
-        BEGIN TRAN;
-
-        -- (1) Người duyệt có chức vụ 'Quản lý chi nhánh'
-        IF NOT EXISTS (
-            SELECT 1
-            FROM   NHAN_VIEN
-            WHERE  MaNV   = @MaQLDuyet
-              AND  ChucVu = N'Quản lý chi nhánh'
-        )
-            THROW 50060, N'Người duyệt không phải Quản lý chi nhánh', 1;
-
-        -- (1) Quản lý đúng chi nhánh nơi HLV công tác vào cuối tháng
-        SELECT @MaCNHLV = MaCNMoi
-        FROM   LICH_SU_CONG_TAC
-        WHERE  MaNV       = @MaNV
-          AND  NgayBatDau <= @CuoiThang
-          AND  (NgayKetThuc IS NULL OR NgayKetThuc >= @CuoiThang);
-
-        IF @MaCNHLV IS NULL
-           OR NOT EXISTS (SELECT 1 FROM CHI_NHANH WHERE MaCN = @MaCNHLV AND MaQL = @MaQLDuyet)
-            THROW 50061, N'Người duyệt không quản lý chi nhánh của HLV vào cuối tháng', 1;
-
-        -- (2)(3) Chỉ duyệt dòng 'Chưa duyệt'; giữ nguyên SoBuoi, TongTien
-        UPDATE HOA_HONG_HLV
-        SET    TrangThaiDuyet = N'Đã duyệt',
-               MaQLDuyet      = @MaQLDuyet
-        WHERE  MaNV  = @MaNV
-          AND  Thang = @Thang
-          AND  Nam   = @Nam
-          AND  TrangThaiDuyet = N'Chưa duyệt';
-
-        IF @@ROWCOUNT = 0
-        BEGIN
-            SELECT @TrangThaiCu = TrangThaiDuyet
-            FROM   HOA_HONG_HLV
-            WHERE  MaNV  = @MaNV
-              AND  Thang = @Thang
-              AND  Nam   = @Nam;
-
-            IF @TrangThaiCu IS NULL
-                THROW 50062, N'Chưa có hoa hồng của HLV trong tháng này', 1;
-
-            THROW 50066, N'Hoa hồng tháng này đã được duyệt', 1;
-        END;
-
-        COMMIT;
-
-        SET @TrangThaiDuyet = N'Đã duyệt';
-    END TRY
-    BEGIN CATCH
-        IF XACT_STATE() <> 0 ROLLBACK;
-        THROW;
-    END CATCH;
-
-    SELECT @MaNV AS MaNV, @Thang AS Thang, @Nam AS Nam,
-           @TrangThaiDuyet AS TrangThaiDuyet, @MaQLDuyet AS MaQLDuyet;
-END;
-GO
-*/
 
 GO
 --SP15 (option thay thế) DUYỆT LƯƠNG
@@ -1187,7 +1082,6 @@ BEGIN
     SET @SoDongDuyet = 0;
 
     BEGIN TRY
-        -- (1) Kiểm tra kỳ lương và chi nhánh
         IF @Thang NOT BETWEEN 1 AND 12
            OR @Nam NOT BETWEEN 2000 AND 2100
            OR DATEFROMPARTS(@Nam, @Thang, 1) > CAST(GETDATE() AS DATE)
@@ -1233,7 +1127,6 @@ BEGIN
         )
             THROW 50037, N'Hoa hồng đã thay đổi sau khi lập lương, hãy lập lại bảng lương trước khi duyệt', 1;
 
-        -- (4) Duyệt bảng lương
         UPDATE bl
         SET    bl.TrangThaiDuyet = N'Đã duyệt',
                bl.NgayDuyet      = CAST(GETDATE() AS DATE),
@@ -1269,7 +1162,6 @@ END;
 GO
 
 GO
---SP16: LẬP BẢNG LƯƠNG THÁNG
 CREATE OR ALTER PROCEDURE SP_BANGLUONG_Lap
     @MaCN           VARCHAR(10),
     @Thang          TINYINT,
@@ -1286,7 +1178,6 @@ BEGIN
     SET @SoDongCapNhat = 0;
 
     BEGIN TRY
-        -- (1) Kiểm tra kỳ lương và chi nhánh
         IF @Thang NOT BETWEEN 1 AND 12
            OR @Nam NOT BETWEEN 2000 AND 2100
            OR DATEFROMPARTS(@Nam, @Thang, 1) > CAST(GETDATE() AS DATE)
@@ -1371,7 +1262,6 @@ BEGIN
 END;
 GO
 
--- SP18: TÍNH HOA HỒNG TOÀN CHI NHÁNH (dùng khi chốt lương tháng)
 CREATE OR ALTER PROCEDURE SP_HOAHONG_TinhChiNhanh
     @MaCN          VARCHAR(10),
     @Thang         TINYINT,
@@ -1390,7 +1280,6 @@ BEGIN
     SET @SoHLVCapNhat = 0;
 
     BEGIN TRY
-        -- (1) Kiểm tra kỳ và chi nhánh
         IF @Thang NOT BETWEEN 1 AND 12
            OR @Nam NOT BETWEEN 2000 AND 2100
            OR DATEFROMPARTS(@Nam, @Thang, 1) > CAST(GETDATE() AS DATE)
@@ -1445,7 +1334,6 @@ BEGIN
         THROW;
     END CATCH;
 
-    -- (5) Trả danh sách hoa hồng của các HLV thuộc chi nhánh trong tháng để quản lý xem trước khi duyệt
     SELECT hh.MaNV, nv.HoTen, hh.SoBuoi, hh.TongTien, hh.TrangThaiDuyet
     FROM   HOA_HONG_HLV hh
     JOIN   NHAN_VIEN nv ON nv.MaNV = hh.MaNV

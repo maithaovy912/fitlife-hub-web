@@ -1,4 +1,3 @@
-// F12–F15 – API danh mục gói và đăng ký gói.
 const { getPool, sql } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
 
@@ -149,7 +148,6 @@ function toPackage(row) {
   };
 }
 
-// GET /packages?loaiGoi=
 exports.listPackages = async (req, res, next) => {
   try {
     const allowedQuery = new Set(['loaiGoi']);
@@ -181,7 +179,6 @@ exports.listPackages = async (req, res, next) => {
   }
 };
 
-// GET /packages/:id
 exports.getPackageById = async (req, res, next) => {
   try {
     const maGoi = readIdentifier(req.params.id, 'maGoi', 10);
@@ -201,7 +198,6 @@ exports.getPackageById = async (req, res, next) => {
   }
 };
 
-// POST /packages — mã gói mới có dạng GD + 6 chữ số.
 exports.createPackage = async (req, res, next) => {
   const input = readPackageInput(req.body);
   if (input.error) return fail(req, res, 400, input.error);
@@ -251,7 +247,6 @@ exports.createPackage = async (req, res, next) => {
   }
 };
 
-// PUT /packages/:id
 exports.updatePackage = async (req, res, next) => {
   const maGoi = readIdentifier(req.params.id, 'maGoi', 10);
   if (maGoi.error) return fail(req, res, 400, maGoi.error);
@@ -281,7 +276,6 @@ exports.updatePackage = async (req, res, next) => {
   }
 };
 
-// GET /subscriptions?maHV=&trangThai=&sapHetHan=&page=&size=
 exports.listSubscriptions = async (req, res, next) => {
   try {
     const allowedQuery = new Set(['maHV', 'trangThai', 'sapHetHan', 'page', 'size']);
@@ -479,6 +473,5 @@ async function addSubscription(req, res, next, renew) {
 exports.activateSubscription = (req, res, next) =>
   addSubscription(req, res, next, false);
 
-// POST /subscriptions/renew
 exports.renewSubscription = (req, res, next) =>
   addSubscription(req, res, next, true);

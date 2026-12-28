@@ -1,3 +1,5 @@
+import { formatVnd, formatDateTime, formatDate } from '../../utils/displayFormat';
+import CalendarDateInput from '../../components/CalendarDateInput';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -32,30 +34,23 @@ import { ACCESS, hasAnyRole } from '../../constants/roles';
 
 const { Title, Text } = Typography;
 
+// Older demo fixtures include a GroupX scenario label in the full-name field.
+function InvoiceMemberName({ name }) {
+  const scenario = name?.match(/ (GroupX (?:Còn Hạn|Hết Hạn))$/u);
+  if (!scenario) return <Text strong>{name}</Text>;
+  return (
+    <>
+      <Text strong>{name.slice(0, scenario.index)}</Text>
+      <div><Text type="secondary">{scenario[1]}</Text></div>
+    </>
+  );
+}
+
 const STATUS_COLOR = {
   'Chờ thanh toán': 'warning',
   'Đã thanh toán': 'success',
   'Đã hủy': 'default',
 };
-
-const currencyFmt = new Intl.NumberFormat('vi-VN', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
-
-function formatVnd(val) {
-  const num = Number(val);
-  return Number.isFinite(num) ? `${currencyFmt.format(num)} ₫` : '—';
-}
-
-function formatDateTime(isoStr) {
-  if (!isoStr) return '—';
-  const clean = String(isoStr).replace('Z', '').replace('T', ' ').slice(0, 19);
-  const [d, t] = clean.split(' ');
-  if (!d) return clean;
-  const [y, m, day] = d.split('-');
-  return t ? `${day}/${m}/${y} ${t}` : `${day}/${m}/${y}`;
-}
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -80,8 +75,8 @@ function openReceiptPrintWindow(detail) {
         <td>${escapeHtml(r.maSP)}</td>
         <td>${escapeHtml(r.tenSP)}</td>
         <td style="text-align:center">${r.soLuong}</td>
-        <td style="text-align:right">${escapeHtml(formatVnd(r.donGia))}</td>
-        <td style="text-align:right">${escapeHtml(formatVnd(r.thanhTien))}</td>
+        <td style="text-align:right;white-space:nowrap">${escapeHtml(formatVnd(r.donGia))}</td>
+        <td style="text-align:right;white-space:nowrap">${escapeHtml(formatVnd(r.thanhTien))}</td>
       </tr>
     `)
     .join('');
@@ -91,9 +86,9 @@ function openReceiptPrintWindow(detail) {
       <tr>
         <td style="text-align:center">${g.stt}</td>
         <td>${escapeHtml(g.maGoi)} — ${escapeHtml(g.tenGoi)} (${escapeHtml(g.loaiGoi)})</td>
-        <td>${escapeHtml(g.ngayBatDau || '—')} → ${escapeHtml(g.ngayHetHan || '—')}</td>
+        <td>${escapeHtml(formatDate(g.ngayBatDau))} → ${escapeHtml(formatDate(g.ngayHetHan))}</td>
         <td style="text-align:center">${g.soBuoiPTConLai ?? '—'}</td>
-        <td style="text-align:right">${escapeHtml(formatVnd(g.donGia))}</td>
+        <td style="text-align:right;white-space:nowrap">${escapeHtml(formatVnd(g.donGia))}</td>
       </tr>
     `)
     .join('');
@@ -139,7 +134,7 @@ function openReceiptPrintWindow(detail) {
       </table>` : ''}
     <div class="total">
       <div>Tỷ lệ giảm giá: <strong>${(Number(detail.tyLeGiamGia) * 100).toFixed(2)}%</strong></div>
-      <div style="margin-top:4px;font-size:17px">Tổng thanh toán: <strong>${escapeHtml(formatVnd(detail.tongThanhToan))}</strong></div>
+      <div style="margin-top:4px;font-size:17px">Tổng thanh toán: <strong style="white-space:nowrap">${escapeHtml(formatVnd(detail.tongThanhToan))}</strong></div>
     </div>
     <div class="foot">Hóa đơn đã thanh toán không hỗ trợ hủy trên hệ thống. Cảm ơn quý khách!</div>
   </body>
@@ -183,7 +178,6 @@ export default function InvoicesPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Modal Chi tiết & In lại (F29)
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailData, setDetailData] = useState(null);
@@ -281,21 +275,22 @@ export default function InvoicesPage() {
       dataIndex: 'ngayLap',
       key: 'ngayLap',
       width: 155,
-      render: (v) => formatDateTime(v),
+      render: formatDateTime,
     },
     {
       title: 'Hội viên',
       key: 'member',
       render: (_, r) => (
         <div>
-          <Text strong>{r.hoTen}</Text>
-          <div><Text type="secondary" style={{ fontSize: 12 }}>{r.maHV} · {r.sdt}</Text></div>
+          <InvoiceMemberName name={r.hoTen} />
+          <div><Text type="secondary" style={{ fontSize: 13 }}>{r.maHV} · {r.sdt}</Text></div>
         </div>
       ),
     },
     {
       title: 'Giảm giá',
       dataIndex: 'tyLeGiamGia',
+      className: 'numeric-value',
       key: 'tyLeGiamGia',
       width: 95,
       align: 'right',
@@ -304,6 +299,7 @@ export default function InvoicesPage() {
     {
       title: 'Tổng thanh toán',
       dataIndex: 'tongThanhToan',
+      className: 'numeric-value',
       key: 'tongThanhToan',
       width: 145,
       align: 'right',
@@ -341,7 +337,7 @@ export default function InvoicesPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <Space align="center" wrap>
-            <Title level={3} style={{ margin: 0 }}>Hóa đơn</Title>
+            <Title className="page-title" level={1} style={{ margin: 0 }}>Hóa đơn</Title>
             {user?.maCN && <Tag color="blue">Chi nhánh {user.maCN}</Tag>}
             {lastLatencyMs !== null && (
               <Tag icon={<ThunderboltOutlined />}>
@@ -411,20 +407,14 @@ export default function InvoicesPage() {
             ]}
             style={{ width: 155 }}
           />
-          <Input
-            type="date"
-            value={filters.tuNgay}
-            onChange={(e) => setFilters((p) => ({ ...p, tuNgay: e.target.value }))}
+          <CalendarDateInput value={filters.tuNgay}
+            onChange={value => setFilters((p) => ({ ...p, tuNgay: value }))}
             title="Từ ngày"
-            style={{ width: 145 }}
-          />
-          <Input
-            type="date"
-            value={filters.denNgay}
-            onChange={(e) => setFilters((p) => ({ ...p, denNgay: e.target.value }))}
+            style={{ width: 145 }} />
+          <CalendarDateInput value={filters.denNgay}
+            onChange={value => setFilters((p) => ({ ...p, denNgay: value }))}
             title="Đến ngày"
-            style={{ width: 145 }}
-          />
+            style={{ width: 145 }} />
           <Button icon={<SearchOutlined />} onClick={handleSearch}>
             Tra cứu
           </Button>
@@ -457,7 +447,6 @@ export default function InvoicesPage() {
         />
       </Card>
 
-      {/* Modal Chi tiết & In lại Hóa đơn (TUYỆT ĐỐI KHÔNG CÓ NÚT HỦY HÓA ĐƠN) */}
       <Modal
         open={detailModalOpen}
         width={760}
@@ -496,9 +485,9 @@ export default function InvoicesPage() {
               <Descriptions.Item label="Thanh toán">
                 {detailData.hinhThucThanhToan ? `${detailData.hinhThucThanhToan} · ${formatDateTime(detailData.ngayThanhToan)}` : 'Chưa thanh toán'}
               </Descriptions.Item>
-              <Descriptions.Item label="Tỷ lệ giảm giá">{`${(Number(detailData.tyLeGiamGia) * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`}</Descriptions.Item>
+              <Descriptions.Item label="Tỷ lệ giảm giá"><strong className="numeric-value">{`${(Number(detailData.tyLeGiamGia) * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`}</strong></Descriptions.Item>
               <Descriptions.Item label="Tổng thanh toán">
-                <Text strong style={{ color: '#cf1322', fontSize: 16 }}>
+                <Text strong className="invoice-amount" style={{ color: '#cf1322', fontSize: 16 }}>
                   {formatVnd(detailData.tongThanhToan)}
                 </Text>
               </Descriptions.Item>
@@ -511,13 +500,15 @@ export default function InvoicesPage() {
                   size="small"
                   rowKey="maSP"
                   pagination={false}
+                  className="invoice-lines"
+                  scroll={{ x: 'max-content' }}
                   dataSource={detailData.chiTietSanPham}
                   columns={[
                     { title: 'Mã SP', dataIndex: 'maSP', width: 90 },
                     { title: 'Tên sản phẩm', dataIndex: 'tenSP' },
-                    { title: 'SL', dataIndex: 'soLuong', width: 60, align: 'center' },
-                    { title: 'Đơn giá', dataIndex: 'donGia', width: 120, align: 'right', render: (v) => formatVnd(v) },
-                    { title: 'Thành tiền', dataIndex: 'thanhTien', width: 130, align: 'right', render: (v) => formatVnd(v) },
+                    { title: 'SL', dataIndex: 'soLuong', className: 'numeric-value', width: 60, align: 'center' },
+                    { title: 'Đơn giá', dataIndex: 'donGia', className: 'numeric-value', width: 120, align: 'right', render: formatVnd },
+                    { title: 'Thành tiền', dataIndex: 'thanhTien', className: 'numeric-value', width: 130, align: 'right', render: formatVnd },
                   ]}
                 />
               </>
@@ -530,13 +521,15 @@ export default function InvoicesPage() {
                   size="small"
                   rowKey="stt"
                   pagination={false}
+                  className="invoice-lines"
+                  scroll={{ x: 'max-content' }}
                   dataSource={detailData.chiTietGoi}
                   columns={[
                     { title: 'STT', dataIndex: 'stt', width: 55 },
                     { title: 'Gói dịch vụ', dataIndex: 'tenGoi', render: (v, r) => `${r.maGoi} · ${v} (${r.loaiGoi})` },
-                    { title: 'Thời hạn', key: 'dates', render: (_, r) => `${r.ngayBatDau || '—'} → ${r.ngayHetHan || '—'}` },
-                    { title: 'Buổi PT', dataIndex: 'soBuoiPTConLai', width: 75, align: 'center', render: (v) => v ?? '—' },
-                    { title: 'Đơn giá', dataIndex: 'donGia', width: 115, align: 'right', render: (v) => formatVnd(v) },
+                    { title: 'Thời hạn', key: 'dates', render: (_, r) => `${formatDate(r.ngayBatDau)} → ${formatDate(r.ngayHetHan)}` },
+                    { title: 'Buổi PT', dataIndex: 'soBuoiPTConLai', className: 'numeric-value', width: 75, align: 'center', render: (v) => v ?? '—' },
+                    { title: 'Đơn giá', dataIndex: 'donGia', className: 'numeric-value', width: 115, align: 'right', render: formatVnd },
                     { title: 'Trạng thái', dataIndex: 'trangThai', width: 115, render: (v) => <Tag color={v === 'Đang hiệu lực' ? 'green' : 'default'}>{v}</Tag> },
                   ]}
                 />

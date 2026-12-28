@@ -1,20 +1,5 @@
-/* ============================================================================
-   FITLIFE HUB – GIAI ĐOẠN 2: SCRIPT SINH DỮ LIỆU MẪU QUY MÔ LỚN (insert_data.sql)
-   ----------------------------------------------------------------------------
-   - Người phụ trách : Lê Văn Quốc (M4 – Nhóm 4, CSC12002 – 2627.ADB.01)
-   - Nguồn lược đồ   : GIAI ĐOẠN 2 _ CSDLNC_TABLES.xlsx (20 bảng, HOA_DON.MaCN)
-   - Thứ tự chạy     : 1) create_tables.sql  -->  2) insert_data.sql
-                       3) create_triggers_*.sql --> 4) create_sp_*.sql
-   - Tương thích     : Chạy giống hệt trên CẢ 2 DB (Có Partition & Không Partition).
-                       Chọn đúng DB cần nạp ở dòng USE (hoặc trên SSMS) rồi bấm F5.
-   - Quy mô mặc định (@Scale = 1.00):
-       * HOI_VIEN       : ~100.005 dòng   | HOA_DON       : ~220.009 dòng
-       * DANG_KY_GOI    : ~183.003 dòng   | CT_HOA_DON_SP : ~103.508 dòng
-       * LICH_HEN_PT    : ~80.171 dòng    | CHECK_IN      : ~440.000 dòng (12 tháng)
-       * Tổng toàn CSDL : ~1,17 triệu dòng (đã test thực tế SQL Server 2022)
-   - Chế độ test nhanh: Đổi @Scale = 0.10 để nạp ~115k dòng trong ~3–5 giây khi
-                       kiểm tra cú pháp ghép với create_tables.sql của Minh.
-   ============================================================================ */
+/* Lê Văn Quốc (M4). Nạp dữ liệu sau create_tables.sql và trước khi cài trigger.
+   Dùng @Scale = 0.10 để kiểm tra với bộ dữ liệu nhỏ. */
 
 -- Bỏ comment dòng dưới và đổi tên DB tương ứng (FitLifeHub_Partition / FitLifeHub_NoPartition):
 -- USE FitLifeHub;
@@ -31,9 +16,6 @@ SET NOCOUNT ON;
 SET XACT_ABORT ON;
 SET DATEFIRST 1;
 
-/* ============================================================================
-   0. BIẾN CẤU HÌNH ĐẦU FILE (Sửa nhanh trong 5 giây nếu cần khớp create_tables.sql)
-   ============================================================================ */
 DECLARE @Scale          DECIMAL(4,2) = 1.00;   -- 1.00 = Bản chuẩn (~1.17M dòng) | 0.10 = Test nhanh
 DECLARE @MaHangSilver   VARCHAR(10)  = 'HG01';
 DECLARE @MaHangGold     VARCHAR(10)  = 'HG02';
@@ -64,9 +46,6 @@ DECLARE @NumLiveCheckin INT = CASE WHEN @Scale >= 0.50 THEN 300 ELSE 60 END;
 DECLARE @tStart DATETIME2(3) = SYSDATETIME();
 PRINT N'=== BẮT ĐẦU NẠP DỮ LIỆU FITLIFE HUB (Scale = ' + CAST(@Scale AS NVARCHAR(10)) + N') ===';
 
-/* ============================================================================
-   1. TẠO BẢNG SỐ TALLY TABLE #N (1 .. 500.000) – SINH SET-BASED SIÊU TỐC
-   ============================================================================ */
 IF OBJECT_ID('tempdb..#N') IS NOT NULL DROP TABLE #N;
 ;WITH E1(N) AS (SELECT 1 FROM (VALUES (1),(1),(1),(1),(1),(1),(1),(1),(1),(1)) v(n)),
       E2(N) AS (SELECT 1 FROM E1 a CROSS JOIN E1 b),
@@ -79,13 +58,9 @@ WHERE n <= 500000;
 
 CREATE UNIQUE CLUSTERED INDEX IX_Tally_N ON #N(n);
 
-/* ============================================================================
-   2. TẦNG DANH MỤC & CẤU HÌNH CƠ SỞ (10 BẢNG NỀN; HANG_HOI_VIEN ĐÃ SEED TRONG create_tables.sql)
-   ============================================================================ */
 
 -- 2.1. HANG_HOI_VIEN: Dùng lại 3 dòng chuẩn (HG01/HG02/HG03) đã được chèn sẵn trong create_tables.sql.
 
--- 2.2. NHAN_VIEN (480 dòng: 12 Quản lý CN, 240 HLV, 120 Lễ tân, 108 NV bán hàng)
 -- Nạp trước CHI_NHANH để thỏa FK CHI_NHANH.MaQL -> NHAN_VIEN.MaNV
 INSERT INTO NHAN_VIEN (MaNV, HoTen, SDT, ChucVu, LuongCoBan)
 SELECT
@@ -114,7 +89,6 @@ SELECT
 FROM #N
 WHERE n <= 480;
 
--- 2.3. CHI_NHANH (12 chi nhánh cố định theo GĐ-01, RB-NS-01..04)
 INSERT INTO CHI_NHANH (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, TrangThai, SucChuaToiDa, MaQL)
 VALUES
     ('CN01', N'FitLife Quận 1 - Nguyễn Huệ',      N'125 Nguyễn Huệ, Quận 1, TP.HCM',               '0281000001', '05:30:00', '22:00:00', N'Đang hoạt động', 260, 'NV0001'),
@@ -130,7 +104,6 @@ VALUES
     ('CN11', N'FitLife Ninh Kiều - 30 Tháng 4',   N'205 Đường 30 Tháng 4, Quận Ninh Kiều, Cần Thơ','0292100011', '05:30:00', '22:00:00', N'Đang hoạt động', 150, 'NV0011'),
     ('CN12', N'FitLife Lê Chân - Lạch Tray',      N'98 Lạch Tray, Quận Lê Chân, Hải Phòng',        '0225100012', '05:30:00', '22:00:00', N'Đang hoạt động', 150, 'NV0012');
 
--- 2.4. CN_DICH_VU_TIEN_ICH (60 dòng: 5 tiện ích/chi nhánh)
 INSERT INTO CN_DICH_VU_TIEN_ICH (MaCN, DichVuTienIch)
 SELECT cn.MaCN, dv.TenDV
 FROM CHI_NHANH cn
@@ -142,7 +115,6 @@ CROSS JOIN (VALUES
     (N'Khu Spa & Sauna')
 ) dv(TenDV);
 
--- 2.5. CUA_KIEM_SOAT (36 cửa: 3 cửa/chi nhánh: C1, C2 vào; C3 ra)
 -- LƯU Ý CHO create_tables.sql: Phải khai báo UNIQUE(MaCua, MaCN) (KHÔNG đặt UNIQUE riêng trên MaCN).
 INSERT INTO CUA_KIEM_SOAT (MaCua, TenThietBi, MaCN)
 SELECT
@@ -156,7 +128,6 @@ CROSS JOIN (VALUES
     (3, N'Ra 1 (Thẻ/QR)')
 ) g(SoCua, MoTa);
 
--- 2.6. GOI_DICH_VU (10 gói đủ 5 loại theo RB-GD-01)
 INSERT INTO GOI_DICH_VU (MaGoi, TenGoi, LoaiGoi, ThoiHan, SoBuoiPT, Gia)
 VALUES
     ('G01', N'Gym Tiêu chuẩn 3 tháng',               N'Gym',    3,  NULL, 1500000),
@@ -331,9 +302,6 @@ WHERE TransferDate IS NOT NULL;
 
 PRINT N'  + Đã nạp xong nhóm Danh mục & Nhân sự (10 bảng nền; dùng lại HANG_HOI_VIEN HG01..HG03).';
 
-/* ============================================================================
-   3. NẠP HOI_VIEN (100.000 dòng) – ĐÚNG ĐỊNH DẠNG SĐT, CCCD, TUỔI >= 12
-   ============================================================================ */
 INSERT INTO HOI_VIEN (
     MaHV, HoTen, SDT, Email, CCCD, GioiTinh, NgaySinh, DiaChi,
     NgayDangKy, NgayCapNhatChiTieu, TongChiTieu12T, DiemLoyalty, MaHang
@@ -391,13 +359,13 @@ WHERE n <= @NumMembers;
 
 PRINT N'  + Đã nạp ' + CAST(@NumMembers AS NVARCHAR(20)) + N' dòng HOI_VIEN.';
 
-/* ============================================================================
+/*
    4. NẠP HOA_DON (~220.000 dòng), DANG_KY_GOI (~183.000 dòng), CT_HOA_DON_SP (~103.500 dòng)
       - Block A (1 .. 100.000): Gói Gym/Yoga/GroupX (1 HĐ/hội viên; 2% Chờ thanh toán; ~4% sắp hết hạn 1-7 ngày)
       - Block B (100.001 .. 150.000): Gói PT 1-1 (50.000 HĐ; 8.000 Platinum có thêm STT=2 nối tiếp)
       - Block C (150.001 .. 175.000): Vé Spa lẻ trong ngày (25.000 HĐ)
       - Block D (175.001 .. 220.000): Bán sản phẩm lẻ (45.000 HĐ, ~103.500 dòng chi tiết)
-   ============================================================================ */
+*/
 
 -- 4.1. HOA_DON – Block A: Gói Gym / Yoga / GroupX
 -- Đồng bộ ngay ngày lập/thanh toán cho các gói cài sắp hết hạn 1–7 ngày (n % 25 = 1) để khớp 100% NgayBatDau.
@@ -641,14 +609,7 @@ WHERE x.n <= @NumRetailInv
 
 PRINT N'  + Đã nạp xong HOA_DON, DANG_KY_GOI và CT_HOA_DON_SP.';
 
-/* ============================================================================
-   5. NẠP LICH_HEN_PT (~80.160 dòng)
-      - Trải đều đủ 300 ngày quá khứ ở MỌI mức @Scale (luôn có buổi trước & sau @TransferDatePT)
-      - Đảm bảo 0 trùng/giao thoa 60 phút cho cả HLV & Hội viên (RB-LH-03, RB-LH-06)
-      - MaCN khớp tuyệt đối LICH_SU_CONG_TAC của HLV tại ngày tập (RB-LH-04)
-      - Ngày tập nằm trọn trong [NgayBatDau, NgayHetHan] gói PT (RB-LH-02)
-      - Lịch tương lai 'Đã đặt' luôn cách >= 48 giờ (thỏa RB-LH-08 >= 24h)
-   ============================================================================ */
+-- Trải lịch qua ngày điều chuyển ở mọi mức @Scale để kiểm tra đúng chi nhánh của HLV.
 ;WITH PTBase AS (
     SELECT
         k,
@@ -721,13 +682,13 @@ JOIN LICH_SU_CONG_TAC ls
 
 PRINT N'  + Đã nạp xong LICH_HEN_PT (' + CAST(@NumPastPT + @NumFuturePT AS NVARCHAR(20)) + N' dòng).';
 
-/* ============================================================================
+/*
    6. NẠP CHECK_IN (~440.000 dòng trải đều 12 tháng, đủ cả 3 nhánh vào cổng BR_CI_01)
       - Phần 6.1: ~410.000 lượt check-in bằng gói Gym/Yoga/GroupX (~70% vào khung 17h–20h)
       - Phần 6.2: ~14.000 lượt check-in bằng vé Spa quá khứ (chặn trùng ngày với 6.1)
       - Phần 6.3: ~15.000 lượt check-in bằng lịch hẹn PT đã hoàn thành (vào sớm 15 phút; chặn trùng ngày)
       - Phần 6.4: 300 lượt check-in ĐANG MỞ (cài CN11 đạt ~93% sức chứa để test cảnh báo F25/SP14)
-   ============================================================================ */
+*/
 
 -- 6.1. Check-in gói Gym / Yoga / GroupX (5 lượt/gói cách nhau 16 ngày -> thỏa Anti-passback & phủ đều 12 tháng)
 INSERT INTO CHECK_IN (MaHV, MaCN, MaCuaVao, MaCuaRa, MaHD, STT, ThoiGianVao, ThoiGianRa)
@@ -874,7 +835,7 @@ CROSS APPLY (
 
 PRINT N'  + Đã nạp xong CHECK_IN (đủ Gym/Yoga/GroupX, Spa, PT 1-1 và ' + CAST(@NumLiveCheckin AS NVARCHAR(10)) + N' lượt đang mở).';
 
-/* ============================================================================
+/*
    6.5. DỮ LIỆU "MẪU VÀNG" PHỤC VỤ DEMO & KIỂM THỬ CÁC CA BIÊN (KNOWN TEST IDs)
         Nạp TRƯỚC bước 7 để mọi cột dẫn xuất (TongThanhToan, SoBuoiPTConLai,
         TongChiTieu12T, DiemLoyalty, HOA_HONG_HLV, BANG_LUONG) tự động khớp 100%!
@@ -886,7 +847,7 @@ PRINT N'  + Đã nạp xong CHECK_IN (đủ Gym/Yoga/GroupX, Spa, PT 1-1 và ' +
    - HV_TEST15M + HD_TEST_15A/B: Chi tiêu 14.880.000 (Silver) + HĐ 120.000 -> chạm ĐÚNG 15.000.000 (Gold) (TG02 + SP03 + TG01)
    - HV_TEST35M + HD_TEST_35A/B: Chi tiêu ĐÚNG 35.000.000 (Gold biên trên) + HĐ 120.000 -> lên Platinum (TG02 + SP03 + TG01)
    - NV0013 (Chưa duyệt tháng trước) & NV0014 (Đã duyệt tháng trước): HLV chuyển CN01 -> CN02 ngày 15 tháng trước -> test SP02/SP15/SP16
-   ============================================================================ */
+*/
 
 -- 6.5.1. 5 hội viên mẫu vàng độc lập (không trùng gói với tập 100k hội viên nền)
 INSERT INTO HOI_VIEN (
@@ -952,9 +913,6 @@ SELECT 'HD_TEST_PT2', 1, 'CN01', 'NV0021', DATEADD(HOUR, 6, CAST(DATEADD(DAY,  3
 
 PRINT N'  + Đã nạp xong nhóm dữ liệu mẫu vàng (5 hội viên test, 9 HĐ test, 11 lịch PT test).';
 
-/* ============================================================================
-   7. ĐỒNG BỘ 100% CÁC CỘT DẪN XUẤT & SINH CÁC BẢNG TỔNG HỢP
-   ============================================================================ */
 
 -- 7.1. Đồng bộ DANG_KY_GOI.DaSuDungSpa cho các vé Spa đã check-in
 UPDATE dkg
@@ -1147,10 +1105,10 @@ DROP TABLE #N;
 
 PRINT N'  + Đã đồng bộ xong 100% cột dẫn xuất & nạp LICH_SU_HANG_HOI_VIEN, HOA_HONG_HLV, BANG_LUONG.';
 
-/* ============================================================================
+/*
    8. KHỐI TỰ KIỂM TRA TOÀN VẸN & THỐNG KÊ (SELF-CHECK)
       Mọi dòng kiểm tra lỗi ở mục 8.2 PHẢI trả về SoLoi = 0.
-   ============================================================================ */
+*/
 PRINT N'=== HOÀN TẤT NẠP DỮ LIỆU TRONG ' + CAST(DATEDIFF(MILLISECOND, @tStart, SYSDATETIME()) / 1000.0 AS NVARCHAR(20)) + N' GIÂY ===';
 
 -- 8.1. Thống kê số dòng 20 bảng

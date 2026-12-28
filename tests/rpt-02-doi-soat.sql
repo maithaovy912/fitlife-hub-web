@@ -1,4 +1,4 @@
-/* ============================================================================
+/*
    FitLife Hub - Đối soát Báo cáo Mật độ Check-in & Lấp đầy RPT-02 (F32)
    Mục đích:
      1. Đối chiếu 1 chi nhánh, 1 ngày: phân biệt rõ 2 số đo theo từng khung giờ
@@ -13,7 +13,7 @@
      3. Kiểm chứng ca biên (mô phỏng độc lập không ghi bảng thật):
         - Khách vào 16:50, ra 18:10 -> có mặt ở 16h, 17h, 18h nhưng chỉ 1 lượt vào ở 16h.
         - Khách vào ngày hôm trước có ThoiGianRa IS NULL -> KHÔNG bị tính tràn sang ngày hôm sau.
-   ============================================================================ */
+*/
 
 -- USE FitLifeHub;
 -- GO
@@ -21,9 +21,7 @@
 DECLARE @MaCN VARCHAR(10) = 'CN01';
 DECLARE @Ngay DATE        = '2026-12-10';
 
--- ============================================================================
 -- 1. ĐỐI CHIẾU 1 CHI NHÁNH, 1 NGÀY THEO TỪNG KHUNG GIỜ (KHỚP API F32)
--- ============================================================================
 WITH ChiNhanhInfo AS (
     SELECT
         MaCN,
@@ -85,9 +83,7 @@ GROUP BY k.Gio, k.SucChuaToiDa
 ORDER BY k.Gio ASC
 OPTION (MAXRECURSION 30);
 
--- ============================================================================
 -- 2. ĐỐI SOÁT TỔNG LƯỢT VÀO TRONG NGÀY (TRỰC TIẾP TRÊN dbo.CHECK_IN)
--- ============================================================================
 SELECT
     @MaCN AS MaCN,
     CONVERT(VARCHAR(10), @Ngay, 23) AS NgayDoiSoat,
@@ -99,7 +95,6 @@ WHERE MaCN = @MaCN
   AND ThoiGianVao >= @Ngay
   AND ThoiGianVao < DATEADD(DAY, 1, @Ngay);
 
--- ============================================================================
 -- 3. KIỂM CHỨNG CA BIÊN (VÀO 16:50 - RA 18:10 & LƯỢT NULL NGÀY CŨ)
 -- Kỳ vọng trên ngày 2026-12-10:
 --   15:00-16:00 -> SoLuotVao = 0, KhachCoMat = 0
@@ -108,7 +103,6 @@ WHERE MaCN = @MaCN
 --   18:00-19:00 -> SoLuotVao = 0, KhachCoMat = 1
 --   19:00-20:00 -> SoLuotVao = 0, KhachCoMat = 0
 --   (Lượt vào 2026-12-09 20:00 ThoiGianRa NULL không được tính sang 2026-12-10)
--- ============================================================================
 DECLARE @MocBien TABLE (
     MaCheckIn   BIGINT,
     MaHV        VARCHAR(10),

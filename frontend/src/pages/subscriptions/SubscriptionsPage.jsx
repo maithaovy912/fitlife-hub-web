@@ -1,3 +1,4 @@
+import { formatDate, formatVnd } from '../../utils/displayFormat';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert, Button, Pagination, Form, Input, Modal, Select, Space, Table, Tag, Typography, message,
@@ -19,13 +20,6 @@ const STATUS_COLOR = {
 
 function errorText(error, fallback) {
   return error?.message || error?.data?.message || fallback;
-}
-
-function formatDate(value) {
-  if (!value) return '—';
-  const date = String(value).slice(0, 10);
-  const [year, month, day] = date.split('-');
-  return year && month && day ? `${day}/${month}/${year}` : date;
 }
 
 export default function SubscriptionsPage() {
@@ -199,7 +193,7 @@ export default function SubscriptionsPage() {
     { title: 'Loại', dataIndex: 'loaiGoi', width: 90 },
     { title: 'Mã HĐ', dataIndex: 'maHD', width: 110 },
     { title: 'Ngày bắt đầu', dataIndex: 'ngayBatDau', width: 120, render: formatDate },
-    { title: 'Ngày hết hạn', dataIndex: 'ngayHetHan', width: 120, render: formatDate },
+    { title: 'Ngày hết hạn', dataIndex: 'ngayHetHan', className: 'numeric-value', width: 120, render: formatDate },
     { title: 'Trạng thái', dataIndex: 'trangThai', width: 130, render: value => (
       <Tag color={STATUSES.includes(value) ? STATUS_COLOR[value] : 'default'}>{value}</Tag>
     ) },
@@ -219,7 +213,7 @@ export default function SubscriptionsPage() {
 
   return (
     <div>
-      <Title level={3}>Tra cứu đăng ký gói</Title>
+      <Title className="page-title" level={1}>Tra cứu đăng ký gói</Title>
       <Space wrap style={{ marginBottom: 16 }}>
         <Input allowClear placeholder="Mã hội viên" style={{ width: 150 }}
           value={filters.maHV} onChange={event => setFilters(value => ({ ...value, maHV: event.target.value }))} />
@@ -274,7 +268,7 @@ export default function SubscriptionsPage() {
             rules={[{ required: true, message: 'Chọn gói dịch vụ.' }]}>
             <Select showSearch optionFilterProp="label" loading={packagesLoading}
               options={availablePackages.map(item => ({ value: item.maGoi,
-                label: item.maGoi + ' · ' + item.tenGoi + ' · ' + item.gia.toLocaleString('vi-VN') + ' đ' }))} />
+                label: item.maGoi + ' · ' + item.tenGoi + ' · ' + formatVnd(item.gia) }))} />
           </Form.Item>
           {actionError && <Alert type="error" showIcon message={actionError} />}
           <p style={{ margin: '12px 0' }}>Thao tác này thêm một dòng tính tiền. Gói được kích hoạt khi thanh toán.</p>

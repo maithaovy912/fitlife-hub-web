@@ -1,4 +1,3 @@
-// F21–F25 – API kiosk check-in/check-out và số khách hiện tại.
 const { getPool, sql } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
 
@@ -50,7 +49,6 @@ function readCheckOutInput(body) {
   return { value: { maHV: maHV.value, maCua: maCua.value } };
 }
 
-// GET /api/kiosk/gates
 exports.listGates = async (req, res, next) => {
   const maCN = String(req.user?.maCN ?? req.user?.MaCN ?? '').trim();
   if (!maCN) return fail(req, res, 403, 'Tài khoản không có mã chi nhánh');
@@ -128,7 +126,6 @@ function checkOutFailureStatus(message) {
   return 409;
 }
 
-// POST /api/kiosk/checkin
 exports.checkIn = async (req, res, next) => {
   const input = readCheckInInput(req.body);
   if (input.error) return fail(req, res, 400, input.error);
@@ -185,7 +182,6 @@ exports.checkIn = async (req, res, next) => {
   }
 };
 
-// POST /api/kiosk/checkout
 exports.checkOut = async (req, res, next) => {
   const input = readCheckOutInput(req.body);
   if (input.error) return fail(req, res, 400, input.error);
@@ -222,7 +218,6 @@ exports.checkOut = async (req, res, next) => {
   }
 };
 
-// GET /api/branches/:maCN/occupancy
 exports.getOccupancy = async (req, res, next) => {
   const parsedMaCN = readIdentifier(req.params.maCN, 'maCN');
   if (parsedMaCN.error) return fail(req, res, 400, parsedMaCN.error);

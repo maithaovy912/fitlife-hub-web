@@ -140,7 +140,7 @@ export default function BranchPage() {
         <div>
           <div className="branch-label">QUẢN LÝ CHI NHÁNH · {branch.maCN}</div>
           <Space wrap>
-            <h1>{branch.tenCN}</h1>
+            <h1 className="page-title">{branch.tenCN}</h1>
             <Tag color={branch.trangThai === 'Đang hoạt động' ? 'success' : 'default'}>{branch.trangThai}</Tag>
           </Space>
         </div>

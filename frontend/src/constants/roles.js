@@ -14,7 +14,6 @@ export const EMPLOYEE_ROLES = [
 ];
 export const ALL_ROLES = [...EMPLOYEE_ROLES, ROLE.CHAIN_MANAGER];
 
-// Menu và route dùng chung quyền.
 export const ACCESS = {
   dashboard: ALL_ROLES,
   branches: [ROLE.BRANCH_MANAGER],

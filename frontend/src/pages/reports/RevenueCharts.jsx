@@ -1,3 +1,4 @@
+import { formatVnd, formatDate } from '../../utils/displayFormat';
 import { useMemo, useState } from 'react';
 import { Card, Empty, Segmented, Space, Tag, Tooltip, Typography } from 'antd';
 import {
@@ -9,32 +10,6 @@ import {
 } from '@ant-design/icons';
 
 const { Text } = Typography;
-
-const currencyFormatter = new Intl.NumberFormat('vi-VN', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
-
-function formatCurrency(value) {
-  return `${currencyFormatter.format(Number(value || 0))} đ`;
-}
-
-function formatCompactMoney(value) {
-  const num = Number(value || 0);
-  if (Math.abs(num) >= 1e9) return `${(num / 1e9).toFixed(1).replace('.', ',')} tỷ`;
-  if (Math.abs(num) >= 1e6) return `${(num / 1e6).toFixed(1).replace('.', ',')} tr`;
-  if (Math.abs(num) >= 1e3) return `${Math.round(num / 1e3)}k`;
-  return `${Math.round(num)}`;
-}
-
-function formatShortPeriod(raw) {
-  if (!raw || typeof raw !== 'string') return '';
-  // YYYY-MM-DD -> DD/MM
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-    return `${raw.slice(8, 10)}/${raw.slice(5, 7)}`;
-  }
-  return raw;
-}
 
 const DONUT_COLORS = ['#1677ff', '#13c2c2', '#722ed1', '#fa8c16', '#52c41a', '#eb2f96'];
 
@@ -73,7 +48,7 @@ export function RevenueTrendChart({ data = [], loading = false }) {
 
   const width = 760;
   const height = 270;
-  const pad = { top: 22, right: 24, bottom: 38, left: 68 };
+  const pad = { top: 22, right: 36, bottom: 38, left: Math.max(68, formatVnd(stats.maxVal * 1.15).length * 7 + 12) };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -105,7 +80,7 @@ export function RevenueTrendChart({ data = [], loading = false }) {
           .join(' L ')} L ${points[points.length - 1].x} ${pad.top + plotH} Z`
       : '';
   const avgY = pad.top + plotH - (stats.avgVal / yMax) * plotH;
-  const xLabelStep = count > 10 ? Math.ceil(count / 8) : 1;
+  const xLabelStep = Math.max(1, Math.ceil(count / 5));
 
   return (
     <Card
@@ -120,7 +95,7 @@ export function RevenueTrendChart({ data = [], loading = false }) {
               icon={stats.overallPct >= 0 ? <ArrowUpOutlined /> : <ArrowDownOutlined />}
             >
               {stats.overallPct >= 0 ? '+' : ''}
-              {stats.overallPct.toFixed(1)}% (kỳ cuối vs kỳ đầu)
+              {stats.overallPct.toFixed(1)}% (kỳ cuối so với kỳ đầu)
             </Tag>
           )}
         </Space>
@@ -154,7 +129,6 @@ export function RevenueTrendChart({ data = [], loading = false }) {
               </linearGradient>
             </defs>
 
-            {/* Lưới ngang & trục Y */}
             {yTicks.map((t) => (
               <g key={t.ratio}>
                 <line
@@ -169,15 +143,14 @@ export function RevenueTrendChart({ data = [], loading = false }) {
                   x={pad.left - 8}
                   y={t.y + 4}
                   textAnchor="end"
-                  fontSize="11"
+                  fontSize="12"
                   fill="#8c8c8c"
                 >
-                  {formatCompactMoney(t.value)}
+                  {formatVnd(t.value)}
                 </text>
               </g>
             ))}
 
-            {/* Đường trung bình kỳ */}
             {stats.avgVal > 0 && (
               <g>
                 <line
@@ -193,16 +166,15 @@ export function RevenueTrendChart({ data = [], loading = false }) {
                   x={width - pad.right - 2}
                   y={avgY - 5}
                   textAnchor="end"
-                  fontSize="10.5"
+                  fontSize="11.5"
                   fill="#d46b08"
                   fontWeight="600"
                 >
-                  TB: {formatCompactMoney(stats.avgVal)}
+                  TB: {formatVnd(stats.avgVal)}
                 </text>
               </g>
             )}
 
-            {/* Chế độ Area + Line */}
             {chartType === 'area' && (
               <>
                 {areaPath && <path d={areaPath} fill="url(#revenueAreaGradient)" />}
@@ -219,15 +191,14 @@ export function RevenueTrendChart({ data = [], loading = false }) {
               </>
             )}
 
-            {/* Cột hoặc điểm tương tác kèm Tooltip */}
             {points.map((p) => {
               const isHovered = hoveredIdx === p.idx;
               const isUp = p.pctChange === null ? true : p.pctChange >= 0;
               const barH = Math.max(2, pad.top + plotH - p.y);
               const tooltipContent = (
-                <div style={{ fontSize: 12 }}>
-                  <div style={{ fontWeight: 600, marginBottom: 4 }}>Kỳ: {p.KyBatDau}</div>
-                  <div>Doanh thu: <strong>{formatCurrency(p.value)}</strong></div>
+                <div style={{ fontSize: 13 }}>
+                  <div style={{ fontWeight: 600, marginBottom: 4 }}>Kỳ: {formatDate(p.KyBatDau)}</div>
+                  <div>Doanh thu: <strong>{formatVnd(p.value)}</strong></div>
                   <div>Số hóa đơn: <strong>{p.invoices}</strong></div>
                   {p.pctChange !== null && (
                     <div style={{ color: isUp ? '#95de64' : '#ff7875', marginTop: 2 }}>
@@ -245,7 +216,6 @@ export function RevenueTrendChart({ data = [], loading = false }) {
                     onMouseEnter={() => setHoveredIdx(p.idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
                   >
-                    {/* Vùng hover vô hình dễ rê chuột */}
                     <rect
                       x={p.x - slotW / 2}
                       y={pad.top}
@@ -296,10 +266,9 @@ export function RevenueTrendChart({ data = [], loading = false }) {
               );
             })}
 
-            {/* Nhãn trục X */}
             {points.map((p) => {
               const showLabel =
-                p.idx === 0 || p.idx === count - 1 || p.idx % xLabelStep === 0;
+                p.idx === count - 1 || (p.idx % xLabelStep === 0 && count - 1 - p.idx >= xLabelStep);
               if (!showLabel) return null;
               return (
                 <text
@@ -307,16 +276,16 @@ export function RevenueTrendChart({ data = [], loading = false }) {
                   x={p.x}
                   y={height - 12}
                   textAnchor="middle"
-                  fontSize="11"
+                  fontSize="12"
                   fill={hoveredIdx === p.idx ? '#1677ff' : '#595959'}
                   fontWeight={hoveredIdx === p.idx ? '600' : '400'}
                 >
-                  {formatShortPeriod(p.KyBatDau)}
+                  {formatDate(p.KyBatDau)}
                 </text>
               );
             })}
           </svg>
-          <div style={{ marginTop: 4, display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12, color: '#595959' }}>
+          <div style={{ marginTop: 4, display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13, color: '#595959' }}>
             <span>
               <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: '50%', background: '#1677ff', marginRight: 6 }} />
               Tăng / ổn định so với kỳ trước
@@ -389,7 +358,7 @@ export function PaymentMixDonutChart({ data = [], loading = false }) {
               return (
                 <Tooltip
                   key={s.label}
-                  title={`${s.label}: ${formatCurrency(s.value)} (${s.pct.toFixed(1)}% · ${s.invoices} HĐ)`}
+                  title={`${s.label}: ${formatVnd(s.value)} (${s.pct.toFixed(1)}% · ${s.invoices} HĐ)`}
                 >
                   <circle
                     cx="90"
@@ -408,13 +377,13 @@ export function PaymentMixDonutChart({ data = [], loading = false }) {
                 </Tooltip>
               );
             })}
-            <text x="90" y="84" textAnchor="middle" fontSize="11" fill="#8c8c8c">
+            <text x="90" y="84" textAnchor="middle" fontSize="12" fill="#8c8c8c">
               {activeSlice ? activeSlice.label : 'Tổng doanh thu'}
             </text>
-            <text x="90" y="103" textAnchor="middle" fontSize="14" fontWeight="700" fill="#141414">
+            <text x="90" y="103" textAnchor="middle" fontSize={activeSlice ? 14 : Math.min(14, 140 / formatVnd(slices.total).length)} fontWeight="700" fill="#141414">
               {activeSlice
                 ? `${activeSlice.pct.toFixed(1)}%`
-                : formatCompactMoney(slices.total)}
+                : formatVnd(slices.total)}
             </text>
           </svg>
 
@@ -445,7 +414,7 @@ export function PaymentMixDonutChart({ data = [], loading = false }) {
                     }}
                   />
                   <Text strong={hoveredIdx === idx}>{s.label}</Text>
-                  <Text type="secondary" style={{ fontSize: 12 }}>
+                  <Text type="secondary" style={{ fontSize: 13 }}>
                     ({s.invoices} HĐ)
                   </Text>
                 </Space>
@@ -487,7 +456,7 @@ export function SystemBranchBarChart({ data = [], loading = false }) {
             return (
               <Tooltip
                 key={row.MaCN}
-                title={`${row.MaCN} - ${row.TenCN}: ${formatCurrency(rev)} (${Number(row.TyTrong || 0).toFixed(2)}% · ${row.SoHoaDon} HĐ)`}
+                title={`${row.MaCN} - ${row.TenCN}: ${formatVnd(rev)} (${Number(row.TyTrong || 0).toFixed(2)}% · ${row.SoHoaDon} HĐ)`}
               >
                 <div
                   style={{
@@ -522,8 +491,8 @@ export function SystemBranchBarChart({ data = [], loading = false }) {
                       }}
                     />
                   </div>
-                  <Text strong style={{ textAlign: 'right', fontSize: 13 }}>
-                    {formatCompactMoney(rev)} ({Number(row.TyTrong || 0).toFixed(1)}%)
+                  <Text strong style={{ textAlign: 'right', fontSize: 14 }}>
+                    {formatVnd(rev)} ({Number(row.TyTrong || 0).toFixed(1)}%)
                   </Text>
                 </div>
               </Tooltip>

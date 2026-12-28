@@ -11,12 +11,10 @@ DECLARE @tuNgay  DATE        = '2026-11-01';
 DECLARE @denNgay DATE        = '2026-12-03';
 DECLARE @topN    INT         = 10;
 
--- =============================================================================
 -- 1. ĐỐI SOÁT F33: SẢN PHẨM & GÓI BÁN CHẠY
 --    - Chỉ tính HOA_DON.TrangThai = N'Đã thanh toán', lọc theo NgayThanhToan
 --    - ORDER BY số lượng giảm dần, làm tròn doanh thu DECIMAL(18, 2) (khớp FN_N2_TongHoaDon)
 --    - Loại DANG_KY_GOI.TrangThai = N'Đã hủy'
--- =============================================================================
 
 -- 1A. Top Sản phẩm tại @MaCN (so khớp trực tiếp với data.sanPham của API F33)
 SELECT TOP (@topN)
@@ -94,11 +92,9 @@ SELECT
         ) AS DECIMAL(18, 2)
     ) AS KetQuaLamTron2ChuSo;
 
--- =============================================================================
 -- 2. ĐỐI SOÁT F34: TỒN KHO THẤP (ĐANG BÁN & SoLuongTon <= SoLuongToiThieu)
 --    - Sản phẩm tồn 4 và tồn bằng ngưỡng 10 đều phải hiện
 --    - Thiếu nhiều nhất lên đầu (ThieuHut DESC), không lẫn chi nhánh khác & 'Ngừng bán'
--- =============================================================================
 SELECT
     tk.MaCN,
     cn.TenCN,
@@ -131,13 +127,11 @@ WHERE tk.TrangThai = N'Ngừng bán'
   AND tk.SoLuongTon <= tk.SoLuongToiThieu
 ORDER BY tk.MaCN, tk.MaSP;
 
--- =============================================================================
 -- 3. ĐỐI SOÁT F35: HIỆU SUẤT HLV THEO CHI NHÁNH NƠI DẠY (LICH_HEN_PT.MaCN)
 --    - Chỉ tính TrangThai = N'Đã hoàn thành' (loại 'Đã đặt', 'Hủy')
 --    - SoBuoiHoanThanh = COUNT(*), SoLuotDanhGia = COUNT(DiemDanhGia)
 --    - DiemDanhGiaTB = CAST(AVG(1.0 * DiemDanhGia) AS DECIMAL(3, 2))
 --    - HLV đã điều chuyển vẫn tính đúng buổi ở chi nhánh cũ
--- =============================================================================
 DECLARE @tuNgayPT  DATE = '2026-01-01';
 DECLARE @denNgayPT DATE = '2026-12-14';
 

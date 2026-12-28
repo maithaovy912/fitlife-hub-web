@@ -1,10 +1,10 @@
-/* =====================================================================
+/*
    FitLife Hub - Giai doan 2 (M1) - Script tao bang
    Nguon: sheet List Tables, List Foreign Keys, Derived Attributes
    Pham vi: bang, PK, FK, UNIQUE, CHECK, DEFAULT, filtered unique index.
    KHONG co: trigger, stored procedure, partition, index hieu nang (de GD2/GD3).
    Chay tren SQL Server 2019+. Co the chay lai nhieu lan (drop/create).
-   ===================================================================== */
+*/
 
 IF DB_ID(N'FitLifeHub') IS NULL
     CREATE DATABASE FitLifeHub COLLATE Vietnamese_CI_AS;

@@ -1,5 +1,3 @@
-// PT-02 / PT-03 – API Lịch HLV, Đặt/Hủy, Xác nhận Hoàn thành & Đánh giá PT (F16–F20)
-// Đồng bộ 100% với SP thật: SP_LICHHEN_DatLich (SP06), SP_LICHHEN_HuyLich (SP07), SP_LICHHEN_XacNhanHoanThanh (SP08)
 const { sql, getPool } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
 
@@ -76,15 +74,13 @@ function parseDateOnly(rawDate) {
   return str;
 }
 
-// Parse wall-clock datetime (giờ VN) thành Date UTC tương ứng để node-mssql (useUTC=true)
-// ghi đúng y giờ địa phương vào cột DATETIME2(0) của SQL Server, không bị lệch -7 giờ.
+// Dùng UTC để driver ghi nguyên giờ Việt Nam vào DATETIME2.
 function parseWallClockDateTime(rawDateTime) {
   if (!rawDateTime) {
     throw createHttpError(400, 'Vui lòng cung cấp thời gian hẹn tập (ngayGioTap)');
   }
   const str = String(rawDateTime).trim();
 
-  // Dạng wall-clock không có timezone: YYYY-MM-DDTHH:mm[:ss] hoặc YYYY-MM-DD HH:mm[:ss]
   const localMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
   if (localMatch) {
     const [, yStr, mStr, dStr, hhStr, mmStr, ssStr = '00'] = localMatch;
@@ -133,7 +129,6 @@ function parseWallClockDateTime(rawDateTime) {
   };
 }
 
-// Chuyển DATETIME2(0) từ mssql (useUTC=true) về chuỗi wall-clock YYYY-MM-DDTHH:mm:ss
 function formatSqlDateTime(val) {
   if (!val) return null;
   if (val instanceof Date) {
@@ -150,7 +145,6 @@ function formatSqlDate(val) {
   return String(val).slice(0, 10);
 }
 
-// Sinh danh sách khung giờ tròn 60 phút nằm trọn trong [gioMo, gioDong]
 function buildHourlySlots(gioMo, gioDong) {
   const [openH, openM] = String(gioMo || '05:30').split(':').map(Number);
   const [closeH, closeM] = String(gioDong || '22:00').split(':').map(Number);
@@ -216,7 +210,7 @@ async function fetchRemainingPTSessions(pool, maHD, stt) {
       .input('STT', sql.SmallInt, stt)
       .query('SELECT SoBuoiPTConLai FROM DANG_KY_GOI WHERE MaHD = @MaHD AND STT = @STT');
     return res.recordset?.[0]?.SoBuoiPTConLai ?? null;
-  } catch (_) {
+  } catch {
     return null;
   }
 }
@@ -233,7 +227,6 @@ function handleControllerError(req, res, next, err) {
   return next(err);
 }
 
-// F16: Tra cứu lịch trống & lịch đã đặt của HLV tại chi nhánh
 async function getSchedule(req, res, next) {
   try {
     const rawMaCN = pickField(req.query, 'maCN', 'MaCN');
@@ -330,7 +323,6 @@ async function getSchedule(req, res, next) {
   }
 }
 
-// Danh sách lịch hẹn PT phục vụ màn hình quản lý buổi tập (SCR-41, SCR-42)
 async function listBookings(req, res, next) {
   try {
     const rawMaCN = pickField(req.query, 'maCN', 'MaCN');
@@ -450,7 +442,6 @@ async function listBookings(req, res, next) {
   }
 }
 
-// Tra nhanh các gói PT 1-1 đang hiệu lực của 1 hội viên để hỗ trợ form đặt lịch (SCR-41)
 async function getMemberPTPackages(req, res, next) {
   try {
     const maHV = String(req.params.maHV || '').trim();
@@ -507,8 +498,6 @@ async function getMemberPTPackages(req, res, next) {
   }
 }
 
-// F17: Đặt lịch hẹn PT qua SP06 (dbo.SP_LICHHEN_DatLich)
-// Bắt buộc truyền MaHV; nếu SP06 trả về MaLH = NULL -> báo lỗi HTTP 400 kèm KetQua.
 async function bookPT(req, res, next) {
   try {
     const rawMaHV = pickField(req.body, 'maHV', 'MaHV');
@@ -553,7 +542,6 @@ async function bookPT(req, res, next) {
     const maLH = result.output?.MaLH ?? row.MaLH ?? null;
     const ketQua = result.output?.KetQua ?? row.KetQua ?? '';
 
-    // Tiêu chí PT-02: báo lỗi rõ ràng khi SP06 trả MaLH rỗng (NULL)
     if (maLH === null || maLH === undefined) {
       return sendError(req, res, ketQua || 'Đặt lịch hẹn PT thất bại', 400, {
         maLH: null,
@@ -580,8 +568,6 @@ async function bookPT(req, res, next) {
   }
 }
 
-// F18: Hủy lịch hẹn PT qua SP07 (dbo.SP_LICHHEN_HuyLich)
-// Đủ >= 24 giờ -> Hủy & hoàn 1 buổi (HoanBuoi = 1); muộn 1 giây -> SP07 THROW 50184 (HTTP 400), giữ 'Đã đặt'.
 async function cancelPT(req, res, next) {
   try {
     const maLH = parsePositiveInt((req.params.maLH || '').trim(), 'maLH');
@@ -619,7 +605,6 @@ async function cancelPT(req, res, next) {
   }
 }
 
-// F19: Xác nhận hoàn thành buổi tập PT qua SP08 (dbo.SP_LICHHEN_XacNhanHoanThanh)
 async function completePT(req, res, next) {
   try {
     const maLH = parsePositiveInt((req.params.maLH || '').trim(), 'maLH');
@@ -654,7 +639,6 @@ async function completePT(req, res, next) {
   }
 }
 
-// F20: Đánh giá buổi tập / HLV (1–5 sao, tối đa 1 lần sau khi 'Đã hoàn thành')
 async function reviewPT(req, res, next) {
   try {
     const maLH = parsePositiveInt((req.params.maLH || '').trim(), 'maLH');

@@ -1,3 +1,5 @@
+import { formatDateTime, formatDate } from '../../utils/displayFormat';
+import CalendarDateInput from '../../components/CalendarDateInput';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -23,7 +25,6 @@ import {
   message,
 } from 'antd';
 import {
-  CalendarOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
@@ -56,15 +57,6 @@ function getDateOffsetStr(daysOffset = 0) {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-function formatWallClockDisplay(isoStr) {
-  if (!isoStr) return '—';
-  const clean = String(isoStr).replace('Z', '').replace('T', ' ').slice(0, 19);
-  const [datePart, timePart] = clean.split(' ');
-  if (!datePart) return clean;
-  const [y, m, d] = datePart.split('-');
-  return timePart ? `${d}/${m}/${y} ${timePart.slice(0, 8)}` : `${d}/${m}/${y}`;
-}
-
 function parseMinutesOfDay(timeOrIso) {
   if (!timeOrIso) return null;
   const str = String(timeOrIso).trim();
@@ -85,8 +77,7 @@ function formatMinutesRange(startMin) {
   return `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}–${pad2(Math.floor(e / 60))}:${pad2(e % 60)}`;
 }
 
-// Kiểm tra giao nhau khoảng 60 phút giữa 1 buổi tập [bookStart, bookStart+60) và khung giờ [slotStart, slotStart+60)
-// Khớp tuyệt đối logic chống trùng của SP_LICHHEN_DatLich: hai buổi chỉ giao nhau khi |bookStart - slotStart| < 60 phút.
+// Hai buổi cách nhau đúng 60 phút có thể xếp liền nhau.
 function findOverlappingBookings(trainerBookings, slotStr) {
   const slotStart = parseMinutesOfDay(slotStr);
   if (slotStart === null || !Array.isArray(trainerBookings)) return [];
@@ -117,14 +108,12 @@ export default function PtBookingsPage() {
   const [activeTab, setActiveTab] = useState('schedule');
   const [lastLatencyMs, setLastLatencyMs] = useState(null);
 
-  // ---------- F16: Lưới lịch HLV ----------
   const [scheduleDate, setScheduleDate] = useState(() => getDateOffsetStr(2));
   const [selectedTrainer, setSelectedTrainer] = useState(undefined);
   const [scheduleData, setScheduleData] = useState(null);
   const [scheduleLoading, setScheduleLoading] = useState(false);
   const [scheduleError, setScheduleError] = useState(null);
 
-  // ---------- F18: Danh sách lịch hẹn ----------
   const [bookingFilters, setBookingFilters] = useState({
     maHV: '',
     maHLV: '',
@@ -140,7 +129,6 @@ export default function PtBookingsPage() {
   const [cancelFeedback, setCancelFeedback] = useState(null);
   const [cancellingId, setCancellingId] = useState(null);
 
-  // ---------- F17: Modal Đặt lịch PT ----------
   const [bookModalOpen, setBookModalOpen] = useState(false);
   const [bookSubmitting, setBookSubmitting] = useState(false);
   const [bookingReceipt, setBookingReceipt] = useState(null);
@@ -150,7 +138,6 @@ export default function PtBookingsPage() {
   const [memberPackages, setMemberPackages] = useState([]);
   const [bookForm] = Form.useForm();
 
-  // ---------- Chi tiết nhanh 1 lịch khi click trên lưới ----------
   const [inspectBooking, setInspectBooking] = useState(null);
 
   const effectiveMaCN = user?.maCN || '';
@@ -212,7 +199,6 @@ export default function PtBookingsPage() {
     fetchBookings();
   }, [fetchBookings]);
 
-  // Gom các buổi tập chưa hủy theo từng HLV để xét giao nhau khoảng 60 phút với từng ô khung giờ
   const bookingsByTrainer = useMemo(() => {
     const map = {};
     (scheduleData?.lichDaDat || []).forEach((b) => {
@@ -294,7 +280,7 @@ export default function PtBookingsPage() {
       const remainText = created.soBuoiPTConLai !== null && created.soBuoiPTConLai !== undefined
         ? ` · Số buổi còn lại: ${created.soBuoiPTConLai}`
         : '';
-      setBookingReceipt(`Đã đặt lịch #${created.maLH} · ${payload.maHV} · HLV ${payload.maHLV} · ${formatWallClockDisplay(ngayGioTap)}${remainText}`);
+      setBookingReceipt(`Đã đặt lịch #${created.maLH} · ${payload.maHV} · HLV ${payload.maHLV} · ${formatDateTime(ngayGioTap)}${remainText}`);
 
       setBookModalOpen(false);
       await Promise.all([fetchSchedule(), fetchBookings(1, bookingsSize)]);
@@ -339,7 +325,6 @@ export default function PtBookingsPage() {
     return [ROLE.RECEPTIONIST, ROLE.BRANCH_MANAGER].includes(user?.chucVu);
   };
 
-  // Cột lưới lịch HLV theo khung giờ 60 phút (chặn cả các lịch giao nhau lệch phút như 09:30–10:30)
   const scheduleColumns = useMemo(() => {
     const slots = scheduleData?.khungGio || [];
     const baseCols = [
@@ -352,7 +337,7 @@ export default function PtBookingsPage() {
         render: (_, row) => (
           <div>
             <Text strong>{row.hoTen}</Text>
-            <div style={{ fontSize: 12, color: '#666' }}>
+            <div style={{ fontSize: 13, color: '#666' }}>
               {row.maHLV} {row.chuyenMon ? `· ${row.chuyenMon}` : ''}
             </div>
           </div>
@@ -376,7 +361,7 @@ export default function PtBookingsPage() {
           const tooltipText = overlaps
             .map((b) => {
               const bm = parseMinutesOfDay(b.ngayGioTap);
-              const rangeLabel = bm !== null ? formatMinutesRange(bm) : formatWallClockDisplay(b.ngayGioTap);
+              const rangeLabel = bm !== null ? formatMinutesRange(bm) : formatDateTime(b.ngayGioTap);
               return `Lịch #${b.maLH} · ${rangeLabel} · ${b.tenHoiVien} (${b.maHV}) · ${b.trangThai}`;
             })
             .join(' | ');
@@ -390,7 +375,7 @@ export default function PtBookingsPage() {
             <Tooltip title={tooltipText}>
               <Tag
                 color={isCompleted ? 'success' : (isExactStart ? 'blue' : 'orange')}
-                style={{ cursor: 'pointer', marginInlineEnd: 0, width: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                style={{ cursor: 'pointer', marginInlineEnd: 0, width: '100%', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}
                 onClick={() => setInspectBooking({ ...primary, tenHLV: trainer.hoTen, maCN: scheduleData?.maCN })}
               >
                 {label}
@@ -400,14 +385,14 @@ export default function PtBookingsPage() {
         }
 
         if (!canBook) {
-          return <Text type="secondary" style={{ fontSize: 12 }}>Trống</Text>;
+          return <Text type="secondary" style={{ fontSize: 13 }}>Trống</Text>;
         }
 
         return (
           <Button
             size="small"
             type="dashed"
-            style={{ color: '#389e0d', borderColor: '#b7eb8f', fontSize: 12 }}
+            style={{ color: '#246142', borderColor: '#87b99b', fontSize: 13, fontWeight: 700 }}
             onClick={() => openBookModal({
               maCN: scheduleData?.maCN || effectiveMaCN,
               maHLV: trainer.maHLV,
@@ -424,7 +409,6 @@ export default function PtBookingsPage() {
     return [...baseCols, ...slotCols];
   }, [bookingsByTrainer, canBook, effectiveMaCN, scheduleData, scheduleDate]);
 
-  // Cột bảng danh sách lịch hẹn PT (F18)
   const bookingColumns = [
     {
       title: 'Mã lịch',
@@ -441,7 +425,7 @@ export default function PtBookingsPage() {
       render: (v) => (
         <Space size={4}>
           <ClockCircleOutlined style={{ color: '#1677ff' }} />
-          <span>{formatWallClockDisplay(v)}</span>
+          <span>{formatDateTime(v)}</span>
         </Space>
       ),
     },
@@ -452,7 +436,7 @@ export default function PtBookingsPage() {
       render: (_, r) => (
         <div>
           <Text strong>{r.tenHoiVien}</Text>
-          <div style={{ fontSize: 12, color: '#666' }}>{r.maHV} · {r.sdtHoiVien}</div>
+          <div style={{ fontSize: 13, color: '#666' }}>{r.maHV} · {r.sdtHoiVien}</div>
         </div>
       ),
     },
@@ -475,7 +459,7 @@ export default function PtBookingsPage() {
         <div>
           <Text code>{r.maHD}</Text> #{r.stt}
           {r.soBuoiPTConLai !== null && r.soBuoiPTConLai !== undefined && (
-            <div style={{ fontSize: 12, color: '#555' }}>Còn lại: <b>{r.soBuoiPTConLai}</b> buổi</div>
+            <div style={{ fontSize: 13, color: '#555' }}>Còn lại: <b>{r.soBuoiPTConLai}</b> buổi</div>
           )}
         </div>
       ),
@@ -543,10 +527,9 @@ export default function PtBookingsPage() {
 
   return (
     <div>
-      {/* Header */}
       <Row justify="space-between" align="middle" gutter={[12, 12]} style={{ marginBottom: 16 }}>
         <Col>
-          <Title level={3} style={{ margin: '0 0 4px' }}>Đặt lịch PT</Title>
+          <Title className="page-title" level={1} style={{ margin: '0 0 4px' }}>Đặt lịch PT</Title>
           <Text type="secondary">Đặt hoặc hủy lịch trước giờ tập ít nhất 24 giờ. Hủy hợp lệ được hoàn một buổi.</Text>
         </Col>
         <Col>
@@ -585,15 +568,12 @@ export default function PtBookingsPage() {
                 <Card size="small" style={{ marginBottom: 16 }}>
                   <Row gutter={[12, 12]} align="middle">
                     <Col xs={24} sm={8} md={5}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Ngày xem lịch</Text>
-                      <Input
-                        type="date"
-                        value={scheduleDate}
-                        onChange={(e) => setScheduleDate(e.target.value)}
-                      />
+                      <Text type="secondary" style={{ fontSize: 13 }}>Ngày xem lịch</Text>
+                      <CalendarDateInput value={scheduleDate}
+                        onChange={value => setScheduleDate(value)} />
                     </Col>
                     <Col xs={24} sm={16} md={9}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Lọc theo HLV</Text>
+                      <Text type="secondary" style={{ fontSize: 13 }}>Lọc theo HLV</Text>
                       <Select
                         allowClear
                         showSearch
@@ -611,21 +591,21 @@ export default function PtBookingsPage() {
                           <Statistic
                             title="Giờ mở cửa"
                             value={scheduleData ? `${scheduleData.gioMo}–${scheduleData.gioDong}` : '—'}
-                            valueStyle={{ fontSize: 15 }}
+                            valueStyle={{ fontSize: 16 }}
                           />
                         </Col>
                         <Col span={8}>
                           <Statistic
                             title="Số HLV"
                             value={scheduleData?.huanLuyenVien?.length ?? 0}
-                            valueStyle={{ fontSize: 15 }}
+                            valueStyle={{ fontSize: 16 }}
                           />
                         </Col>
                         <Col span={8}>
                           <Statistic
                             title="Lịch trong ngày"
                             value={scheduleData?.lichDaDat?.length ?? 0}
-                            valueStyle={{ fontSize: 15, color: '#1677ff' }}
+                            valueStyle={{ fontSize: 16, color: '#1677ff' }}
                           />
                         </Col>
                       </Row>
@@ -659,7 +639,7 @@ export default function PtBookingsPage() {
                 <Card size="small" style={{ marginBottom: 12 }}>
                   <Row gutter={[8, 8]} align="bottom">
                     <Col xs={24} sm={6} md={4}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Mã hội viên</Text>
+                      <Text type="secondary" style={{ fontSize: 13 }}>Mã hội viên</Text>
                       <Input
                         placeholder="Nhập mã hội viên"
                         value={bookingFilters.maHV}
@@ -668,7 +648,7 @@ export default function PtBookingsPage() {
                     </Col>
                     {!isTrainer && (
                       <Col xs={24} sm={6} md={4}>
-                        <Text type="secondary" style={{ fontSize: 12 }}>Mã HLV</Text>
+                        <Text type="secondary" style={{ fontSize: 13 }}>Mã HLV</Text>
                         <Input
                           placeholder="Nhập mã HLV"
                           value={bookingFilters.maHLV}
@@ -677,7 +657,7 @@ export default function PtBookingsPage() {
                       </Col>
                     )}
                     <Col xs={24} sm={6} md={4}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Trạng thái</Text>
+                      <Text type="secondary" style={{ fontSize: 13 }}>Trạng thái</Text>
                       <Select
                         allowClear
                         placeholder="Tất cả"
@@ -692,20 +672,14 @@ export default function PtBookingsPage() {
                       />
                     </Col>
                     <Col xs={12} sm={6} md={4}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Từ ngày</Text>
-                      <Input
-                        type="date"
-                        value={bookingFilters.tuNgay}
-                        onChange={(e) => setBookingFilters((f) => ({ ...f, tuNgay: e.target.value }))}
-                      />
+                      <Text type="secondary" style={{ fontSize: 13 }}>Từ ngày</Text>
+                      <CalendarDateInput value={bookingFilters.tuNgay}
+                        onChange={value => setBookingFilters((f) => ({ ...f, tuNgay: value }))} />
                     </Col>
                     <Col xs={12} sm={6} md={4}>
-                      <Text type="secondary" style={{ fontSize: 12 }}>Đến ngày</Text>
-                      <Input
-                        type="date"
-                        value={bookingFilters.denNgay}
-                        onChange={(e) => setBookingFilters((f) => ({ ...f, denNgay: e.target.value }))}
-                      />
+                      <Text type="secondary" style={{ fontSize: 13 }}>Đến ngày</Text>
+                      <CalendarDateInput value={bookingFilters.denNgay}
+                        onChange={value => setBookingFilters((f) => ({ ...f, denNgay: value }))} />
                     </Col>
                     <Col xs={24} md={4}>
                       <Space>
@@ -766,7 +740,6 @@ export default function PtBookingsPage() {
         ]}
       />
 
-      {/* Modal Đặt lịch PT mới (F17) */}
       <Modal
         title="Đặt lịch hẹn PT mới"
         open={bookModalOpen}
@@ -821,7 +794,7 @@ export default function PtBookingsPage() {
               description={
                 memberPackages.length > 0 ? (
                   <Space direction="vertical" size={4} style={{ width: '100%', marginTop: 4 }}>
-                    <Text style={{ fontSize: 12 }}>Chọn nhanh gói PT 1-1 đang hiệu lực:</Text>
+                    <Text style={{ fontSize: 13 }}>Chọn nhanh gói PT 1-1 đang hiệu lực:</Text>
                     <Space wrap>
                       {memberPackages.map((pkg) => (
                         <Tag
@@ -830,7 +803,7 @@ export default function PtBookingsPage() {
                           style={{ cursor: 'pointer' }}
                           onClick={() => bookForm.setFieldsValue({ maHD: pkg.maHD, stt: pkg.stt })}
                         >
-                          {pkg.maHD} #{pkg.stt} · {pkg.tenGoi} (còn {pkg.soBuoiPTConLai}/{pkg.soBuoiPT} buổi · hạn {pkg.ngayHetHan})
+                          {pkg.maHD} #{pkg.stt} · {pkg.tenGoi} (còn {pkg.soBuoiPTConLai}/{pkg.soBuoiPT} buổi · hạn {formatDate(pkg.ngayHetHan)})
                         </Tag>
                       ))}
                     </Space>
@@ -896,7 +869,7 @@ export default function PtBookingsPage() {
                 name="ngay"
                 rules={[{ required: true, message: 'Chọn ngày tập' }]}
               >
-                <Input type="date" />
+                <CalendarDateInput />
               </Form.Item>
             </Col>
             <Col span={12}>
@@ -916,7 +889,6 @@ export default function PtBookingsPage() {
         </Form>
       </Modal>
 
-      {/* Modal xem nhanh & hủy lịch khi click vào ô đã đặt trên lưới */}
       <Modal
         title={inspectBooking ? `Chi tiết lịch hẹn #${inspectBooking.maLH}` : 'Chi tiết lịch hẹn'}
         open={Boolean(inspectBooking)}
@@ -944,7 +916,7 @@ export default function PtBookingsPage() {
             <Descriptions.Item label="Hội viên">{inspectBooking.tenHoiVien} ({inspectBooking.maHV})</Descriptions.Item>
             <Descriptions.Item label="HLV">{inspectBooking.tenHLV} ({inspectBooking.maHLV})</Descriptions.Item>
             <Descriptions.Item label="Gói PT">{inspectBooking.maHD} · STT {inspectBooking.stt}</Descriptions.Item>
-            <Descriptions.Item label="Thời gian tập">{formatWallClockDisplay(inspectBooking.ngayGioTap)}</Descriptions.Item>
+            <Descriptions.Item label="Thời gian tập">{formatDateTime(inspectBooking.ngayGioTap)}</Descriptions.Item>
             <Descriptions.Item label="Trạng thái">
               <Tag color={STATUS_COLOR[inspectBooking.trangThai] || 'default'}>{inspectBooking.trangThai}</Tag>
             </Descriptions.Item>

@@ -1,3 +1,4 @@
+import CalendarDateInput from '../../components/CalendarDateInput';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -51,13 +52,10 @@ export default function MemberFormPage() {
   const loadingMember = isEditing && loadedMemberId !== id;
   const [submitting, setSubmitting] = useState(false);
 
-  // Lỗi khi tải thông tin hội viên (GET)
   const [loadError, setLoadError] = useState('');
 
-  // Lỗi khi lưu thông tin hội viên (POST/PUT)
   const [submitError, setSubmitError] = useState('');
 
-  // Dùng để kích hoạt tải lại thông tin khi người dùng nhấn Thử lại
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
@@ -138,7 +136,7 @@ export default function MemberFormPage() {
     <Space direction="vertical" size="large" style={{ display: 'flex', maxWidth: 880 }}>
       <div className="member-page-heading">
         <div>
-          <Title level={3} style={{ marginBottom: 4 }}>
+          <Title className="page-title" level={1} style={{ marginBottom: 4 }}>
             {isEditing ? 'Cập nhật hồ sơ hội viên' : 'Đăng ký hội viên'}
           </Title>
           <Text type="secondary">
@@ -226,7 +224,7 @@ export default function MemberFormPage() {
                       },
                     ]}
                   >
-                    <Input type="date" />
+                    <CalendarDateInput />
                   </Form.Item>
                 )}
                 <Form.Item

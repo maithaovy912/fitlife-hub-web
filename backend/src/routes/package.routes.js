@@ -1,4 +1,3 @@
-// F12–F15 – Danh mục gói và đăng ký gói.
 const router = require('express').Router();
 const ctrl = require('../controllers/package.controller');
 const { verifyToken, requireRoles } = require('../middlewares/auth');

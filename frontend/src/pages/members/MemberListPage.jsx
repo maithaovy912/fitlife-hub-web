@@ -81,8 +81,8 @@ export default function MemberListPage() {
       title: 'Mã hội viên',
       dataIndex: 'maHV',
       key: 'maHV',
-      width: 128,
-      render: (value) => <Text strong>{value}</Text>,
+      width: 150,
+      render: (value) => <Text strong style={{ whiteSpace: 'nowrap' }}>{value}</Text>,
     },
     { title: 'Họ và tên', dataIndex: 'hoTen', key: 'hoTen' },
     { title: 'Số điện thoại', dataIndex: 'sdt', key: 'sdt', width: 132 },
@@ -94,7 +94,7 @@ export default function MemberListPage() {
       width: 96,
       render: (value) => <Tag color="blue">{value || '—'}</Tag>,
     },
-    { title: 'Điểm thưởng', dataIndex: 'diemLoyalty', key: 'diemLoyalty', width: 128, align: 'right' },
+    { title: 'Điểm thưởng', dataIndex: 'diemLoyalty', className: 'numeric-value', key: 'diemLoyalty', width: 128, align: 'right' },
     {
       title: '',
       key: 'actions',
@@ -111,7 +111,7 @@ export default function MemberListPage() {
     <Space direction="vertical" size="large" style={{ display: 'flex' }}>
       <div className="member-page-heading">
         <div>
-          <Title level={3} style={{ marginBottom: 4 }}>Hội viên</Title>
+          <Title className="page-title" level={1} style={{ marginBottom: 4 }}>Hội viên</Title>
           <Text type="secondary">Tìm theo mã hội viên, họ tên, số điện thoại hoặc CCCD.</Text>
         </div>
         {canWrite && (
@@ -150,7 +150,7 @@ export default function MemberListPage() {
             columns={columns}
             dataSource={items}
             loading={loading}
-            scroll={{ x: 840 }}
+            scroll={{ x: 'max-content' }}
             pagination={{
               current: page,
               pageSize: size,

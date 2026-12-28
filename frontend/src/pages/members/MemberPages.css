@@ -6,7 +6,7 @@
   gap: 12px 16px;
 }
 
-.member-page-heading h3.ant-typography {
+.member-page-heading .page-title {
   margin-top: 0;
 }
 

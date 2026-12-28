@@ -16,7 +16,7 @@ function parseStartHour(khungGio) {
 }
 
 export function OccupancyHourlyChart({ data = [], loading = false }) {
-  const [mode, setMode] = useState('rate'); // 'rate' | 'count'
+  const [mode, setMode] = useState('rate');
   const [hoveredIdx, setHoveredIdx] = useState(null);
 
   const items = useMemo(() => {
@@ -93,7 +93,6 @@ export function OccupancyHourlyChart({ data = [], loading = false }) {
             role="img"
             aria-label="Biểu đồ mật độ và tỷ lệ lấp đầy theo khung giờ"
           >
-            {/* Lưới ngang & trục Y */}
             {yTicks.map((t) => (
               <g key={t.ratio}>
                 <line
@@ -108,7 +107,7 @@ export function OccupancyHourlyChart({ data = [], loading = false }) {
                   x={pad.left - 8}
                   y={t.y + 4}
                   textAnchor="end"
-                  fontSize="11"
+                  fontSize="12"
                   fill="#8c8c8c"
                 >
                   {mode === 'rate' ? `${Math.round(t.value)}%` : Math.round(t.value)}
@@ -116,7 +115,6 @@ export function OccupancyHourlyChart({ data = [], loading = false }) {
               </g>
             ))}
 
-            {/* Đường cảnh báo quá tải 90% */}
             {mode === 'rate' && (
               <g>
                 <line
@@ -132,7 +130,7 @@ export function OccupancyHourlyChart({ data = [], loading = false }) {
                   x={width - pad.right - 2}
                   y={threshold90Y - 5}
                   textAnchor="end"
-                  fontSize="10.5"
+                  fontSize="11.5"
                   fill="#cf1322"
                   fontWeight="600"
                 >
@@ -141,14 +139,13 @@ export function OccupancyHourlyChart({ data = [], loading = false }) {
               </g>
             )}
 
-            {/* Các cột theo từng khung giờ */}
             {items.map((item) => {
               const cx = pad.left + slotW * item.idx + slotW / 2;
               const isHovered = hoveredIdx === item.idx;
               const isOverload = item.maxRate >= 90;
 
               const tooltipContent = (
-                <div style={{ fontSize: 12 }}>
+                <div style={{ fontSize: 13 }}>
                   <div style={{ fontWeight: 600, marginBottom: 4 }}>Khung {item.KhungGio}</div>
                   <div>Tổng lượt vào: <strong>{item.totalEntries}</strong> ({item.avgEntries.toFixed(2)} lượt/ngày)</div>
                   <div>Khách có mặt TB: <strong>{item.avgPresent.toFixed(2)}</strong> / {item.capacity}</div>
@@ -176,7 +173,6 @@ export function OccupancyHourlyChart({ data = [], loading = false }) {
                         height={plotH}
                         fill={isHovered ? 'rgba(22, 119, 255, 0.05)' : 'transparent'}
                       />
-                      {/* Cột nền: Tỷ lệ cao nhất */}
                       <rect
                         x={cx - barW / 2}
                         y={pad.top + plotH - maxH}
@@ -187,7 +183,6 @@ export function OccupancyHourlyChart({ data = [], loading = false }) {
                         stroke={isOverload ? '#ff4d4f' : '#69b1ff'}
                         strokeWidth={isHovered ? 1.6 : 1}
                       />
-                      {/* Cột chính: Tỷ lệ trung bình */}
                       <rect
                         x={cx - barW / 2 + 2}
                         y={pad.top + plotH - avgH}
@@ -201,7 +196,6 @@ export function OccupancyHourlyChart({ data = [], loading = false }) {
                 );
               }
 
-              // Mode 'count': 2 cột cạnh nhau (Lượt vào TB/ngày vs Khách có mặt TB) + chấm Khách cao nhất
               const halfBar = Math.max(4, Math.min(12, barW / 2 - 1));
               const entryH = Math.max(item.avgEntries > 0 ? 2 : 0, (item.avgEntries / yMax) * plotH);
               const presentH = Math.max(item.avgPresent > 0 ? 2 : 0, (item.avgPresent / yMax) * plotH);
@@ -250,7 +244,6 @@ export function OccupancyHourlyChart({ data = [], loading = false }) {
               );
             })}
 
-            {/* Nhãn trục X */}
             {items.map((item) => {
               const cx = pad.left + slotW * item.idx + slotW / 2;
               return (
@@ -259,7 +252,7 @@ export function OccupancyHourlyChart({ data = [], loading = false }) {
                   x={cx}
                   y={height - 12}
                   textAnchor="middle"
-                  fontSize="11"
+                  fontSize="12"
                   fill={hoveredIdx === item.idx ? '#1677ff' : item.maxRate >= 90 ? '#cf1322' : '#595959'}
                   fontWeight={hoveredIdx === item.idx || item.maxRate >= 90 ? '600' : '400'}
                 >
@@ -269,7 +262,7 @@ export function OccupancyHourlyChart({ data = [], loading = false }) {
             })}
           </svg>
 
-          <div style={{ marginTop: 6, display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12, color: '#595959' }}>
+          <div style={{ marginTop: 6, display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13, color: '#595959' }}>
             {mode === 'rate' ? (
               <>
                 <span>
@@ -361,7 +354,7 @@ export function OccupancyPeakBreakdownChart({ data = [], loading = false }) {
             <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
               {buckets.map((b) => (
                 <div key={b.key}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
                     <Text>{b.label}</Text>
                     <Text strong>{b.entries.toLocaleString('vi-VN')} lượt ({b.sharePct}%)</Text>
                   </div>

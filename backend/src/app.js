@@ -11,7 +11,6 @@ app.use(cors());
 app.use(express.json());
 app.use(latencyMiddleware);
 
-// Endpoint kiểm tra server & kết nối SQL Server
 app.get('/api/health', async (req, res) => {
   try {
     const pool = await getPool();

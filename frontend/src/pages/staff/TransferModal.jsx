@@ -1,5 +1,7 @@
+import { formatDate } from '../../utils/displayFormat';
+import CalendarDateInput from '../../components/CalendarDateInput';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Form, Input, Modal, Select, Table } from 'antd';
+import { Alert, Button, Form, Modal, Select, Table } from 'antd';
 import api from '../../services/api';
 
 export default function TransferModal({ person, onClose, onSaved }) {
@@ -59,7 +61,7 @@ export default function TransferModal({ person, onClose, onSaved }) {
         { required: true, message: 'Chọn ngày bắt đầu.' },
         { validator: (_, v) => !v || v >= today ? Promise.resolve() : Promise.reject(new Error('Không được chọn ngày trong quá khứ.')) },
       ]}>
-        <Input type="date" min={today} />
+        <CalendarDateInput min={today} />
       </Form.Item>
     </Form>
     <p>Đến ngày hiệu lực, nhân viên thuộc chi nhánh mới và cần đăng nhập lại. Chi nhánh cũ sẽ mất quyền xem hồ sơ.</p>
@@ -68,7 +70,7 @@ export default function TransferModal({ person, onClose, onSaved }) {
       dataSource={submitError.data.lichCanXuLy} columns={[
         { title: 'Mã lịch', dataIndex: 'maLH' },
         { title: 'Ngày và giờ tập', dataIndex: 'ngayGioTap', render: value =>
-          value.slice(0, 10).split('-').reverse().join('/') + ' · ' + value.slice(11, 16) },
+          formatDate(value) + ' · ' + value.slice(11, 16) },
       ]} />}
   </Modal>;
 }

@@ -1,5 +1,3 @@
-// MEM-01 – API Hội viên (F07, F08, F09, F10)
-// Tài liệu: docs/dto-member-kiosk.md (mục 1)
 const { getPool, sql } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
 
@@ -14,13 +12,11 @@ const FORBIDDEN_UPDATE = new Set([
   'mahang', 'diemloyalty', 'tongchitieu12t', 'ngaydangky', 'ngaycapnhatchitieu',
 ]);
 
-// latencyMs do utils/response.js tự thêm (qua req.getLatencyMs của middleware latency)
 const ok = (req, res, data, message = 'Thành công', status = 200) =>
   sendSuccess(req, res, data, message, status);
 const fail = (req, res, status, message, data = null) =>
   sendError(req, res, message, status, data);
 
-// ---------- helpers ----------
 function mapDbError(err) {
   const msg = (err.originalError && err.originalError.info && err.originalError.info.message) || err.message || '';
   const number = err.number || (err.originalError && err.originalError.info && err.originalError.info.number);
@@ -128,7 +124,6 @@ function toMember(r) {
   };
 }
 
-// ---------- F09: tìm kiếm ----------
 exports.search = async (req, res, next) => {
   try {
     if (typeof req.query.q !== 'string') return fail(req, res, 400, 'Thiếu từ khóa tìm kiếm (q)');
@@ -163,7 +158,7 @@ exports.search = async (req, res, next) => {
       countRequest.input('qExact', sql.VarChar(12), q);
       whereClause = 'hv.CCCD = @qExact';
     } else {
-      const like = q.replace(/[\[%_]/g, (c) => '[' + c + ']'); // escape ký tự đặc biệt của LIKE
+      const like = q.replace(/[\[%_]/g, (c) => '[' + c + ']');
       rq.input('qName', sql.NVarChar(200), '%' + like + '%');
       countRequest.input('qName', sql.NVarChar(200), '%' + like + '%');
       whereClause = 'hv.HoTen LIKE @qName';
@@ -191,7 +186,6 @@ exports.search = async (req, res, next) => {
   } catch (e) { next(e); }
 };
 
-// ---------- F10: chi tiết ----------
 exports.getById = async (req, res, next) => {
   try {
     const maHV = req.params.id;
@@ -224,7 +218,6 @@ exports.getById = async (req, res, next) => {
   } catch (e) { next(e); }
 };
 
-// ---------- F07: đăng ký mới ----------
 exports.create = async (req, res, next) => {
   const b = req.body || {};
   const errs = validateCreate(b);
@@ -276,14 +269,13 @@ exports.create = async (req, res, next) => {
       diemLoyalty: member.recordset[0].DiemLoyalty,
     }, 'Đăng ký hội viên thành công', 201);
   } catch (e) {
-    if (tx) { try { await tx.rollback(); } catch (_) { /* đã rollback */ } }
+    if (tx) { try { await tx.rollback(); } catch { /* đã rollback */ } }
     const mapped = mapDbError(e);
     if (mapped) return fail(req, res, mapped[0], mapped[1]);
     next(e);
   }
 };
 
-// ---------- F08: cập nhật hồ sơ ----------
 exports.update = async (req, res, next) => {
   try {
     if (req.params.id.length > 10) return fail(req, res, 404, 'Không tìm thấy hội viên');

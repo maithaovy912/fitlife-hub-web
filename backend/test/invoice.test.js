@@ -257,28 +257,23 @@ test('POS-01 API & Business Rules Verification (F27–F29)', async (t) => {
     await call('/invoices/pos-catalog', 403, tokHLV);
     await call('/invoices', 403, tokHLV, 'POST', { maHV: 'HV00000001', sanPham: [{ maSP: 'SP001', soLuong: 1 }] });
 
-    // Nhân viên bán hàng không được bán gói -> 403
     await call('/invoices', 403, tokBH, 'POST', {
       maHV: 'HV00000001',
       sanPham: [],
       goi: [{ maGoi: 'G01' }],
     });
 
-    // HLV được xem danh sách hóa đơn F29 -> 200
     await call('/invoices', 200, tokHLV);
-    // Sai chi nhánh -> 403
     await call('/invoices?maCN=CN02', 403, tokLT);
   });
 
   await t.test('F27 -> F28 -> F29: Làm tròn 12,34% trên 12.345đ còn 10.821,63đ + trừ kho + chặn hủy sau trả', async () => {
-    // Validate tyLeGiamGia ngoài [0,1] -> 400
     await call('/invoices', 400, tokLT, 'POST', {
       maHV: 'HV00000001',
       tyLeGiamGia: 5,
       sanPham: [{ maSP: 'SP_12345', soLuong: 1 }],
     });
 
-    // Lập hóa đơn giảm 12,34% trên 12.345đ -> 10.821,63đ (dùng PascalCase giống Postman)
     const created = await call('/invoices', 201, tokLT, 'POST', {
       MaHV: 'HV00000001',
       MaCN: 'CN01',
@@ -293,23 +288,18 @@ test('POS-01 API & Business Rules Verification (F27–F29)', async (t) => {
     assert.equal(created.data.trangThai, 'Chờ thanh toán');
     const maHD = created.data.maHD;
 
-    // Sai hình thức thanh toán -> 400
     await call(`/invoices/${maHD}/pay`, 400, tokLT, 'POST', { hinhThucThanhToan: 'Chuyển khoản' });
 
-    // Thanh toán VNPay -> 200, trừ kho SP_12345 từ 20 còn 19, giữ nguyên 10821.63
     const paid = await call(`/invoices/${maHD}/pay`, 200, tokLT, 'POST', { hinhThucThanhToan: 'VNPay' });
     assert.equal(paid.data.trangThai, 'Đã thanh toán');
     assert.equal(paid.data.tongThanhToan, 10821.63);
     assert.equal(paid.data.tonKho[0].soLuongTon, 19);
 
-    // Thanh toán lần 2 -> 400
     await call(`/invoices/${maHD}/pay`, 400, tokLT, 'POST', { hinhThucThanhToan: 'Tiền mặt' });
 
-    // Thử hủy hóa đơn đã thanh toán -> bị chặn 400!
     await call(`/invoices/${maHD}/cancel`, 400, tokLT, 'POST');
     await call(`/invoices/${maHD}`, 400, tokLT, 'DELETE');
 
-    // Tra cứu lại F29 (cả danh sách và chi tiết)
     const searchRes = await call(`/invoices?MaHD=${maHD}`, 200, tokLT);
     assert.equal(searchRes.data.items[0].tongThanhToan, 10821.63);
     const detailRes = await call(`/invoices/${maHD}`, 200, tokLT);
@@ -352,7 +342,6 @@ test('POS-01 API & Business Rules Verification (F27–F29)', async (t) => {
     assert.equal(page2.data.page, 2);
     assert.equal(page2.data.items.length, 1);
 
-    // Từ chối maHV hoặc sdt vượt quá 10 ký tự -> 400
     await call('/invoices?maHV=HV0000000001', 400, tokLT);
     await call('/invoices?sdt=090123456789', 400, tokLT);
   });

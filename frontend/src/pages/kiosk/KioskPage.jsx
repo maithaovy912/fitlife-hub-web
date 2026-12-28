@@ -130,13 +130,13 @@ export default function KioskPage() {
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex: 1000, overflow: 'auto',
-      background: '#101828', color: '#fff', padding: '24px',
+      background: 'linear-gradient(#e4f3fa, #f8fcfe)', color: '#193952', padding: '24px',
     }}>
       <div style={{ maxWidth: 980, margin: '0 auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, alignItems: 'center', marginBottom: 24 }}>
-          <Link to="/dashboard" style={{ color: '#bcdcff' }}>← Về tổng quan</Link>
-          <Title level={2} style={{ color: '#fff', margin: 0 }}>Kiosk vào/ra</Title>
-          <Tag color={latencyColor} style={{ fontSize: 14, padding: '6px 10px' }}>
+          <Link to="/dashboard" style={{ color: '#376c9b' }}>← Về tổng quan</Link>
+          <Title className="page-title" level={1} style={{ margin: 0 }}>Kiosk vào/ra</Title>
+          <Tag color={latencyColor} style={{ fontSize: 15, padding: '6px 10px' }}>
             Thời gian phản hồi: {latencyMs == null ? '—' : latencyMs + ' ms'}
           </Tag>
         </div>
@@ -153,7 +153,7 @@ export default function KioskPage() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 16 }}>
           <div>
-            <Text style={{ color: '#d0d5dd', display: 'block', marginBottom: 6 }}>Cổng · {maCN}</Text>
+            <Text style={{ color: '#536e80', display: 'block', marginBottom: 6 }}>Cổng · {maCN}</Text>
             <Spin spinning={loadingGates}>
               <Select
                 style={{ width: '100%' }}
@@ -167,7 +167,7 @@ export default function KioskPage() {
             </Spin>
           </div>
           <div>
-            <Text style={{ color: '#d0d5dd', display: 'block', marginBottom: 6 }}>Chế độ</Text>
+            <Text style={{ color: '#536e80', display: 'block', marginBottom: 6 }}>Chế độ</Text>
             <Segmented
               block
               size="large"
@@ -182,7 +182,7 @@ export default function KioskPage() {
           </div>
           {mode === 'Vào' && (
             <div>
-              <Text style={{ color: '#d0d5dd', display: 'block', marginBottom: 6 }}>Loại dịch vụ</Text>
+              <Text style={{ color: '#536e80', display: 'block', marginBottom: 6 }}>Loại dịch vụ</Text>
               <Select style={{ width: '100%' }} size="large" value={service} options={SERVICE_OPTIONS} disabled={submitting}
                 onChange={value => { clearResult(); setService(value); inputRef.current?.focus(); }} />
             </div>

@@ -1,3 +1,5 @@
+import { formatVnd, formatDate, formatDongAmount } from '../../utils/displayFormat';
+import './Reports.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -67,16 +69,6 @@ const TIME_SLOT_OPTIONS = [
 
 const MAX_OCCUPANCY_DAYS = 92;
 
-const currencyFormatter = new Intl.NumberFormat('vi-VN', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
-
-function formatCurrency(value) {
-  const num = Number(value || 0);
-  return `${currencyFormatter.format(num)} đ`;
-}
-
 function getDefaultDateRange() {
   return [dayjs().startOf('month'), dayjs()];
 }
@@ -88,7 +80,6 @@ export default function OperationsReportPage() {
 
   const [activeTab, setActiveTab] = useState('revenue');
 
-  // Bộ lọc & dữ liệu Tab "Doanh thu" (F30)
   const [revenueRange, setRevenueRange] = useState(getDefaultDateRange);
   const [kyThongKe, setKyThongKe] = useState('ngay');
   const [selectedMaCN, setSelectedMaCN] = useState(lockedMaCN);
@@ -98,14 +89,12 @@ export default function OperationsReportPage() {
   const [revenueError, setRevenueError] = useState('');
   const [revenueLatencyMs, setRevenueLatencyMs] = useState(null);
 
-  // Bộ lọc & dữ liệu Tab "Toàn hệ thống" (F31 - chỉ Quản lý cấp cao)
   const [systemRange, setSystemRange] = useState(getDefaultDateRange);
   const [systemRows, setSystemRows] = useState([]);
   const [systemLoading, setSystemLoading] = useState(false);
   const [systemError, setSystemError] = useState('');
   const [systemLatencyMs, setSystemLatencyMs] = useState(null);
 
-  // Bộ lọc & dữ liệu Tab "Lấp đầy" (F32 + Khách hiện tại)
   const [occupancyRange, setOccupancyRange] = useState(getDefaultDateRange);
   const [occupancyMaCN, setOccupancyMaCN] = useState(lockedMaCN);
   const [khungGio, setKhungGio] = useState(undefined);
@@ -117,7 +106,7 @@ export default function OperationsReportPage() {
   const [liveLoading, setLiveLoading] = useState(false);
   const [liveError, setLiveError] = useState(false);
 
-  // Chống race condition cho tất cả các tab
+  // Bỏ qua kết quả cũ nếu bộ lọc đã thay đổi.
   const revenueAbortRef = useRef(null);
   const revenueReqIdRef = useRef(0);
   const systemAbortRef = useRef(null);
@@ -136,7 +125,6 @@ export default function OperationsReportPage() {
     };
   }, []);
 
-  // Đồng bộ chi nhánh bị khóa khi đổi tài khoản
   useEffect(() => {
     if (!isChainManager) {
       setSelectedMaCN(lockedMaCN);
@@ -145,7 +133,6 @@ export default function OperationsReportPage() {
     }
   }, [isChainManager, lockedMaCN]);
 
-  // Gọi F31 (chỉ Quản lý cấp cao) - đồng thời nạp danh sách chi nhánh cho bộ lọc F30 & F32
   const fetchSystemRevenue = useCallback(async () => {
     if (!isChainManager || !systemRange?.[0] || !systemRange?.[1]) return;
 
@@ -188,7 +175,6 @@ export default function OperationsReportPage() {
     }
   }, [isChainManager, systemRange]);
 
-  // Gọi F30 (Doanh thu chi nhánh)
   const fetchBranchRevenue = useCallback(async () => {
     const targetMaCN = isChainManager ? selectedMaCN : lockedMaCN;
     if (!targetMaCN || !revenueRange?.[0] || !revenueRange?.[1]) return;
@@ -228,7 +214,6 @@ export default function OperationsReportPage() {
     }
   }, [isChainManager, lockedMaCN, selectedMaCN, kyThongKe, revenueRange]);
 
-  // Gọi số khách hiện tại đang có mặt tại chi nhánh
   const fetchLiveOccupancy = useCallback(async () => {
     const targetMaCN = isChainManager ? occupancyMaCN : lockedMaCN;
     if (!targetMaCN) return;
@@ -264,7 +249,6 @@ export default function OperationsReportPage() {
     }
   }, [isChainManager, lockedMaCN, occupancyMaCN]);
 
-  // Gọi F32 (Mật độ check-in & tỷ lệ lấp đầy theo khung giờ)
   const fetchOccupancy = useCallback(async () => {
     const targetMaCN = isChainManager ? occupancyMaCN : lockedMaCN;
     if (!targetMaCN || !occupancyRange?.[0] || !occupancyRange?.[1]) return;
@@ -349,7 +333,7 @@ export default function OperationsReportPage() {
     if (rows.length >= 2) {
       const prevRev = Number(rows[rows.length - 2].DoanhThu || 0);
       const lastRev = Number(rows[rows.length - 1].DoanhThu || 0);
-      latestPeriodLabel = `${rows[rows.length - 1].KyBatDau} vs ${rows[rows.length - 2].KyBatDau}`;
+      latestPeriodLabel = `${formatDate(rows[rows.length - 1].KyBatDau)} so với ${formatDate(rows[rows.length - 2].KyBatDau)}`;
       if (prevRev > 0) {
         latestGrowthPct = ((lastRev - prevRev) / prevRev) * 100;
       }
@@ -366,7 +350,7 @@ export default function OperationsReportPage() {
       avgInvoiceValue: Number(avgInvoiceValue.toFixed(2)),
       latestGrowthPct,
       latestPeriodLabel,
-      peakPeriod: peakRow?.KyBatDau || '-',
+      peakPeriod: formatDate(peakRow?.KyBatDau),
       peakRevenue: Number(peakRow?.DoanhThu || 0),
     };
   }, [revenueData.theoKy]);
@@ -421,6 +405,7 @@ export default function OperationsReportPage() {
       title: 'Khung giờ',
       dataIndex: 'KhungGio',
       key: 'KhungGio',
+      className: 'report-value',
       width: 130,
       render: (val) => <Text strong>{val}</Text>,
     },
@@ -428,6 +413,7 @@ export default function OperationsReportPage() {
       title: 'Sức chứa',
       dataIndex: 'SucChuaToiDa',
       key: 'SucChuaToiDa',
+      className: 'report-value',
       align: 'right',
       width: 100,
     },
@@ -435,6 +421,7 @@ export default function OperationsReportPage() {
       title: 'Tổng lượt vào',
       dataIndex: 'SoLuotVao',
       key: 'SoLuotVao',
+      className: 'report-value',
       align: 'right',
       width: 120,
     },
@@ -442,6 +429,7 @@ export default function OperationsReportPage() {
       title: 'Lượt vào TB/ngày',
       dataIndex: 'LuotVaoTBMoiNgay',
       key: 'LuotVaoTBMoiNgay',
+      className: 'report-value',
       align: 'right',
       width: 140,
       render: (val) => Number(val || 0).toFixed(2),
@@ -450,6 +438,7 @@ export default function OperationsReportPage() {
       title: 'Khách có mặt TB',
       dataIndex: 'KhachTrungBinh',
       key: 'KhachTrungBinh',
+      className: 'report-value',
       align: 'right',
       width: 140,
       render: (val) => Number(val || 0).toFixed(2),
@@ -458,6 +447,7 @@ export default function OperationsReportPage() {
       title: 'Khách có mặt cao nhất',
       dataIndex: 'KhachCaoNhat',
       key: 'KhachCaoNhat',
+      className: 'report-value',
       align: 'right',
       width: 155,
     },
@@ -465,6 +455,7 @@ export default function OperationsReportPage() {
       title: 'Tỷ lệ lấp đầy TB',
       dataIndex: 'TyLeLapDayTB',
       key: 'TyLeLapDayTB',
+      className: 'report-value',
       width: 185,
       render: renderOccupancyProgress,
     },
@@ -472,28 +463,31 @@ export default function OperationsReportPage() {
       title: 'Tỷ lệ lấp đầy cao nhất',
       dataIndex: 'TyLeLapDayCaoNhat',
       key: 'TyLeLapDayCaoNhat',
+      className: 'report-value',
       width: 195,
       render: renderOccupancyProgress,
     },
   ];
 
   const periodColumns = [
-    { title: 'Kỳ bắt đầu', dataIndex: 'KyBatDau', key: 'KyBatDau', width: 130 },
-    { title: 'Mã CN', dataIndex: 'MaCN', key: 'MaCN', width: 95 },
+    { title: 'Kỳ bắt đầu', dataIndex: 'KyBatDau', render: formatDate, key: 'KyBatDau', className: 'report-value', width: 130 },
+    { title: 'Mã CN', dataIndex: 'MaCN', key: 'MaCN', className: 'report-value', width: 95 },
     { title: 'Tên chi nhánh', dataIndex: 'TenCN', key: 'TenCN' },
-    { title: 'Số hóa đơn', dataIndex: 'SoHoaDon', key: 'SoHoaDon', align: 'right', width: 115 },
+    { title: 'Số hóa đơn', dataIndex: 'SoHoaDon', key: 'SoHoaDon', className: 'report-value', align: 'right', width: 115 },
     {
       title: 'Doanh thu',
       dataIndex: 'DoanhThu',
       key: 'DoanhThu',
+      className: 'report-value',
       align: 'right',
       width: 175,
-      render: (val) => <Text strong>{formatCurrency(val)}</Text>,
+      render: (val) => <Text strong>{formatVnd(val)}</Text>,
     },
     {
       title: 'So với kỳ trước',
       dataIndex: 'growthPct',
       key: 'growthPct',
+      className: 'report-value',
       align: 'center',
       width: 145,
       render: (pct) => {
@@ -519,14 +513,15 @@ export default function OperationsReportPage() {
       key: 'HinhThucThanhToan',
       render: (val) => val || 'Chưa rõ',
     },
-    { title: 'Số hóa đơn', dataIndex: 'SoHoaDon', key: 'SoHoaDon', align: 'right', width: 140 },
+    { title: 'Số hóa đơn', dataIndex: 'SoHoaDon', key: 'SoHoaDon', className: 'report-value', align: 'right', width: 140 },
     {
       title: 'Doanh thu',
       dataIndex: 'DoanhThu',
       key: 'DoanhThu',
+      className: 'report-value',
       align: 'right',
       width: 200,
-      render: (val) => <Text strong>{formatCurrency(val)}</Text>,
+      render: (val) => <Text strong>{formatVnd(val)}</Text>,
     },
   ];
 
@@ -535,6 +530,7 @@ export default function OperationsReportPage() {
       title: 'Hạng',
       dataIndex: 'Hang',
       key: 'Hang',
+      className: 'report-value',
       align: 'center',
       width: 90,
       render: (rank) => {
@@ -542,21 +538,23 @@ export default function OperationsReportPage() {
         return <Tag color={color}>#{rank}</Tag>;
       },
     },
-    { title: 'Mã CN', dataIndex: 'MaCN', key: 'MaCN', width: 110 },
+    { title: 'Mã CN', dataIndex: 'MaCN', key: 'MaCN', className: 'report-value', width: 110 },
     { title: 'Tên chi nhánh', dataIndex: 'TenCN', key: 'TenCN' },
-    { title: 'Số hóa đơn', dataIndex: 'SoHoaDon', key: 'SoHoaDon', align: 'right', width: 130 },
+    { title: 'Số hóa đơn', dataIndex: 'SoHoaDon', key: 'SoHoaDon', className: 'report-value', align: 'right', width: 130 },
     {
       title: 'Doanh thu',
       dataIndex: 'DoanhThu',
       key: 'DoanhThu',
+      className: 'report-value',
       align: 'right',
       width: 180,
-      render: (val) => <Text strong>{formatCurrency(val)}</Text>,
+      render: (val) => <Text strong>{formatVnd(val)}</Text>,
     },
     {
       title: 'Tỷ trọng',
       dataIndex: 'TyTrong',
       key: 'TyTrong',
+      className: 'report-value',
       width: 220,
       render: (val) => {
         const percent = Number(val || 0);
@@ -624,22 +622,22 @@ export default function OperationsReportPage() {
             </Space>
             {revenueLatencyMs !== null && (
               <Tag icon={<ClockCircleOutlined />} color="cyan">
-                Thời gian thực thi: {revenueLatencyMs} ms
+                Thời gian xử lý báo cáo: {revenueLatencyMs} ms
               </Tag>
             )}
           </Space>
 
           {revenueError && <Alert type="error" showIcon message={revenueError} />}
 
-          <Row gutter={[16, 16]}>
+          <Row className="report-metrics" gutter={[16, 16]}>
             <Col xs={24} sm={12} xl={6}>
               <Card size="small">
                 <Statistic
                   title="Tổng doanh thu (Đã thanh toán)"
                   value={branchSummary.totalRevenue}
-                  precision={2}
+                  formatter={formatDongAmount}
                   prefix={<DollarOutlined style={{ color: '#1677ff' }} />}
-                  suffix="đ"
+                  suffix="₫"
                 />
               </Card>
             </Col>
@@ -669,7 +667,7 @@ export default function OperationsReportPage() {
                       : { color: branchSummary.latestGrowthPct >= 0 ? '#3f8600' : '#cf1322' }
                   }
                 />
-                <Text type="secondary" style={{ fontSize: 12 }}>
+                <Text type="secondary" style={{ fontSize: 13 }}>
                   {branchSummary.latestPeriodLabel || 'Cần tối thiểu 2 kỳ để so sánh'}
                 </Text>
               </Card>
@@ -681,8 +679,8 @@ export default function OperationsReportPage() {
                   value={branchSummary.totalInvoices}
                   prefix={<FileTextOutlined style={{ color: '#13c2c2' }} />}
                 />
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  TB/HĐ: {formatCurrency(branchSummary.avgInvoiceValue)}
+                <Text type="secondary" style={{ fontSize: 13 }}>
+                  TB/HĐ: {formatVnd(branchSummary.avgInvoiceValue)}
                 </Text>
               </Card>
             </Col>
@@ -691,9 +689,9 @@ export default function OperationsReportPage() {
                 <Statistic
                   title={`Kỳ đạt đỉnh (${branchSummary.peakPeriod})`}
                   value={branchSummary.peakRevenue}
-                  precision={2}
+                  formatter={formatDongAmount}
                   prefix={<TrophyOutlined style={{ color: '#faad14' }} />}
-                  suffix="đ"
+                  suffix="₫"
                 />
               </Card>
             </Col>
@@ -710,6 +708,7 @@ export default function OperationsReportPage() {
 
           <Card size="small" title="Chi tiết doanh thu theo kỳ">
             <Table
+              scroll={{ x: 'max-content' }}
               rowKey={(record) => `${record.MaCN}-${record.KyBatDau}`}
               columns={periodColumns}
               dataSource={periodRowsWithGrowth}
@@ -723,6 +722,7 @@ export default function OperationsReportPage() {
 
           <Card size="small" title="Chi tiết doanh thu theo hình thức thanh toán">
             <Table
+              scroll={{ x: 'max-content' }}
               rowKey={(record) => record.HinhThucThanhToan || 'khac'}
               columns={paymentMethodColumns}
               dataSource={revenueData.theoHinhThuc}
@@ -768,22 +768,22 @@ export default function OperationsReportPage() {
                   </Space>
                   {systemLatencyMs !== null && (
                     <Tag icon={<ClockCircleOutlined />} color="cyan">
-                      Thời gian thực thi: {systemLatencyMs} ms
+                      Thời gian xử lý báo cáo: {systemLatencyMs} ms
                     </Tag>
                   )}
                 </Space>
 
                 {systemError && <Alert type="error" showIcon message={systemError} />}
 
-                <Row gutter={[16, 16]}>
+                <Row className="report-metrics" gutter={[16, 16]}>
                   <Col xs={24} sm={8}>
                     <Card size="small">
                       <Statistic
                         title="Tổng doanh thu toàn chuỗi"
                         value={systemSummary.totalRevenue}
-                        precision={2}
+                        formatter={formatDongAmount}
                         prefix={<DollarOutlined style={{ color: '#1677ff' }} />}
-                        suffix="đ"
+                        suffix="₫"
                       />
                     </Card>
                   </Col>
@@ -805,7 +805,7 @@ export default function OperationsReportPage() {
                         prefix={<TrophyOutlined style={{ color: '#faad14' }} />}
                         suffix="% toàn chuỗi"
                       />
-                      <Text type="secondary" ellipsis style={{ fontSize: 12, display: 'block' }}>
+                      <Text type="secondary" ellipsis style={{ fontSize: 13, display: 'block' }}>
                         {systemSummary.leaderName}
                       </Text>
                     </Card>
@@ -816,6 +816,7 @@ export default function OperationsReportPage() {
 
                 <Card size="small" title="Xếp hạng doanh thu theo chi nhánh">
                   <Table
+                    scroll={{ x: 'max-content' }}
                     rowKey="MaCN"
                     columns={systemColumns}
                     dataSource={systemRows}
@@ -843,11 +844,11 @@ export default function OperationsReportPage() {
           <Alert
             type="info"
             showIcon
-            message="Phân biệt hai chỉ số trong báo cáo lấp đầy"
+            message="Cách đọc số khách theo khung giờ"
             description={
               <span>
-                <strong>Lượt vào</strong> đếm số lượt check-in mới bắt đầu trong khung giờ đó (theo giờ <code>ThoiGianVao</code>).{' '}
-                <strong>Đang có mặt</strong> (khách TB / cao nhất &amp; tỷ lệ lấp đầy) đếm số hội viên thực tế đang ở trong phòng tập trong khung giờ (gồm cả khách đã vào từ khung trước và chưa quét ra). Tỷ lệ lấp đầy từ <strong>90% trở lên</strong> được tô đỏ cảnh báo.
+                <strong>Lượt vào</strong> là số lần khách quét thẻ vào phòng tập trong khung giờ đã chọn.{' '}
+                <strong>Đang có mặt</strong> tính cả những khách đã vào từ trước và vẫn còn tập trong khung giờ này. Khi tỷ lệ lấp đầy đạt <strong>90% trở lên</strong>, báo cáo hiển thị cảnh báo màu đỏ.
               </span>
             }
           />
@@ -895,15 +896,14 @@ export default function OperationsReportPage() {
             </Space>
             {occupancyLatencyMs !== null && (
               <Tag icon={<ClockCircleOutlined />} color="cyan">
-                Thời gian thực thi: {occupancyLatencyMs} ms
+                Thời gian xử lý báo cáo: {occupancyLatencyMs} ms
               </Tag>
             )}
           </Space>
 
           {occupancyError && <Alert type="error" showIcon message={occupancyError} />}
 
-          {/* 4 thẻ KPI ngắn gọn (có ô Khách hiện tại) */}
-          <Row gutter={[16, 16]}>
+          <Row className="report-metrics" gutter={[16, 16]}>
             <Col xs={24} sm={12} xl={6}>
               <Card size="small" loading={liveLoading}>
                 <Statistic
@@ -931,16 +931,16 @@ export default function OperationsReportPage() {
                   }
                 />
                 {liveError ? (
-                  <Text type="danger" style={{ fontSize: 12 }}>
+                  <Text type="danger" style={{ fontSize: 13 }}>
                     Chưa tải được dữ liệu
                   </Text>
                 ) : hasLiveData ? (
-                  <Text type="secondary" style={{ fontSize: 12 }}>
+                  <Text type="secondary" style={{ fontSize: 13 }}>
                     Đang lấp đầy: <strong>{liveRate.toFixed(1)}%</strong>
-                    <br />Tính cả lượt từ ngày trước chưa quét ra.
+                    <br />Bao gồm cả khách vào từ hôm trước và chưa quét thẻ ra.
                   </Text>
                 ) : (
-                  <Text type="secondary" style={{ fontSize: 12 }}>
+                  <Text type="secondary" style={{ fontSize: 13 }}>
                     Chưa có dữ liệu
                   </Text>
                 )}
@@ -980,7 +980,6 @@ export default function OperationsReportPage() {
             </Col>
           </Row>
 
-          {/* Biểu đồ Dashboard Lấp đầy & Cao điểm */}
           <Row gutter={[16, 16]}>
             <Col xs={24} xl={16}>
               <OccupancyHourlyChart data={occupancyRows} loading={occupancyLoading} />
@@ -992,12 +991,12 @@ export default function OperationsReportPage() {
 
           <Card size="small" title="Chi tiết mật độ check-in & tỷ lệ lấp đầy theo khung giờ">
             <Table
+              scroll={{ x: 'max-content' }}
               rowKey="KhungGio"
               columns={occupancyColumns}
               dataSource={occupancyRows}
               loading={occupancyLoading}
               pagination={false}
-              scroll={{ x: 1100 }}
               locale={{
                 emptyText: <Empty description="Không có khung giờ mở cửa hoặc dữ liệu phù hợp" />,
               }}
@@ -1009,15 +1008,15 @@ export default function OperationsReportPage() {
   ];
 
   return (
-    <section>
+    <section className="report-page">
       <Space direction="vertical" size="small" style={{ width: '100%', marginBottom: 16 }}>
         <Space align="center">
-          <Title level={3} style={{ margin: 0 }}>
+          <Title className="page-title" level={1} style={{ margin: 0 }}>
             Báo cáo vận hành
           </Title>
         </Space>
         <Text type="secondary">
-          Doanh thu được ghi nhận theo ngày thanh toán hóa đơn.
+          Doanh thu được tính vào ngày khách thanh toán hóa đơn.
         </Text>
       </Space>
 

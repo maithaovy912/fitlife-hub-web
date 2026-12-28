@@ -1,3 +1,5 @@
+import { formatVnd, formatDongAmount } from '../../utils/displayFormat';
+import './Reports.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -36,16 +38,6 @@ import { ROLE } from '../../constants/roles';
 const { RangePicker } = DatePicker;
 const { Title, Text } = Typography;
 
-const currencyFormatter = new Intl.NumberFormat('vi-VN', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
-
-function formatCurrency(value) {
-  const num = Number(value || 0);
-  return `${currencyFormatter.format(num)} đ`;
-}
-
 function getDefaultDateRange() {
   return [dayjs().startOf('month'), dayjs()];
 }
@@ -59,7 +51,6 @@ export default function AnalyticsReportPage() {
   const [branches, setBranches] = useState([]);
   const [branchError, setBranchError] = useState('');
 
-  // Tab 1: Bán chạy (F33)
   const [bestRange, setBestRange] = useState(getDefaultDateRange);
   const [bestMaCN, setBestMaCN] = useState(lockedMaCN);
   const [topN, setTopN] = useState(10);
@@ -68,14 +59,12 @@ export default function AnalyticsReportPage() {
   const [bestError, setBestError] = useState('');
   const [bestLatencyMs, setBestLatencyMs] = useState(null);
 
-  // Tab 2: Tồn kho thấp (F34 - bắt buộc MaCN)
   const [stockMaCN, setStockMaCN] = useState(lockedMaCN);
   const [stockRows, setStockRows] = useState([]);
   const [stockLoading, setStockLoading] = useState(false);
   const [stockError, setStockError] = useState('');
   const [stockLatencyMs, setStockLatencyMs] = useState(null);
 
-  // Tab 3: Hiệu suất HLV (F35 - bắt buộc MaCN)
   const [trainerRange, setTrainerRange] = useState(getDefaultDateRange);
   const [trainerMaCN, setTrainerMaCN] = useState(lockedMaCN);
   const [trainerMaHLV, setTrainerMaHLV] = useState('');
@@ -84,7 +73,7 @@ export default function AnalyticsReportPage() {
   const [trainerError, setTrainerError] = useState('');
   const [trainerLatencyMs, setTrainerLatencyMs] = useState(null);
 
-  // Chống race condition cho cả 3 tab (AbortController + request ID tăng dần)
+  // Bỏ qua kết quả cũ nếu bộ lọc đã thay đổi.
   const bestAbortRef = useRef(null);
   const bestReqIdRef = useRef(0);
   const stockAbortRef = useRef(null);
@@ -100,7 +89,6 @@ export default function AnalyticsReportPage() {
     };
   }, []);
 
-  // Nạp danh sách chi nhánh cho Select
   useEffect(() => {
     let cancelled = false;
     setBranchError('');
@@ -152,7 +140,6 @@ export default function AnalyticsReportPage() {
     return [{ value: '', label: 'Toàn chuỗi' }, ...branchOnlyOptions];
   }, [isChainManager, branchOnlyOptions]);
 
-  // Gọi F33: Bán chạy
   const fetchBestSellers = useCallback(async () => {
     if (!bestRange?.[0] || !bestRange?.[1]) return;
     const targetMaCN = isChainManager ? bestMaCN : lockedMaCN;
@@ -205,7 +192,6 @@ export default function AnalyticsReportPage() {
     }
   }, [isChainManager, lockedMaCN, bestMaCN, bestRange, topN]);
 
-  // Gọi F34: Tồn kho thấp (bắt buộc chọn chi nhánh)
   const fetchLowStock = useCallback(async () => {
     const targetMaCN = isChainManager ? stockMaCN : lockedMaCN;
     if (!targetMaCN) return;
@@ -237,7 +223,6 @@ export default function AnalyticsReportPage() {
     }
   }, [isChainManager, lockedMaCN, stockMaCN]);
 
-  // Gọi F35: Hiệu suất HLV (bắt buộc chọn chi nhánh)
   const fetchTrainerPerformance = useCallback(async () => {
     if (!trainerRange?.[0] || !trainerRange?.[1]) return;
     const targetMaCN = isChainManager ? trainerMaCN : lockedMaCN;
@@ -316,11 +301,12 @@ export default function AnalyticsReportPage() {
     {
       title: '#',
       key: 'rank',
+      className: 'report-value',
       width: 60,
       align: 'center',
       render: (_val, _record, index) => <Tag color={index < 3 ? 'volcano' : 'default'}>#{index + 1}</Tag>,
     },
-    { title: 'Mã SP', dataIndex: 'MaSP', key: 'MaSP', width: 105 },
+    { title: 'Mã SP', dataIndex: 'MaSP', key: 'MaSP', className: 'report-value', width: 105 },
     { title: 'Tên sản phẩm', dataIndex: 'TenSP', key: 'TenSP' },
     {
       title: 'Loại SP',
@@ -333,6 +319,7 @@ export default function AnalyticsReportPage() {
       title: 'Số lượng bán',
       dataIndex: 'SoLuongBan',
       key: 'SoLuongBan',
+      className: 'report-value',
       align: 'right',
       width: 130,
       render: (val) => <Text strong>{Number(val || 0).toLocaleString('vi-VN')}</Text>,
@@ -341,9 +328,10 @@ export default function AnalyticsReportPage() {
       title: 'Doanh thu sau giảm',
       dataIndex: 'DoanhThuSauGiam',
       key: 'DoanhThuSauGiam',
+      className: 'report-value',
       align: 'right',
       width: 185,
-      render: (val) => <Text strong>{formatCurrency(val)}</Text>,
+      render: (val) => <Text strong>{formatVnd(val)}</Text>,
     },
   ];
 
@@ -351,11 +339,12 @@ export default function AnalyticsReportPage() {
     {
       title: '#',
       key: 'rank',
+      className: 'report-value',
       width: 60,
       align: 'center',
       render: (_val, _record, index) => <Tag color={index < 3 ? 'gold' : 'default'}>#{index + 1}</Tag>,
     },
-    { title: 'Mã gói', dataIndex: 'MaGoi', key: 'MaGoi', width: 105 },
+    { title: 'Mã gói', dataIndex: 'MaGoi', key: 'MaGoi', className: 'report-value', width: 105 },
     { title: 'Tên gói dịch vụ', dataIndex: 'TenGoi', key: 'TenGoi' },
     {
       title: 'Loại gói',
@@ -368,6 +357,7 @@ export default function AnalyticsReportPage() {
       title: 'Số lượt bán',
       dataIndex: 'SoLuotBan',
       key: 'SoLuotBan',
+      className: 'report-value',
       align: 'right',
       width: 130,
       render: (val) => <Text strong>{Number(val || 0).toLocaleString('vi-VN')}</Text>,
@@ -376,20 +366,22 @@ export default function AnalyticsReportPage() {
       title: 'Doanh thu sau giảm',
       dataIndex: 'DoanhThuSauGiam',
       key: 'DoanhThuSauGiam',
+      className: 'report-value',
       align: 'right',
       width: 185,
-      render: (val) => <Text strong>{formatCurrency(val)}</Text>,
+      render: (val) => <Text strong>{formatVnd(val)}</Text>,
     },
   ];
 
   const stockColumns = [
-    { title: 'Mã SP', dataIndex: 'MaSP', key: 'MaSP', width: 100 },
+    { title: 'Mã SP', dataIndex: 'MaSP', key: 'MaSP', className: 'report-value', width: 100 },
     { title: 'Tên sản phẩm', dataIndex: 'TenSP', key: 'TenSP' },
     { title: 'Loại SP', dataIndex: 'LoaiSP', key: 'LoaiSP', width: 165 },
     {
       title: 'Tồn hiện tại',
       dataIndex: 'SoLuongTon',
       key: 'SoLuongTon',
+      className: 'report-value',
       align: 'right',
       width: 115,
       render: (val, record) => (
@@ -398,12 +390,13 @@ export default function AnalyticsReportPage() {
         </Text>
       ),
     },
-    { title: 'Định mức tối thiểu', dataIndex: 'SoLuongToiThieu', key: 'SoLuongToiThieu', align: 'right', width: 145 },
-    { title: 'Tồn tối đa', dataIndex: 'SoLuongToiDa', key: 'SoLuongToiDa', align: 'right', width: 110 },
+    { title: 'Định mức tối thiểu', dataIndex: 'SoLuongToiThieu', key: 'SoLuongToiThieu', className: 'report-value', align: 'right', width: 145 },
+    { title: 'Tồn tối đa', dataIndex: 'SoLuongToiDa', key: 'SoLuongToiDa', className: 'report-value', align: 'right', width: 110 },
     {
       title: 'Thiếu hụt',
       dataIndex: 'ThieuHut',
       key: 'ThieuHut',
+      className: 'report-value',
       align: 'right',
       width: 105,
       render: (val) => <Text strong type={Number(val) > 0 ? 'danger' : undefined}>{val}</Text>,
@@ -423,13 +416,14 @@ export default function AnalyticsReportPage() {
   ];
 
   const trainerColumns = [
-    { title: 'Mã HLV', dataIndex: 'MaHLV', key: 'MaHLV', width: 110, render: (v) => <Text strong>{v}</Text> },
+    { title: 'Mã HLV', dataIndex: 'MaHLV', key: 'MaHLV', className: 'report-value', width: 110, render: (v) => <Text strong>{v}</Text> },
     { title: 'Họ tên HLV', dataIndex: 'HoTen', key: 'HoTen' },
     { title: 'Chuyên môn', dataIndex: 'ChuyenMon', key: 'ChuyenMon', width: 180, render: (v) => v || '-' },
     {
       title: 'Số buổi hoàn thành',
       dataIndex: 'SoBuoiHoanThanh',
       key: 'SoBuoiHoanThanh',
+      className: 'report-value',
       align: 'right',
       width: 160,
       render: (val) => <Text strong>{val}</Text>,
@@ -438,6 +432,7 @@ export default function AnalyticsReportPage() {
       title: 'Số lượt đánh giá',
       dataIndex: 'SoLuotDanhGia',
       key: 'SoLuotDanhGia',
+      className: 'report-value',
       align: 'right',
       width: 145,
     },
@@ -445,6 +440,7 @@ export default function AnalyticsReportPage() {
       title: 'Điểm đánh giá TB',
       dataIndex: 'DiemDanhGiaTB',
       key: 'DiemDanhGiaTB',
+      className: 'report-value',
       width: 240,
       render: (val) =>
         val === null || val === undefined ? (
@@ -489,7 +485,7 @@ export default function AnalyticsReportPage() {
                 style={{ width: 260 }}
               />
               <Space size="small">
-                <Text>Top N:</Text>
+                <Text>Số mục hiển thị</Text>
                 <InputNumber
                   min={1}
                   max={50}
@@ -504,40 +500,41 @@ export default function AnalyticsReportPage() {
             </Space>
             {bestLatencyMs !== null && (
               <Tag icon={<ClockCircleOutlined />} color="cyan">
-                Thời gian thực thi: {bestLatencyMs} ms
+                Thời gian xử lý báo cáo: {bestLatencyMs} ms
               </Tag>
             )}
           </Space>
 
           {bestError && <Alert type="error" showIcon message={bestError} />}
 
-          <Row gutter={16}>
+          <Row className="report-metrics" gutter={[16, 16]}>
             <Col xs={24} sm={12}>
               <Card size="small">
                 <Statistic
-                  title={`Doanh thu sau giảm Top ${bestData.sanPham.length} Sản phẩm`}
+                  title={`Doanh thu sau giảm giá của ${bestData.sanPham.length} sản phẩm bán chạy`}
                   value={bestSummary.productRevenue}
-                  precision={2}
+                  formatter={formatDongAmount}
                   prefix={<ShoppingOutlined />}
-                  suffix="đ"
+                  suffix="₫"
                 />
               </Card>
             </Col>
             <Col xs={24} sm={12}>
               <Card size="small">
                 <Statistic
-                  title={`Doanh thu sau giảm Top ${bestData.goi.length} Gói dịch vụ`}
+                  title={`Doanh thu sau giảm giá của ${bestData.goi.length} gói dịch vụ bán chạy`}
                   value={bestSummary.packageRevenue}
-                  precision={2}
+                  formatter={formatDongAmount}
                   prefix={<DollarOutlined />}
-                  suffix="đ"
+                  suffix="₫"
                 />
               </Card>
             </Col>
           </Row>
 
-          <Card size="small" title="Top Sản phẩm bán chạy (Xếp theo số lượng giảm dần)">
+          <Card size="small" title="Sản phẩm bán chạy theo số lượng">
             <Table
+              scroll={{ x: 'max-content' }}
               rowKey="MaSP"
               columns={productColumns}
               dataSource={bestData.sanPham}
@@ -549,8 +546,9 @@ export default function AnalyticsReportPage() {
             />
           </Card>
 
-          <Card size="small" title="Top Gói dịch vụ bán chạy (Gồm gia hạn, loại gói Đã hủy)">
+          <Card size="small" title="Gói dịch vụ bán chạy (tính cả lượt gia hạn, bỏ qua gói đã hủy)">
             <Table
+              scroll={{ x: 'max-content' }}
               rowKey="MaGoi"
               columns={packageColumns}
               dataSource={bestData.goi}
@@ -577,7 +575,7 @@ export default function AnalyticsReportPage() {
             type="warning"
             showIcon
             message="Cảnh báo tồn kho thấp"
-            description="Hiển thị các sản phẩm Đang bán có SoLuongTon <= SoLuongToiThieu (bao gồm cả sản phẩm bằng định mức), xếp thiếu nhiều nhất lên đầu. Dòng có tồn bằng 0 được tô đỏ nổi bật."
+            description="Danh sách gồm các sản phẩm đang bán có lượng tồn bằng hoặc thấp hơn mức tối thiểu. Mặt hàng thiếu nhiều nhất đứng đầu danh sách. Màu đỏ cho biết mặt hàng đã hết."
           />
 
           <Space wrap align="center" style={{ justifyContent: 'space-between', width: '100%' }}>
@@ -604,14 +602,14 @@ export default function AnalyticsReportPage() {
             </Space>
             {stockLatencyMs !== null && (
               <Tag icon={<ClockCircleOutlined />} color="cyan">
-                Thời gian thực thi: {stockLatencyMs} ms
+                Thời gian xử lý báo cáo: {stockLatencyMs} ms
               </Tag>
             )}
           </Space>
 
           {stockError && <Alert type="error" showIcon message={stockError} />}
 
-          <Row gutter={16}>
+          <Row className="report-metrics" gutter={[16, 16]}>
             <Col xs={24} sm={6}>
               <Card size="small">
                 <Statistic title="Tổng mặt hàng cảnh báo" value={stockSummary.total} />
@@ -620,7 +618,7 @@ export default function AnalyticsReportPage() {
             <Col xs={24} sm={6}>
               <Card size="small">
                 <Statistic
-                  title="Hết hàng (tồn = 0)"
+                  title="Mặt hàng đã hết"
                   value={stockSummary.outOfStock}
                   valueStyle={stockSummary.outOfStock > 0 ? { color: '#cf1322' } : undefined}
                 />
@@ -648,12 +646,12 @@ export default function AnalyticsReportPage() {
 
           <Card size="small" title="Danh sách sản phẩm tồn kho thấp tại chi nhánh">
             <Table
+              scroll={{ x: 'max-content' }}
               rowKey={(record) => `${record.MaCN}-${record.MaSP}`}
               columns={stockColumns}
               dataSource={stockRows}
               loading={stockLoading}
               pagination={{ pageSize: 15 }}
-              scroll={{ x: 920 }}
               onRow={(record) =>
                 Number(record.SoLuongTon) === 0
                   ? { style: { backgroundColor: '#fff1f0' } }
@@ -679,8 +677,8 @@ export default function AnalyticsReportPage() {
           <Alert
             type="info"
             showIcon
-            message="Quy tắc thống kê hiệu suất HLV"
-            description="Chỉ tính buổi tập có trạng thái Đã hoàn thành và lọc theo LICH_HEN_PT.MaCN (chi nhánh nơi diễn ra buổi tập), kể cả khi HLV đã điều chuyển sang chi nhánh khác. Điểm TB chỉ tính trên các buổi đã có đánh giá."
+            message="Cách tính số buổi tập và điểm đánh giá"
+            description="Mỗi buổi tập hoàn thành được tính cho chi nhánh nơi diễn ra buổi tập, kể cả khi huấn luyện viên đã chuyển công tác. Điểm trung bình chỉ tính từ những buổi có đánh giá."
           />
 
           <Space wrap align="center" style={{ justifyContent: 'space-between', width: '100%' }}>
@@ -724,14 +722,14 @@ export default function AnalyticsReportPage() {
             </Space>
             {trainerLatencyMs !== null && (
               <Tag icon={<ClockCircleOutlined />} color="cyan">
-                Thời gian thực thi: {trainerLatencyMs} ms
+                Thời gian xử lý báo cáo: {trainerLatencyMs} ms
               </Tag>
             )}
           </Space>
 
           {trainerError && <Alert type="error" showIcon message={trainerError} />}
 
-          <Row gutter={16}>
+          <Row className="report-metrics" gutter={[16, 16]}>
             <Col xs={24} sm={8}>
               <Card size="small">
                 <Statistic title="Số HLV có buổi hoàn thành" value={trainerSummary.trainerCount} />
@@ -751,12 +749,12 @@ export default function AnalyticsReportPage() {
 
           <Card size="small" title="Bảng hiệu suất huấn luyện viên">
             <Table
+              scroll={{ x: 'max-content' }}
               rowKey="MaHLV"
               columns={trainerColumns}
               dataSource={trainerRows}
               loading={trainerLoading}
               pagination={{ pageSize: 15 }}
-              scroll={{ x: 920 }}
               locale={{
                 emptyText: <Empty description="Không có buổi tập hoàn thành phù hợp trong kỳ đã chọn" />,
               }}
@@ -768,15 +766,15 @@ export default function AnalyticsReportPage() {
   ];
 
   return (
-    <section>
+    <section className="report-page">
       <Space direction="vertical" size="small" style={{ width: '100%', marginBottom: 16 }}>
         <Space align="center">
-          <Title level={3} style={{ margin: 0 }}>
+          <Title className="page-title" level={1} style={{ margin: 0 }}>
             Báo cáo phân tích
           </Title>
         </Space>
         <Text type="secondary">
-          Thống kê theo ngày thanh toán và chi nhánh thực tế của buổi tập đã hoàn thành.
+          Xem sản phẩm và gói tập bán chạy, kiểm tra mặt hàng cần nhập thêm và theo dõi kết quả làm việc của huấn luyện viên.
         </Text>
       </Space>
 

@@ -129,13 +129,13 @@ export default function AppLayout() {
       >
         <div className="portal-sider-brand" style={{ justifyContent: collapsed ? 'center' : 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-            <div className="portal-brand-mark">FH</div>
+            <div className="portal-brand-mark" aria-hidden="true" />
             {!collapsed && (
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: 15, color: '#18202C', lineHeight: 1.2, letterSpacing: '-0.02em' }}>
+                <div style={{ fontWeight: 850, fontSize: 24, letterSpacing: '-.055em', lineHeight: 1.2 }}>
                   FitLife Hub
                 </div>
-                <div style={{ fontSize: 11, color: '#7A8494' }}>Operations</div>
+                <div style={{ fontSize: 12, color: '#7A8494' }}>Operations</div>
               </div>
             )}
           </div>
@@ -179,7 +179,7 @@ export default function AppLayout() {
                 <button
                   type="button"
                   className="portal-collapse-btn"
-                  style={{ background: '#F3F5F8' }}
+                  style={{ background: '#e9f3fa' }}
                   onClick={() => setCollapsed(false)}
                   aria-label="Mở rộng menu"
                   title="Mở rộng menu"
@@ -187,7 +187,7 @@ export default function AppLayout() {
                   <MenuUnfoldOutlined />
                 </button>
               )}
-              <Text className="portal-title" strong style={{ fontSize: 15, color: '#18202C' }}>
+              <Text className="portal-title" strong style={{ fontSize: 15, color: '#193952' }}>
                 {selectedItem?.label ?? 'Cổng vận hành'}
               </Text>
             </div>
@@ -207,23 +207,23 @@ export default function AppLayout() {
             </div>
 
             <Space size={12} wrap>
-              <Text style={{ fontSize: 12, color: '#647082' }} className="portal-title">
+              <Text style={{ fontSize: 13, color: '#647082' }} className="portal-title">
                 {user?.chucVu}
               </Text>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{
-                  width: 26, height: 26, borderRadius: '50%', background: '#2563EB', color: '#FFFFFF',
-                  fontSize: 11, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  width: 26, height: 26, borderRadius: '50%', background: '#dcecf7', color: '#315d7e',
+                  fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                 }}>
                   {getInitials(displayName)}
                 </span>
-                <Text style={{ fontSize: 13, fontWeight: 500, color: '#18202C' }}>{displayName}</Text>
+                <Text style={{ fontSize: 14, fontWeight: 500, color: '#193952' }}>{displayName}</Text>
               </div>
               <Button
                 icon={<LogoutOutlined />}
                 onClick={handleLogout}
                 size="small"
-                style={{ background: '#F3F5F8', borderColor: 'transparent', color: '#18202C', fontWeight: 500 }}
+                style={{ background: '#e9f3fa', borderColor: 'transparent', color: '#193952', fontWeight: 500 }}
               >
                 Đăng xuất
               </Button>

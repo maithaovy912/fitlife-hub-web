@@ -55,7 +55,6 @@ function createFakePool() {
         return this;
       },
       async query(sqlText) {
-        // verifyToken -> findEmployee
         if (sqlText.includes('FROM dbo.TAI_KHOAN tk')) {
           const u = USERS[inputs.maNV];
           return { recordset: u ? [{ ...u }] : [] };
@@ -65,7 +64,6 @@ function createFakePool() {
           const found = products.find((p) => p.MaSP === inputs.MaSP);
           return { recordset: found ? [{ ...found }] : [] };
         }
-        // F26 GET /products
         if (sqlText.includes('FROM dbo.SAN_PHAM') && sqlText.includes('SELECT COUNT(*) AS Total')) {
           const filtered = products.filter((p) => {
             if (inputs.LoaiSP && p.LoaiSP !== inputs.LoaiSP) return false;
@@ -88,7 +86,6 @@ function createFakePool() {
           });
           return { recordset: filtered.slice(inputs.Offset || 0, (inputs.Offset || 0) + (inputs.Size || 100)) };
         }
-        // F26 POST /products ID gen + INSERT
         if (sqlText.includes('AS LastNumber') && sqlText.includes('FROM dbo.SAN_PHAM')) {
           const nums = products
             .map((p) => (/^SP\d+$/.test(p.MaSP) ? Number(p.MaSP.slice(2)) : null))
@@ -120,7 +117,6 @@ function createFakePool() {
           found.GiaBan = inputs.GiaBan;
           return { recordset: [{ ...found }], rowsAffected: [1] };
         }
-        // F39 GET /stock summary
         if (sqlText.includes('AS TongMatHang') && sqlText.includes('FROM dbo.TON_KHO')) {
           const branchRows = stocks.filter((s) => s.MaCN === inputs.MaCN);
           return {
@@ -133,7 +129,6 @@ function createFakePool() {
             }],
           };
         }
-        // F39 GET /stock count + rows
         if (sqlText.includes('FROM dbo.TON_KHO tk')) {
           const filtered = stocks.filter((s) => {
             if (s.MaCN !== inputs.MaCN) return false;
@@ -151,7 +146,6 @@ function createFakePool() {
           }
           return { recordset: filtered.slice(inputs.Offset || 0, (inputs.Offset || 0) + (inputs.Size || 20)) };
         }
-        // F39 POST /stock
         if (sqlText.includes('SELECT MaSP, TenSP FROM dbo.SAN_PHAM')) {
           const sp = products.find((p) => p.MaSP === inputs.MaSP);
           return { recordset: sp ? [{ MaSP: sp.MaSP, TenSP: sp.TenSP }] : [] };
@@ -174,7 +168,6 @@ function createFakePool() {
           stocks.push(row);
           return { recordset: [row], rowsAffected: [1] };
         }
-        // F39 PATCH /stock/:maCN/:maSP
         if (sqlText.includes('FROM dbo.TON_KHO WITH (UPDLOCK, HOLDLOCK)')) {
           const found = stocks.find((s) => s.MaCN === inputs.MaCN && s.MaSP === inputs.MaSP);
           return { recordset: found ? [{ ...found }] : [] };
@@ -214,7 +207,6 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
   const fakePool = createFakePool();
   activeFakePool = fakePool;
 
-  // Patch sql.Transaction & sql.Request cleanly for controller transactions
   const OrigTx = db.sql.Transaction;
   const OrigReq = db.sql.Request;
   db.sql.Transaction = class MockTx {
@@ -265,7 +257,6 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
     await call('/inventory/products', 403, tokHLV);
     await call('/inventory/stock', 403, tokHLV);
 
-    // Chỉ Quản lý chi nhánh được tạo/sửa sản phẩm (NVBH và Lễ tân nhận 403)
     await call('/inventory/products', 403, tokBH, 'POST', { tenSP: 'Test', loaiSP: 'Bình nước', giaBan: 100000 });
     await call('/inventory/products/SP001', 403, tokBH, 'PUT', { tenSP: 'Test', loaiSP: 'Bình nước', giaBan: 100000 });
     await call('/inventory/products', 403, tokLT, 'POST', { tenSP: 'Test', loaiSP: 'Bình nước', giaBan: 100000 });
@@ -283,14 +274,12 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
     });
     assert.equal(created.data.maSP, 'SP002');
 
-    // Trùng tên -> 409
     await call('/inventory/products', 409, tokQL, 'POST', {
       tenSP: 'Bình nước FitLife 750ml',
       loaiSP: 'Bình nước',
       giaBan: 250000,
     });
 
-    // Sai enum loại hoặc giá <= 0 -> 400
     await call('/inventory/products', 400, tokQL, 'POST', {
       tenSP: 'Sai loại',
       loaiSP: 'Không hợp lệ',
@@ -302,7 +291,6 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
       giaBan: 0,
     });
 
-    // PUT cập nhật kiểm tra version, xung đột 409, trùng tên 409 (không báo VERSION_CONFLICT) & 404
     const sp002Version = created.data.version;
     assert.equal(typeof sp002Version, 'string');
     const updated = await call('/inventory/products/SP002', 200, tokQL, 'PUT', {
@@ -314,7 +302,6 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
     assert.equal(updated.data.giaBan, 310000);
     assert.notEqual(updated.data.version, sp002Version);
 
-    // Dùng version cũ -> 409 VERSION_CONFLICT
     const prodConflict = await call('/inventory/products/SP002', 409, tokQL, 'PUT', {
       tenSP: 'Bình nước FitLife 1L',
       loaiSP: 'Bình nước',
@@ -323,7 +310,6 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
     });
     assert.equal(prodConflict.data?.code, 'VERSION_CONFLICT');
 
-    // Trùng tên -> 409 nhưng không báo VERSION_CONFLICT
     const prodDup = await call('/inventory/products/SP002', 409, tokQL, 'PUT', {
       tenSP: 'Whey Isolate 2lbs',
       loaiSP: 'Bình nước',
@@ -358,11 +344,9 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
   });
 
   await t.test('F39 Tồn kho chi nhánh (lọc tồn thấp, khóa chi nhánh, partial PATCH & version)', async () => {
-    // Khác chi nhánh -> 403
     await call('/inventory/stock?maCN=CN02', 403, tokBH);
     await call('/inventory/stock/CN02/SP001', 403, tokBH, 'PATCH', { soLuongTon: 10, version: 'v1' });
 
-    // Lọc lowStockOnly=true -> chỉ trả SP001 (4 <= 10)
     const low = await call('/inventory/stock?lowStockOnly=true', 200, tokBH);
     assert.equal(low.data.total, 1);
     assert.equal(low.data.items[0].maSP, 'SP001');
@@ -379,13 +363,11 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
     assert.equal(partialRestock.data.trangThai, 'Ngừng bán');
     assert.notEqual(partialRestock.data.version, sp001Version);
 
-    // Không tồn tại (CN01, SP999) -> 404
     await call('/inventory/stock/CN01/SP999', 404, tokBH, 'PATCH', {
       soLuongTon: 10,
       version: sp001Version,
     });
 
-    // Vượt Max -> 400
     await call('/inventory/stock/CN01/SP001', 400, tokBH, 'PATCH', {
       soLuongTon: 101,
       version: partialRestock.data.version,
@@ -397,14 +379,12 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
     assert.equal(row12345.soLuongTon, 152);
     fakePool.simulatePosDeduction('CN01', 'SP_12345', 2);
 
-    // Gửi PATCH chỉ đổi ngưỡng tối thiểu với version cũ trước khi POS bán -> 409 VERSION_CONFLICT
     const stockConflict = await call('/inventory/stock/CN01/SP_12345', 409, tokBH, 'PATCH', {
       soLuongToiThieu: 12,
       version: row12345.version,
     });
     assert.equal(stockConflict.data?.code, 'VERSION_CONFLICT');
 
-    // Tải lại bản mới (tồn còn 150) và chỉ gửi trường thay đổi (soLuongToiThieu) -> giữ nguyên 150
     const afterPos = await call('/inventory/stock?q=SP_12345', 200, tokBH);
     const freshRow = afterPos.data.items[0];
     assert.equal(freshRow.soLuongTon, 150);
@@ -415,7 +395,6 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
     assert.equal(patchedMin.data.soLuongTon, 150);
     assert.equal(patchedMin.data.soLuongToiThieu, 12);
 
-    // Khởi tạo SP002 vào kho CN01 -> 201 (có trả version), gọi lại -> 409
     const initRes = await call('/inventory/stock', 201, tokBH, 'POST', {
       maSP: 'SP002',
       soLuongTon: 25,

@@ -1,6 +1,7 @@
+import { formatVnd } from '../../utils/displayFormat';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Button, Form, Input, InputNumber, Modal, Select, Space, Table, Tag, Typography,
+  Alert, Button, Form, Input, InputNumber, Modal, Select, Space, Table, Typography,
 } from 'antd';
 import { EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import api from '../../services/api';
@@ -9,7 +10,6 @@ import { ROLE } from '../../constants/roles';
 
 const { Title } = Typography;
 const PACKAGE_TYPES = ['Gym', 'Yoga', 'GroupX', 'PT 1-1', 'Spa'];
-const currencyFormatter = new Intl.NumberFormat('vi-VN');
 
 function errorText(error, fallback) {
   return error?.message || error?.data?.message || fallback;
@@ -95,13 +95,14 @@ export default function PackagesPage() {
     {
       title: 'Thời hạn',
       dataIndex: 'thoiHan',
+      className: 'numeric-value',
       width: 100,
       render: (v, record) => record.loaiGoi === 'Spa' && (v === null || v === undefined || Number(v) === 0)
         ? 'Theo lượt'
         : (v === null || v === undefined ? 'Không giới hạn' : `${v} tháng`),
     },
-    { title: 'Số buổi PT', dataIndex: 'soBuoiPT', width: 110, render: v => v || '—' },
-    { title: 'Giá', dataIndex: 'gia', width: 150, render: v => `${currencyFormatter.format(v)} ₫` },
+    { title: 'Số buổi PT', dataIndex: 'soBuoiPT', className: 'numeric-value', width: 110, render: v => v || '—' },
+    { title: 'Giá', dataIndex: 'gia', className: 'numeric-value', width: 150, render: formatVnd },
     ...(isManager ? [{ title: '', width: 70, render: (_, record) => (
       <Button icon={<EditOutlined />} onClick={() => openEditor(record)}>Sửa</Button>
     ) }] : []),
@@ -110,7 +111,7 @@ export default function PackagesPage() {
   return (
     <div>
       <Space wrap style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
-        <Title level={3} style={{ margin: 0 }}>Danh mục gói dịch vụ</Title>
+        <Title className="page-title" level={1} style={{ margin: 0 }}>Danh mục gói dịch vụ</Title>
         {isManager && <Button type="primary" icon={<PlusOutlined />} onClick={() => openEditor(null)}>Tạo gói</Button>}
       </Space>
       <Space style={{ marginBottom: 16 }}>

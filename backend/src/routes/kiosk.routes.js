@@ -1,4 +1,3 @@
-// F21–F25 – Kiosk check-in/check-out và số khách hiện tại.
 const router = require('express').Router();
 const ctrl = require('../controllers/kiosk.controller');
 const { verifyToken, requireRoles } = require('../middlewares/auth');

@@ -1,3 +1,4 @@
+import { formatDate, formatVnd } from '../../utils/displayFormat';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Drawer, Input, Modal, Space, Table, Tabs, Tag, message } from 'antd';
 import { CheckCircleOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
@@ -5,12 +6,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import api from '../../services/api';
 import './PayrollPage.css';
 
-const money = n => n == null ? '—' : n.toLocaleString('vi-VN') + ' đ';
-const date = value => value.slice(0, 10).split('-').reverse().join('/');
 const approved = row => row.trangThai === 'Đã duyệt';
 const ready = row => row.trangThai === 'Chưa duyệt' && !row.canTinhLai && !row.canLapLai;
 const sum = (rows, key) => rows.reduce((total, r) => total + BigInt(r[key] ?? 0), 0n);
-const amount = (title, dataIndex) => ({ title, dataIndex, align: 'right', render: money });
+const amount = (title, dataIndex) => ({ title, dataIndex, className: 'numeric-value', align: 'right', render: formatVnd });
 const name = {
   title: 'Nhân viên', dataIndex: 'hoTen', width: 215,
   render: (value, row) => <><strong>{value}</strong><small>{row.maNV} · {row.chucVu}</small></>,
@@ -77,7 +76,7 @@ export default function PayrollPage() {
         <p>{maCN} · Tháng {period} · {row ? row.hoTen + ' (' + row.maNV + ')' : 'Toàn chi nhánh'}</p>
         {calculate ? <p>Tính lại cho {openTrainers.length} HLV theo đơn giá hiện tại và các buổi đã hoàn thành trong tháng.</p>
           : generate ? <p>Cập nhật {pending.length} dòng chưa duyệt theo lương cơ bản và đơn giá hiện tại. Các dòng đã duyệt giữ nguyên.</p>
-          : <><p>{targets.length} nhân viên · Tổng lương <strong>{money(sum(targets, 'tongLuong'))}</strong></p>
+          : <><p>{targets.length} nhân viên · Tổng lương <strong>{formatVnd(sum(targets, 'tongLuong'))}</strong></p>
             <p>Người duyệt {user.hoTen} ({user.maNV}). Sau khi duyệt, không thể tính lại lương và hoa hồng của các nhân viên này.</p></>}
       </>,
     });
@@ -99,7 +98,7 @@ export default function PayrollPage() {
   const approval = {
     title: 'Phê duyệt', width: 165, render: (_, r) => {
       if (approved(r)) return <><Tag color="success">Đã duyệt</Tag>
-        <small>{r.maQLDuyet} · {date(r.ngayDuyet)}</small></>;
+        <small>{r.maQLDuyet} · {formatDate(r.ngayDuyet)}</small></>;
       if (r.canTinhLai) return <Tag color="orange">Cần tính hoa hồng</Tag>;
       if (!r.trangThai || r.canLapLai) return <Tag color="gold">{r.canLapLai ? 'Cần lập lại' : 'Chưa lập lương'}</Tag>;
       return <Button size="small" disabled={busy} onClick={() => confirm(commission ? 'commissions/approve' : 'approve', r)}>
@@ -108,19 +107,19 @@ export default function PayrollPage() {
     },
   };
   const salaryColumns = [name, amount('Lương cơ bản', 'luongCoBan'), amount('Hoa hồng', 'tongHoaHong'),
-    { ...amount('Tổng lương', 'tongLuong'), render: v => <strong>{money(v)}</strong> }, approval];
+    { ...amount('Tổng lương', 'tongLuong'), render: v => <strong>{formatVnd(v)}</strong> }, approval];
   const trainerColumns = [name, {
     title: 'Buổi hoàn thành', render: (_, r) => <Button type="link" onClick={() => setDetail(r)}>
       {r.buoiDay.length} buổi
     </Button>,
-  }, { title: 'Đã tính', dataIndex: 'soBuoi', render: v => v ?? '—' },
-  { title: 'Đơn giá', align: 'right', render: (_, r) => money(approved(r) ? r.donGia : r.donGiaHienTai) },
+  }, { title: 'Đã tính', dataIndex: 'soBuoi', className: 'numeric-value', render: v => v ?? '—' },
+  { title: 'Đơn giá', className: 'numeric-value', align: 'right', render: (_, r) => formatVnd(approved(r) ? r.donGia : r.donGiaHienTai) },
   amount('Hoa hồng đã tính', 'tienHoaHong'), approval];
 
   return <section className="payroll">
     {messages}{dialogs}
     <header>
-      <div><h1>Lương và hoa hồng</h1><span>Chi nhánh {maCN} · Nhân sự theo nơi công tác cuối tháng</span></div>
+      <div><h1 className="page-title">Lương và hoa hồng</h1><span>Chi nhánh {maCN} · Nhân sự theo nơi công tác cuối tháng</span></div>
       <Space>
         <Input type="month" aria-label="Kỳ lương" value={month} min="2000-01" max={maxMonth}
           disabled={saving} onChange={e => setMonth(e.target.value)} />
@@ -132,8 +131,8 @@ export default function PayrollPage() {
     {error && <Alert showIcon type="error" message={error} description="Tải lại dữ liệu trước khi tiếp tục." />}
     {valid && !error && <>
       <div className="payroll-totals">
-        <div>Tổng lương đã lập<strong>{data ? money(sum(items, 'tongLuong')) : '—'}</strong></div>
-        <div>Hoa hồng đã tính<strong>{data ? money(sum(trainers, 'tienHoaHong')) : '—'}</strong></div>
+        <div>Tổng lương đã lập<strong>{data ? formatVnd(sum(items, 'tongLuong')) : '—'}</strong></div>
+        <div>Hoa hồng đã tính<strong>{data ? formatVnd(sum(trainers, 'tienHoaHong')) : '—'}</strong></div>
         <div>Đã duyệt<strong>{data ? (items.length - pending.length) + ' / ' + items.length : '—'}</strong></div>
       </div>
       {needsCalculation ? <Alert showIcon type="warning" message="Cần tính hoa hồng trước khi lập bảng lương."
@@ -164,10 +163,10 @@ export default function PayrollPage() {
     </>}
     <Drawer open={!!detail} onClose={() => setDetail(null)} title={'Buổi PT đã hoàn thành · ' + period} width={460}>
       {detail && <><h3>{detail.hoTen} · {detail.maNV}</h3>
-        <p>{detail.buoiDay.length} buổi hoàn thành · {detail.soBuoi ?? 0} buổi đã tính</p>
+        <p><strong>{detail.buoiDay.length}</strong> buổi hoàn thành · <strong>{detail.soBuoi ?? 0}</strong> buổi đã tính</p>
         <Table size="small" rowKey="maLH" dataSource={detail.buoiDay} columns={[
           { title: 'Mã lịch', dataIndex: 'maLH' }, { title: 'Chi nhánh', dataIndex: 'maCN' },
-          { title: 'Ngày tập', dataIndex: 'ngayGioTap', render: v => date(v) + ' · ' + v.slice(11, 16) },
+          { title: 'Ngày tập', dataIndex: 'ngayGioTap', render: v => formatDate(v) + ' · ' + v.slice(11, 16) },
         ]} /></>}
     </Drawer>
   </section>;
