@@ -2,34 +2,44 @@
 
 Hệ thống Web nội bộ & REST API quản lý chuỗi 12 phòng tập **FitLife Hub**, kết nối trực tiếp với **Microsoft SQL Server 2019+**.
 
-## 1. Tech Stack
-- **Backend:** Node.js, Express, `mssql`, `bcryptjs`, `jsonwebtoken`, `cors`, `dotenv`
-- **Frontend:** React (Vite), React Router, Ant Design, Axios
-- **Database:** Microsoft SQL Server 2019+
+## 1. Yêu cầu
+
+- Node.js 22 trở lên và npm. Các lệnh dưới đây đã được thử với Node.js 24 và npm 11.
+- SQL Server 2019+ và SSMS để tạo cơ sở dữ liệu. Dùng một instance riêng cho dữ liệu mẫu.
+- Git nếu lấy mã từ kho. Nếu nhận file ZIP, giải nén trước và mở PowerShell tại thư mục chứa README.
+
+Ứng dụng dùng React, Vite, Ant Design và Axios. API chạy trên Express, kết nối SQL Server qua `mssql` và xác thực bằng bcrypt và JWT.
 
 ## 2. Cấu trúc thư mục
+
 ```text
 fitlife-hub-web/
-├── docs/
-│   └── AI Usage Log.md            # Nhật ký sử dụng AI
-├── database/                      # Script tạo bảng, dữ liệu mẫu, trigger và thủ tục
-├── tests/                         # Postman Collection test toàn bộ API
 ├── backend/
-│   └── src/
-│       ├── config/                # Kết nối DB (db.js)
-│       ├── middlewares/           # auth.js, latency.js, errorHandler.js
-│       ├── routes/                # Tách riêng theo phân hệ
-│       └── controllers/           # Tách riêng theo phân hệ
-└── frontend/
-    └── src/
-        ├── layouts/               # AppLayout (Sidebar động theo Role)
-        ├── services/              # Cấu hình Axios & gọi API
-        └── pages/                 # Tách thư mục theo từng màn hình SCR-00..72
+│   ├── src/
+│   │   ├── app.js, server.js      # Cấu hình Express và khởi động HTTP
+│   │   ├── config/, middlewares/  # Kết nối SQL, phân quyền và xử lý lỗi
+│   │   ├── routes/, controllers/  # Endpoint theo phân hệ
+│   │   └── services/, utils/      # Nghiệp vụ và hàm dùng chung
+│   ├── test/                      # Kiểm thử API, hàm tiện ích và tích hợp SQL
+│   └── .env.example
+├── frontend/
+│   ├── src/
+│   │   ├── assets/, components/, layouts/
+│   │   ├── constants/, contexts/, services/, utils/
+│   │   └── pages/                 # Màn hình theo phân hệ
+│   ├── test/                      # Kiểm thử giỏ hàng
+│   └── .env.example
+├── database/                      # Tạo bảng, dữ liệu mẫu, trigger, thủ tục và chỉ mục
+├── tests/                         # Postman, kịch bản demo và SQL đối soát
+├── docs/                          # Nhật ký sử dụng AI của nhóm
+└── README.md
 ```
+
+Mỗi ứng dụng có `package.json` và `package-lock.json` riêng. Chạy npm trong đúng thư mục.
 
 ## 3. Hướng dẫn cài đặt và chạy trên máy cá nhân
 
-Chuẩn bị Git, Node.js kèm npm, SQL Server 2019+ và SQL Server Management Studio (SSMS). Các lệnh bên dưới dùng PowerShell trên Windows.
+Các lệnh dùng PowerShell trên Windows.
 
 ### Bước 1. Clone repository
 
@@ -44,7 +54,7 @@ Nếu đã có mã nguồn, mở PowerShell tại thư mục `fitlife-hub-web` v
 
 1. Mở **SQL Server Configuration Manager → SQL Server Services**. Kiểm tra dịch vụ SQL Server của instance cần dùng đang ở trạng thái **Running**.
 2. Trong SSMS, kết nối tới instance đó bằng tài khoản có quyền quản trị. Nhấp phải tên server → **Properties → Security** và chọn **SQL Server and Windows Authentication mode** (Mixed Mode) để backend đăng nhập bằng tài khoản SQL.
-3. Trong **Security → Logins**, kiểm tra tài khoản SQL dùng cho backend đã được bật và có mật khẩu. Ưu tiên tài khoản riêng có quyền đọc, ghi và thực thi các thủ tục cần thiết trên `FitLifeHub`. Nếu vừa tạo database ở bước 3, cấp quyền sau khi tạo. File mẫu dùng `sa`, hãy thay bằng tài khoản thực tế trên máy.
+3. Trong **Security → Logins**, kiểm tra tài khoản SQL dùng cho backend đã được bật và có mật khẩu. Ưu tiên tài khoản riêng có quyền đọc, ghi và thực thi các thủ tục cần thiết trên `FitLifeHub`. Nếu vừa tạo database ở bước 3, cấp quyền sau khi tạo. Điền tên tài khoản đã cấp quyền vào `DB_USER` ở bước 4. Tránh dùng tài khoản quản trị cho ứng dụng.
 4. Trong **SQL Server Configuration Manager → SQL Server Network Configuration → Protocols for <instance>**, bật **TCP/IP**. Mở **TCP/IP → Properties → IP Addresses → IPAll**. Nếu dùng cổng cố định, để trống **TCP Dynamic Ports** và đặt **TCP Port** là `1433` hoặc cổng riêng của instance.
 5. Sau khi đổi chế độ xác thực hoặc TCP/IP, khởi động lại dịch vụ SQL Server của instance đó. Có thể kiểm tra kết nối trong SSMS bằng tên server `localhost,1433` và **SQL Server Authentication**. Thay `1433` nếu dùng cổng khác.
 
@@ -62,9 +72,9 @@ Trong SSMS, dùng tài khoản có quyền tạo database và các đối tượ
 | 4 | [create_sp.sql](database/create_sp.sql) | Chọn **FitLifeHub**. Tạo các hàm và stored procedure phục vụ API. |
 | 5 | [create_f21_indexes.sql](database/create_f21_indexes.sql) | Chọn database FitLife Hub cần dùng. Tạo chỉ mục theo mã hội viên cho lượt vào và hóa đơn để tối ưu check-in F21. |
 
-Kiểm tra lại database đang chọn **ở từng tab**, vì dòng `USE FitLifeHub` trong file nạp dữ liệu đang được chú thích. Không chạy `mock_sp_helpers.sql` trên database này.
+Kiểm tra lại database đang chọn **ở từng tab**, vì script nạp dữ liệu dùng database đang chọn. Không chạy `mock_sp_helpers.sql` trên database này.
 
-Với database đã khởi tạo, có thể chạy riêng create_f21_indexes.sql để bổ sung hai chỉ mục F21. Script kiểm tra chỉ mục đã tồn tại trước khi tạo.
+Với database đã khởi tạo, có thể chạy riêng `create_f21_indexes.sql` để bổ sung hai chỉ mục F21. Script kiểm tra chỉ mục đã tồn tại trước khi tạo.
 
 Mở **New Query** và chạy truy vấn chỉ đọc sau để kiểm tra.
 
@@ -96,7 +106,7 @@ if (-not (Test-Path frontend/.env)) { Copy-Item frontend/.env.example frontend/.
 | `PORT` | `5000` là cổng HTTP của backend. |
 | `DB_HOST` | `localhost` nếu SQL Server chạy trên cùng máy. |
 | `DB_PORT` | `1433` hoặc cổng TCP đã đặt ở bước 2. |
-| `DB_USER` | Tên đăng nhập SQL Server đã kiểm tra ở bước 2. |
+| `DB_USER` | Điền tên đăng nhập SQL Server đã kiểm tra ở bước 2. Nếu bỏ trống, mã hiện tại mặc định dùng `sa`. |
 | `DB_PASSWORD` | Mật khẩu của tài khoản SQL trên máy. Đặt trong dấu nháy kép nếu có ký tự `#`. |
 | `DB_NAME` | `FitLifeHub` |
 | `JWT_SECRET` | Bắt buộc. Tạo khóa riêng bằng lệnh bên dưới và dán kết quả sau dấu `=`. |
@@ -106,7 +116,7 @@ if (-not (Test-Path frontend/.env)) { Copy-Item frontend/.env.example frontend/.
 node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
 ```
 
-Tạo `BGD_PASSWORD_HASH` (chạy trong thư mục `backend/`):
+Nếu dùng tài khoản Ban Giám đốc, chạy lệnh sau trong `backend/` sau khi cài thư viện rồi dán kết quả vào `BGD_PASSWORD_HASH`.
 
 ```powershell
 $secret = Read-Host 'Nhập mật khẩu demo Ban Giám đốc' -AsSecureString
@@ -153,16 +163,21 @@ Mở [http://localhost:5173/login](http://localhost:5173/login) hoặc dùng đ�
 
 **Những lần chạy sau**, nếu database và cấu hình vẫn còn, chỉ cần bảo đảm SQL Server đang chạy và chạy `npm run dev` trong từng thư mục `backend`, `frontend`. Chạy lại `npm ci` khi có thay đổi thư viện.
 
-## 4. Phân quyền và quy ước tích hợp
+## 4. Đăng nhập và phân quyền
 
-AUTH-01 xác thực nhân viên qua SQL Server và tài khoản Ban Giám đốc riêng qua `BGD_USERNAME`, `BGD_PASSWORD_HASH` (bcrypt) trong môi trường backend. Đăng nhập tại `/login` (`POST /api/auth/login`), kiểm tra phiên qua `GET /api/auth/me` (JWT HS256 hạn 8 giờ), chọn Đăng xuất để đổi tài khoản.
+Hệ thống xác thực nhân viên qua SQL Server và tài khoản Ban Giám đốc riêng qua `BGD_USERNAME`, `BGD_PASSWORD_HASH` (bcrypt) trong môi trường backend. Đăng nhập tại `/login` (`POST /api/auth/login`), kiểm tra phiên qua `GET /api/auth/me` (JWT HS256 hạn 8 giờ), chọn Đăng xuất để đổi tài khoản.
 
-Tài khoản mẫu trong bộ seed để kiểm thử nhanh: `ql_nv0001` (Quản lý CN01), `hlv_nv0013` (HLV CN02), `lt_nv0253` (Lễ tân CN02), `bh_nv0373` (Bán hàng CN02), `lt_nv0262` (ngừng hoạt động, 403). Chạy bộ test tích hợp backend bằng:
+Tài khoản dùng với dữ liệu mẫu đầy đủ
 
-```powershell
-cd backend
-node --test --test-concurrency=1
-```
+| Tên đăng nhập | Vai trò | Kết quả dự kiến |
+| --- | --- | --- |
+| `ql_nv0001` | Quản lý CN01 | Vào trang quản lý |
+| `hlv_nv0013` | HLV CN02 | Xem lịch PT |
+| `lt_nv0253` | Lễ tân CN02 | Truy cập kiosk |
+| `bh_nv0373` | Bán hàng CN02 | Truy cập POS |
+| `lt_nv0262` | Ngừng hoạt động | HTTP 403 |
+
+Mật khẩu nhân viên mẫu nằm ở biến `password` trong [collection Postman](tests/FitLifeHub.postman_collection.json). Đây là dữ liệu công khai dành riêng cho demo. Không dùng tài khoản mẫu, mật khẩu này hay dữ liệu mẫu trên hệ thống thật.
 
 Menu và route dùng chung [bảng quyền](frontend/src/constants/roles.js). Backend phải kiểm tra lại quyền và phạm vi dữ liệu từ phiên đã xác thực.
 
@@ -174,3 +189,41 @@ Menu và route dùng chung [bảng quyền](frontend/src/constants/roles.js). Ba
 - Hóa đơn và doanh thu dùng `HOA_DON.MaCN`. Làm tròn tổng sau giảm giá đến hai chữ số thập phân. Chặn hủy hóa đơn đã thanh toán. SCR-63 chỉ tra cứu và in lại.
 - Lịch PT dùng `Đã đặt`, `Đã hoàn thành`, `Hủy`. Còn ít nhất 24 giờ được hủy và hoàn một buổi. Muộn một giây phải trả lỗi, giữ lịch và số buổi.
 - API trả `{ success, data, message, latencyMs }`.
+
+## 5. Kiểm thử và build
+
+Từ thư mục gốc, sau khi đã chạy `npm ci` cho hai ứng dụng, kiểm tra các chức năng không cần SQL Server.
+
+```powershell
+Push-Location backend
+npm run test:unit
+Pop-Location
+Push-Location frontend
+npm test
+npm run build
+Pop-Location
+```
+
+Vite ghi bản build vào `frontend/dist/`. Dùng `npm run preview` trong `frontend/` để xem thử với API đang chạy. Khi triển khai, cần cấu hình máy chủ web chuyển đường dẫn React Router về `index.html` và đặt `VITE_API_URL` đúng trước khi build.
+
+### Kiểm thử tích hợp
+
+Chỉ chạy trên database demo đã nạp đầy đủ. Đăng nhập cập nhật `LanDangNhapCuoi` của tài khoản mẫu. Test nhân sự, chi nhánh và lương dùng rollback cho thay đổi nghiệp vụ. Các ca kiểm thử phụ thuộc vào kỳ lương chưa duyệt, lịch PT và hóa đơn đang chờ thanh toán.
+
+1. Trong `backend/.env`, điền `JWT_SECRET`, cấu hình SQL và `AUTH_TEST_PASSWORD` bằng mật khẩu nhân viên demo. Nếu thiếu mật khẩu này, bốn nhóm test tích hợp sẽ bị bỏ qua.
+2. Để kiểm tra quyền Ban Giám đốc, đặt `BGD_USERNAME`, `BGD_PASSWORD_HASH` và cấp `AUTH_TEST_BGD_PASSWORD` tương ứng cho tiến trình test. Không lưu mật khẩu thật trong mã nguồn.
+3. Trong `backend/`, chạy `npm test`. Kiểm tra cả số ca thất bại và số ca bị bỏ qua.
+
+### Postman và đối soát
+
+- Nhập [collection](tests/FitLifeHub.postman_collection.json), đặt `baseUrl` và `expectedDbName` khớp API, sau đó chạy các yêu cầu đăng nhập để lấy token. Cấu hình `bgdUsername` và `bgdPassword` cục bộ nếu thử vai trò Ban Giám đốc.
+- [Kịch bản demo](tests/qa-demo.md) dùng bảng thật trên bản sao thử nghiệm. Một số yêu cầu Postman tạo, sửa hoặc xóa dữ liệu. Đọc cảnh báo trước khi chạy.
+- [Hướng dẫn mock](tests/mock-sp.md) dành cho database giả lập riêng. Đối chiếu báo cáo bằng [F30–31](tests/rpt-01-doi-soat.sql), [F32](tests/rpt-02-doi-soat.sql) và [F33–35](tests/rpt-03-doi-soat.sql). Chỉnh ngày và chi nhánh cho trùng bộ lọc trên giao diện.
+
+## 6. Quy ước mã và đóng gói
+
+Dùng PascalCase cho component React, camelCase cho hàm và biến, UPPER_SNAKE_CASE cho hằng số dùng chung. Giữ tên trường API và tên cột SQL theo hợp đồng hiện có. Mỗi phân hệ backend dùng `*.routes.js` và `*.controller.js`. Cấu hình Prettier tại thư mục gốc áp dụng cho JS, JSX, CSS và HTML.
+
+Bản nộp cần có hai lockfile, hai `.env.example`, mã nguồn, font kèm giấy phép, SQL, kiểm thử và tài liệu. Loại `.git/`, `.env` cá nhân, `node_modules/`, `dist/`, log và bản sao lưu database. Nếu dùng Git, kiểm tra thay đổi với `git status --short` trước khi đóng gói. `git archive HEAD` chỉ chứa nội dung đã commit.
+
+Cấu hình mặc định phục vụ demo cục bộ. Trước khi mở dịch vụ ra mạng, giới hạn origin CORS, dùng HTTPS, cấu hình mã hóa kết nối SQL với chứng chỉ được xác thực và kiểm tra nội dung lỗi trả về từ API.

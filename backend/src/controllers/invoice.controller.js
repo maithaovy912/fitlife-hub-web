@@ -1,5 +1,7 @@
 const { sql, getPool } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
+const { createHttpError } = require('../utils/httpError');
+const { formatSqlDate, formatSqlDateTime } = require('../utils/sqlDate');
 
 const ROLES = {
   RECEPTIONIST: 'Lễ tân',
@@ -15,40 +17,19 @@ const SAFE_HD_RE = /^[A-Za-z0-9_-]{1,15}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const CREATE_BODY_KEYS = new Set([
-  'maHV', 'MaHV',
-  'maCN', 'MaCN',
-  'maNVLap', 'MaNVLap', // Cho phép truyền trong Postman mẫu, nhưng server luôn ghi đè bằng req.user.maNV
-  'tyLeGiamGia', 'TyLeGiamGia',
-  'sanPham', 'SanPham',
-  'goi', 'Goi',
+  'maHV',
+  'MaHV',
+  'maCN',
+  'MaCN',
+  'maNVLap',
+  'MaNVLap', // Chấp nhận dữ liệu cũ nhưng luôn lấy người lập từ phiên đăng nhập.
+  'tyLeGiamGia',
+  'TyLeGiamGia',
+  'sanPham',
+  'SanPham',
+  'goi',
+  'Goi',
 ]);
-
-function createHttpError(statusCode, message, data = null) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  if (data !== null) err.data = data;
-  return err;
-}
-
-function pad2(n) {
-  return String(n).padStart(2, '0');
-}
-
-function formatSqlDate(val) {
-  if (!val) return null;
-  if (val instanceof Date) {
-    return `${val.getUTCFullYear()}-${pad2(val.getUTCMonth() + 1)}-${pad2(val.getUTCDate())}`;
-  }
-  return String(val).slice(0, 10);
-}
-
-function formatSqlDateTime(val) {
-  if (!val) return null;
-  if (val instanceof Date) {
-    return `${val.getUTCFullYear()}-${pad2(val.getUTCMonth() + 1)}-${pad2(val.getUTCDate())}T${pad2(val.getUTCHours())}:${pad2(val.getUTCMinutes())}:${pad2(val.getUTCSeconds())}`;
-  }
-  return String(val);
-}
 
 function pickField(obj, ...keys) {
   if (!obj || typeof obj !== 'object') return undefined;
@@ -127,9 +108,7 @@ function handleControllerError(req, res, next, err) {
 }
 
 async function fetchInvoiceDetail(pool, maHD) {
-  const headerRes = await pool.request()
-    .input('MaHD', sql.VarChar(15), maHD)
-    .query(`
+  const headerRes = await pool.request().input('MaHD', sql.VarChar(15), maHD).query(`
       SELECT hd.MaHD, hd.MaCN, cn.TenCN, hd.NgayLap, hd.MaHV, hv.HoTen, hv.SDT,
              hd.MaNVLap, nv.HoTen AS TenNVLap, hd.TyLeGiamGia, hd.TongThanhToan,
              hd.HinhThucThanhToan, hd.NgayThanhToan, hd.TrangThai
@@ -144,9 +123,7 @@ async function fetchInvoiceDetail(pool, maHD) {
   if (!hd) return null;
 
   const [spRes, goiRes] = await Promise.all([
-    pool.request()
-      .input('MaHD', sql.VarChar(15), maHD)
-      .query(`
+    pool.request().input('MaHD', sql.VarChar(15), maHD).query(`
         SELECT ct.MaSP, sp.TenSP, sp.LoaiSP, ct.SoLuong, ct.DonGia,
                (ct.SoLuong * ct.DonGia) AS ThanhTien
         FROM dbo.CT_HOA_DON_SP ct
@@ -154,9 +131,7 @@ async function fetchInvoiceDetail(pool, maHD) {
         WHERE ct.MaHD = @MaHD
         ORDER BY ct.MaSP
       `),
-    pool.request()
-      .input('MaHD', sql.VarChar(15), maHD)
-      .query(`
+    pool.request().input('MaHD', sql.VarChar(15), maHD).query(`
         SELECT d.STT, d.MaGoi, g.TenGoi, g.LoaiGoi, g.ThoiHan, g.SoBuoiPT,
                d.NgayBatDau, d.NgayHetHan, d.SoBuoiPTConLai, d.DaSuDungSpa,
                d.DonGia, d.TrangThai
@@ -213,9 +188,7 @@ async function getPosCatalog(req, res, next) {
     const pool = await getPool();
 
     const [spRes, goiRes] = await Promise.all([
-      pool.request()
-        .input('MaCN', sql.VarChar(10), targetMaCN)
-        .query(`
+      pool.request().input('MaCN', sql.VarChar(10), targetMaCN).query(`
           SELECT sp.MaSP, sp.TenSP, sp.LoaiSP, sp.GiaBan,
                  tk.SoLuongTon, tk.SoLuongToiThieu, tk.TrangThai
           FROM dbo.TON_KHO tk
@@ -231,27 +204,32 @@ async function getPosCatalog(req, res, next) {
       `),
     ]);
 
-    return sendSuccess(req, res, {
-      maCN: targetMaCN,
-      canSellPackages: req.user.chucVu !== ROLES.SALES,
-      sanPham: (spRes.recordset || []).map((r) => ({
-        maSP: r.MaSP,
-        tenSP: r.TenSP,
-        loaiSP: r.LoaiSP,
-        giaBan: Number(r.GiaBan),
-        soLuongTon: r.SoLuongTon,
-        soLuongToiThieu: r.SoLuongToiThieu,
-        trangThai: r.TrangThai,
-      })),
-      goi: (goiRes.recordset || []).map((g) => ({
-        maGoi: g.MaGoi,
-        tenGoi: g.TenGoi,
-        loaiGoi: g.LoaiGoi,
-        thoiHan: g.ThoiHan,
-        soBuoiPT: g.SoBuoiPT,
-        gia: Number(g.Gia),
-      })),
-    }, 'Lấy dữ liệu danh mục POS thành công');
+    return sendSuccess(
+      req,
+      res,
+      {
+        maCN: targetMaCN,
+        canSellPackages: req.user.chucVu !== ROLES.SALES,
+        sanPham: (spRes.recordset || []).map((r) => ({
+          maSP: r.MaSP,
+          tenSP: r.TenSP,
+          loaiSP: r.LoaiSP,
+          giaBan: Number(r.GiaBan),
+          soLuongTon: r.SoLuongTon,
+          soLuongToiThieu: r.SoLuongToiThieu,
+          trangThai: r.TrangThai,
+        })),
+        goi: (goiRes.recordset || []).map((g) => ({
+          maGoi: g.MaGoi,
+          tenGoi: g.TenGoi,
+          loaiGoi: g.LoaiGoi,
+          thoiHan: g.ThoiHan,
+          soBuoiPT: g.SoBuoiPT,
+          gia: Number(g.Gia),
+        })),
+      },
+      'Lấy dữ liệu danh mục POS thành công',
+    );
   } catch (err) {
     return handleControllerError(req, res, next, err);
   }
@@ -329,13 +307,19 @@ async function createInvoice(req, res, next) {
     }
 
     if (req.user.chucVu === ROLES.SALES && goiList.length > 0) {
-      return sendError(req, res, 'Nhân viên bán hàng chỉ được lập hóa đơn sản phẩm, không được bán gói dịch vụ', 403);
+      return sendError(
+        req,
+        res,
+        'Nhân viên bán hàng chỉ được lập hóa đơn sản phẩm, không được bán gói dịch vụ',
+        403,
+      );
     }
 
     const chiTietXml = buildChiTietXml(sanPhamList, goiList);
     const pool = await getPool();
 
-    const spRes = await pool.request()
+    const spRes = await pool
+      .request()
       .input('MaNVLap', sql.VarChar(10), req.user.maNV)
       .input('MaCN', sql.VarChar(10), targetMaCN)
       .input('MaHV', sql.VarChar(10), maHV)
@@ -353,17 +337,23 @@ async function createInvoice(req, res, next) {
     }
 
     const detail = await fetchInvoiceDetail(pool, maHD);
-    return sendSuccess(req, res, detail || {
-      maHD,
-      maHV,
-      maCN: targetMaCN,
-      maNVLap: req.user.maNV,
-      tyLeGiamGia,
-      tongThanhToan,
-      trangThai: 'Chờ thanh toán',
-      chiTietSanPham: [],
-      chiTietGoi: [],
-    }, 'Lập hóa đơn thành công', 201);
+    return sendSuccess(
+      req,
+      res,
+      detail || {
+        maHD,
+        maHV,
+        maCN: targetMaCN,
+        maNVLap: req.user.maNV,
+        tyLeGiamGia,
+        tongThanhToan,
+        trangThai: 'Chờ thanh toán',
+        chiTietSanPham: [],
+        chiTietGoi: [],
+      },
+      'Lập hóa đơn thành công',
+      201,
+    );
   } catch (err) {
     return handleControllerError(req, res, next, err);
   }
@@ -388,7 +378,8 @@ async function payInvoice(req, res, next) {
     }
 
     const pool = await getPool();
-    const existingRes = await pool.request()
+    const existingRes = await pool
+      .request()
       .input('MaHD', sql.VarChar(15), maHD)
       .query('SELECT MaHD, MaHV, MaCN, TrangThai FROM dbo.HOA_DON WHERE MaHD = @MaHD');
 
@@ -406,7 +397,8 @@ async function payInvoice(req, res, next) {
       return sendError(req, res, 'Hóa đơn không còn ở trạng thái Chờ thanh toán', 400);
     }
 
-    const spRes = await pool.request()
+    const spRes = await pool
+      .request()
       .input('MaHD', sql.VarChar(15), maHD)
       .input('HinhThucTT', sql.NVarChar(10), hinhThucTT)
       .output('KetQua', sql.Int)
@@ -418,17 +410,13 @@ async function payInvoice(req, res, next) {
 
     const [detail, memberRes, stockRes] = await Promise.all([
       fetchInvoiceDetail(pool, maHD),
-      pool.request()
-        .input('MaHV', sql.VarChar(10), existing.MaHV)
-        .query(`
+      pool.request().input('MaHV', sql.VarChar(10), existing.MaHV).query(`
           SELECT hv.DiemLoyalty, hv.TongChiTieu12T, h.TenHang
           FROM dbo.HOI_VIEN hv
           JOIN dbo.HANG_HOI_VIEN h ON h.MaHang = hv.MaHang
           WHERE hv.MaHV = @MaHV
         `),
-      pool.request()
-        .input('MaCN', sql.VarChar(10), existing.MaCN)
-        .input('MaHD', sql.VarChar(15), maHD)
+      pool.request().input('MaCN', sql.VarChar(10), existing.MaCN).input('MaHD', sql.VarChar(15), maHD)
         .query(`
           SELECT tk.MaCN, tk.MaSP, tk.SoLuongTon
           FROM dbo.TON_KHO tk
@@ -439,24 +427,29 @@ async function payInvoice(req, res, next) {
     ]);
 
     const memberRow = memberRes.recordset?.[0] || {};
-    return sendSuccess(req, res, {
-      maHD,
-      ketQua,
-      trangThai: detail?.trangThai || 'Đã thanh toán',
-      hinhThucThanhToan: detail?.hinhThucThanhToan || hinhThucTT,
-      ngayThanhToan: detail?.ngayThanhToan || ngayThanhToan,
-      tongThanhToan: detail?.tongThanhToan ?? null,
-      diemLoyalty: memberRow.DiemLoyalty ?? null,
-      tongChiTieu12T: memberRow.TongChiTieu12T !== undefined ? Number(memberRow.TongChiTieu12T) : null,
-      tenHang: memberRow.TenHang ?? null,
-      tonKho: (stockRes.recordset || []).map((k) => ({
-        maCN: k.MaCN,
-        maSP: k.MaSP,
-        soLuongTon: k.SoLuongTon,
-      })),
-      goi: detail?.chiTietGoi || [],
-      chiTietSanPham: detail?.chiTietSanPham || [],
-    }, 'Thanh toán hóa đơn thành công');
+    return sendSuccess(
+      req,
+      res,
+      {
+        maHD,
+        ketQua,
+        trangThai: detail?.trangThai || 'Đã thanh toán',
+        hinhThucThanhToan: detail?.hinhThucThanhToan || hinhThucTT,
+        ngayThanhToan: detail?.ngayThanhToan || ngayThanhToan,
+        tongThanhToan: detail?.tongThanhToan ?? null,
+        diemLoyalty: memberRow.DiemLoyalty ?? null,
+        tongChiTieu12T: memberRow.TongChiTieu12T !== undefined ? Number(memberRow.TongChiTieu12T) : null,
+        tenHang: memberRow.TenHang ?? null,
+        tonKho: (stockRes.recordset || []).map((k) => ({
+          maCN: k.MaCN,
+          maSP: k.MaSP,
+          soLuongTon: k.SoLuongTon,
+        })),
+        goi: detail?.chiTietGoi || [],
+        chiTietSanPham: detail?.chiTietSanPham || [],
+      },
+      'Thanh toán hóa đơn thành công',
+    );
   } catch (err) {
     return handleControllerError(req, res, next, err);
   }
@@ -506,14 +499,16 @@ async function listInvoices(req, res, next) {
     }
 
     const pool = await getPool();
-    const buildReq = () => pool.request()
-      .input('MaCN', sql.VarChar(10), targetMaCN)
-      .input('MaHD', sql.VarChar(15), maHD)
-      .input('MaHV', sql.VarChar(10), maHV)
-      .input('SDT', sql.VarChar(10), sdt)
-      .input('TrangThai', sql.NVarChar(20), trangThai)
-      .input('TuNgay', sql.Date, tuNgay)
-      .input('DenNgay', sql.Date, denNgay);
+    const buildReq = () =>
+      pool
+        .request()
+        .input('MaCN', sql.VarChar(10), targetMaCN)
+        .input('MaHD', sql.VarChar(15), maHD)
+        .input('MaHV', sql.VarChar(10), maHV)
+        .input('SDT', sql.VarChar(10), sdt)
+        .input('TrangThai', sql.NVarChar(20), trangThai)
+        .input('TuNgay', sql.Date, tuNgay)
+        .input('DenNgay', sql.Date, denNgay);
 
     const whereClause = `
       WHERE hd.MaCN = @MaCN
@@ -526,10 +521,7 @@ async function listInvoices(req, res, next) {
     `;
 
     const [rowsRes, countRes] = await Promise.all([
-      buildReq()
-        .input('Offset', sql.Int, offset)
-        .input('Size', sql.Int, size)
-        .query(`
+      buildReq().input('Offset', sql.Int, offset).input('Size', sql.Int, size).query(`
           SELECT hd.MaHD, hd.MaCN, cn.TenCN, hd.NgayLap, hd.MaHV, hv.HoTen, hv.SDT,
                  hd.MaNVLap, nv.HoTen AS TenNVLap, hd.TyLeGiamGia, hd.TongThanhToan,
                  hd.HinhThucThanhToan, hd.NgayThanhToan, hd.TrangThai
@@ -566,12 +558,17 @@ async function listInvoices(req, res, next) {
       trangThai: row.TrangThai,
     }));
 
-    return sendSuccess(req, res, {
-      items,
-      total: countRes.recordset?.[0]?.Total ?? 0,
-      page,
-      size,
-    }, 'Tra cứu hóa đơn thành công');
+    return sendSuccess(
+      req,
+      res,
+      {
+        items,
+        total: countRes.recordset?.[0]?.Total ?? 0,
+        page,
+        size,
+      },
+      'Tra cứu hóa đơn thành công',
+    );
   } catch (err) {
     return handleControllerError(req, res, next, err);
   }
@@ -607,7 +604,8 @@ async function rejectVoidInvoice(req, res, next) {
     }
 
     const pool = await getPool();
-    const existingRes = await pool.request()
+    const existingRes = await pool
+      .request()
       .input('MaHD', sql.VarChar(15), maHD)
       .query('SELECT MaHD, MaCN, TrangThai FROM dbo.HOA_DON WHERE MaHD = @MaHD');
 
@@ -620,7 +618,12 @@ async function rejectVoidInvoice(req, res, next) {
     }
 
     if (existing.TrangThai === 'Đã thanh toán') {
-      return sendError(req, res, 'Không được phép hủy hóa đơn đã thanh toán (SCR-63 chỉ hỗ trợ tra cứu và in lại)', 400);
+      return sendError(
+        req,
+        res,
+        'Không được phép hủy hóa đơn đã thanh toán (SCR-63 chỉ hỗ trợ tra cứu và in lại)',
+        400,
+      );
     }
     return sendError(req, res, 'Hệ thống Web không hỗ trợ hủy hóa đơn', 400);
   } catch (err) {

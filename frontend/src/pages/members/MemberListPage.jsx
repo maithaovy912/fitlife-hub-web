@@ -1,16 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  Alert,
-  Button,
-  Card,
-  Empty,
-  Input,
-  Space,
-  Table,
-  Tag,
-  Typography,
-} from 'antd';
+import { Alert, Button, Card, Empty, Input, Space, Table, Tag, Typography } from 'antd';
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import './MemberPages.css';
 import api from '../../services/api';
@@ -82,7 +72,11 @@ export default function MemberListPage() {
       dataIndex: 'maHV',
       key: 'maHV',
       width: 150,
-      render: (value) => <Text strong style={{ whiteSpace: 'nowrap' }}>{value}</Text>,
+      render: (value) => (
+        <Text strong style={{ whiteSpace: 'nowrap' }}>
+          {value}
+        </Text>
+      ),
     },
     { title: 'Họ và tên', dataIndex: 'hoTen', key: 'hoTen' },
     { title: 'Số điện thoại', dataIndex: 'sdt', key: 'sdt', width: 132 },
@@ -94,7 +88,14 @@ export default function MemberListPage() {
       width: 96,
       render: (value) => <Tag color="blue">{value || '—'}</Tag>,
     },
-    { title: 'Điểm thưởng', dataIndex: 'diemLoyalty', className: 'numeric-value', key: 'diemLoyalty', width: 128, align: 'right' },
+    {
+      title: 'Điểm thưởng',
+      dataIndex: 'diemLoyalty',
+      className: 'numeric-value',
+      key: 'diemLoyalty',
+      width: 128,
+      align: 'right',
+    },
     {
       title: '',
       key: 'actions',
@@ -111,7 +112,9 @@ export default function MemberListPage() {
     <Space direction="vertical" size="large" style={{ display: 'flex' }}>
       <div className="member-page-heading">
         <div>
-          <Title className="page-title" level={1} style={{ marginBottom: 4 }}>Hội viên</Title>
+          <Title className="page-title" level={1} style={{ marginBottom: 4 }}>
+            Hội viên
+          </Title>
           <Text type="secondary">Tìm theo mã hội viên, họ tên, số điện thoại hoặc CCCD.</Text>
         </div>
         {canWrite && (

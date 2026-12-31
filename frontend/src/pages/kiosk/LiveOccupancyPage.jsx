@@ -1,20 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Progress, Space, Spin, Typography } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
-import api from '../../services/api';
+import api, { getErrorMessage } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { ROLE } from '../../constants/roles';
 
 const { Title, Text } = Typography;
 
-function errorMessage(error, fallback) {
-  return error?.message || error?.data?.message || fallback;
-}
-
 export default function LiveOccupancyPage() {
   const { user } = useAuth();
   const isChainManager = user?.chucVu === ROLE.CHAIN_MANAGER;
-  const maCN = isChainManager ? '' : (user?.maCN || '');
+  const maCN = isChainManager ? '' : user?.maCN || '';
   const [occupancy, setOccupancy] = useState(null);
   const [loadingOccupancy, setLoadingOccupancy] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -27,7 +23,7 @@ export default function LiveOccupancyPage() {
       const response = await api.get(`/branches/${encodeURIComponent(branchCode)}/occupancy`);
       setOccupancy(response.data);
     } catch (error) {
-      setLoadError(errorMessage(error, 'Không thể tải dữ liệu mật độ hiện tại.'));
+      setLoadError(getErrorMessage(error, 'Không thể tải dữ liệu mật độ hiện tại.'));
       setOccupancy(null);
     } finally {
       setLoadingOccupancy(false);
@@ -50,23 +46,39 @@ export default function LiveOccupancyPage() {
 
   const warningText = String(occupancy?.canhBao || occupancy?.warning || '').trim();
   const overCapacity = Boolean(occupancy?.quaTai) || (capacity > 0 && present >= capacity);
-  const nearlyFull = warningText
-    ? !/vượt/i.test(warningText)
-    : ratio >= 90;
+  const nearlyFull = warningText ? !/vượt/i.test(warningText) : ratio >= 90;
   const warning = overCapacity
-    ? (warningText || 'Vượt sức chứa')
-    : (warningText || (ratio >= 90 ? 'Sắp đầy - đang đạt 90% trở lên' : ''));
+    ? warningText || 'Vượt sức chứa'
+    : warningText || (ratio >= 90 ? 'Sắp đầy - đang đạt 90% trở lên' : '');
 
   if (isChainManager) {
-    return <Alert type="info" showIcon message="Vai trò Quản lý cấp cao không được phép giám sát mật độ chi nhánh." />;
+    return (
+      <Alert
+        type="info"
+        showIcon
+        message="Vai trò Quản lý cấp cao không được phép giám sát mật độ chi nhánh."
+      />
+    );
   }
 
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          gap: 16,
+          alignItems: 'center',
+          flexWrap: 'wrap',
+        }}
+      >
         <div>
-          <Title className="page-title" level={1} style={{ margin: '0 0 4px' }}>Khách đang có mặt</Title>
-          <Text type="secondary">Chi nhánh <Text strong>{maCN || 'Chưa xác định'}</Text> · Tự cập nhật mỗi 15 giây</Text>
+          <Title className="page-title" level={1} style={{ margin: '0 0 4px' }}>
+            Khách đang có mặt
+          </Title>
+          <Text type="secondary">
+            Chi nhánh <Text strong>{maCN || 'Chưa xác định'}</Text> · Tự cập nhật mỗi 15 giây
+          </Text>
         </div>
         <Button icon={<ReloadOutlined />} onClick={() => fetchOccupancy(maCN)} loading={loadingOccupancy}>
           Làm mới
@@ -78,10 +90,24 @@ export default function LiveOccupancyPage() {
       <Spin spinning={loadingOccupancy}>
         {occupancy && (
           <Card>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 24, alignItems: 'center' }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                gap: 24,
+                alignItems: 'center',
+              }}
+            >
               <div>
                 <Text type="secondary">Đang có mặt</Text>
-                <div style={{ fontSize: 54, lineHeight: 1.25, fontWeight: 800, color: overCapacity ? '#cf1322' : '#1677ff' }}>
+                <div
+                  style={{
+                    fontSize: 54,
+                    lineHeight: 1.25,
+                    fontWeight: 800,
+                    color: overCapacity ? '#cf1322' : '#1677ff',
+                  }}
+                >
                   {present}
                 </div>
               </div>

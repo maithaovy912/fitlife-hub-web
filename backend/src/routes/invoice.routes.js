@@ -16,43 +16,43 @@ router.use(verifyToken);
 router.get(
   '/pos-catalog',
   requireRoles(ROLES.RECEPTIONIST, ROLES.SALES, ROLES.BRANCH_MANAGER),
-  invoiceController.getPosCatalog
+  invoiceController.getPosCatalog,
 );
 
 router.get(
   '/',
   requireRoles(ROLES.RECEPTIONIST, ROLES.SALES, ROLES.TRAINER, ROLES.BRANCH_MANAGER),
-  invoiceController.listInvoices
+  invoiceController.listInvoices,
 );
 
 router.get(
   '/:maHD',
   requireRoles(ROLES.RECEPTIONIST, ROLES.SALES, ROLES.TRAINER, ROLES.BRANCH_MANAGER),
-  invoiceController.getInvoiceById
+  invoiceController.getInvoiceById,
 );
 
 router.post(
   '/',
   requireRoles(ROLES.RECEPTIONIST, ROLES.SALES, ROLES.BRANCH_MANAGER),
-  invoiceController.createInvoice
+  invoiceController.createInvoice,
 );
 
 router.post(
   '/:maHD/pay',
   requireRoles(ROLES.RECEPTIONIST, ROLES.SALES, ROLES.BRANCH_MANAGER),
-  invoiceController.payInvoice
+  invoiceController.payInvoice,
 );
 
 router.all(
   '/:maHD/cancel',
   requireRoles(ROLES.RECEPTIONIST, ROLES.SALES, ROLES.BRANCH_MANAGER),
-  invoiceController.rejectVoidInvoice
+  invoiceController.rejectVoidInvoice,
 );
 
 router.delete(
   '/:maHD',
   requireRoles(ROLES.RECEPTIONIST, ROLES.SALES, ROLES.BRANCH_MANAGER),
-  invoiceController.rejectVoidInvoice
+  invoiceController.rejectVoidInvoice,
 );
 
 module.exports = router;

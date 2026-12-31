@@ -1,51 +1,42 @@
 const { createHash } = require('node:crypto');
 const { sql, getPool } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
+const { createHttpError } = require('../utils/httpError');
+const { formatSqlDateTime } = require('../utils/sqlDate');
+const { escapeLikePattern } = require('../utils/sqlLike');
 
-const PRODUCT_TYPES = [
-  'Thực phẩm bổ sung',
-  'Bình nước',
-  'Thảm yoga',
-  'Phụ kiện khác',
-];
+const PRODUCT_TYPES = ['Thực phẩm bổ sung', 'Bình nước', 'Thảm yoga', 'Phụ kiện khác'];
 
 const STOCK_STATUSES = ['Đang bán', 'Ngừng bán'];
 
 const PRODUCT_BODY_KEYS = new Set(['tenSP', 'TenSP', 'loaiSP', 'LoaiSP', 'giaBan', 'GiaBan']);
 const PRODUCT_UPDATE_KEYS = new Set([...PRODUCT_BODY_KEYS, 'version', 'Version']);
 const STOCK_CREATE_KEYS = new Set([
-  'maCN', 'MaCN', 'maSP', 'MaSP',
-  'soLuongTon', 'SoLuongTon',
-  'soLuongToiThieu', 'SoLuongToiThieu',
-  'soLuongToiDa', 'SoLuongToiDa',
-  'trangThai', 'TrangThai',
+  'maCN',
+  'MaCN',
+  'maSP',
+  'MaSP',
+  'soLuongTon',
+  'SoLuongTon',
+  'soLuongToiThieu',
+  'SoLuongToiThieu',
+  'soLuongToiDa',
+  'SoLuongToiDa',
+  'trangThai',
+  'TrangThai',
 ]);
 const STOCK_PATCH_KEYS = new Set([
-  'soLuongTon', 'SoLuongTon',
-  'soLuongToiThieu', 'SoLuongToiThieu',
-  'soLuongToiDa', 'SoLuongToiDa',
-  'trangThai', 'TrangThai',
-  'version', 'Version',
+  'soLuongTon',
+  'SoLuongTon',
+  'soLuongToiThieu',
+  'SoLuongToiThieu',
+  'soLuongToiDa',
+  'SoLuongToiDa',
+  'trangThai',
+  'TrangThai',
+  'version',
+  'Version',
 ]);
-
-function createHttpError(statusCode, message, data = null) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  if (data !== null) err.data = data;
-  return err;
-}
-
-function pad2(n) {
-  return String(n).padStart(2, '0');
-}
-
-function formatSqlDateTime(val) {
-  if (!val) return null;
-  if (val instanceof Date) {
-    return `${val.getUTCFullYear()}-${pad2(val.getUTCMonth() + 1)}-${pad2(val.getUTCDate())}T${pad2(val.getUTCHours())}:${pad2(val.getUTCMinutes())}:${pad2(val.getUTCSeconds())}`;
-  }
-  return String(val);
-}
 
 function pickField(obj, ...keys) {
   if (!obj || typeof obj !== 'object') return undefined;
@@ -110,7 +101,10 @@ function parseIntegerField(val, fieldName, { min = 0, max = 2147483647 } = {}) {
   }
   const num = typeof val === 'number' ? val : Number(String(val).trim());
   if (!Number.isInteger(num) || num < min || num > max) {
-    throw createHttpError(400, `${fieldName} phải là số nguyên từ ${min.toLocaleString('vi-VN')} đến ${max.toLocaleString('vi-VN')}`);
+    throw createHttpError(
+      400,
+      `${fieldName} phải là số nguyên từ ${min.toLocaleString('vi-VN')} đến ${max.toLocaleString('vi-VN')}`,
+    );
   }
   return num;
 }
@@ -245,14 +239,16 @@ async function listProducts(req, res, next) {
       return sendError(req, res, 'Tham số phân trang vượt quá giới hạn', 400);
     }
 
-    const qPattern = q ? `%${q.replace(/[\[%_]/g, (c) => `[${c}]`)}%` : null;
+    const qPattern = q ? `%${escapeLikePattern(q)}%` : null;
     const qExact = q && q.length <= 10 ? q : null;
 
     const pool = await getPool();
-    const buildReq = () => pool.request()
-      .input('LoaiSP', sql.NVarChar(25), loaiSP)
-      .input('QExact', sql.VarChar(10), qExact)
-      .input('QPattern', sql.NVarChar(120), qPattern);
+    const buildReq = () =>
+      pool
+        .request()
+        .input('LoaiSP', sql.NVarChar(25), loaiSP)
+        .input('QExact', sql.VarChar(10), qExact)
+        .input('QPattern', sql.NVarChar(120), qPattern);
 
     const whereClause = `
       WHERE (@LoaiSP IS NULL OR LoaiSP = @LoaiSP)
@@ -264,10 +260,7 @@ async function listProducts(req, res, next) {
     `;
 
     const [rowsRes, countRes] = await Promise.all([
-      buildReq()
-        .input('Offset', sql.Int, offset)
-        .input('Size', sql.Int, size)
-        .query(`
+      buildReq().input('Offset', sql.Int, offset).input('Size', sql.Int, size).query(`
           SELECT MaSP, TenSP, LoaiSP, GiaBan
           FROM dbo.SAN_PHAM
           ${whereClause}
@@ -301,9 +294,7 @@ async function createProduct(req, res, next) {
         AND TRY_CONVERT(INT, SUBSTRING(MaSP, 3, 8)) IS NOT NULL
     `);
     const nextNum = (idRes.recordset?.[0]?.LastNumber ?? 0) + 1;
-    const maSP = nextNum < 1000
-      ? `SP${String(nextNum).padStart(3, '0')}`
-      : `SP${String(nextNum)}`;
+    const maSP = nextNum < 1000 ? `SP${String(nextNum).padStart(3, '0')}` : `SP${String(nextNum)}`;
 
     if (maSP.length > 10) {
       throw createHttpError(409, 'Đã hết dải mã sản phẩm khả dụng');
@@ -313,8 +304,7 @@ async function createProduct(req, res, next) {
       .input('MaSP', sql.VarChar(10), maSP)
       .input('TenSP', sql.NVarChar(100), tenSP)
       .input('LoaiSP', sql.NVarChar(25), loaiSP)
-      .input('GiaBan', sql.Decimal(15, 0), giaBan)
-      .query(`
+      .input('GiaBan', sql.Decimal(15, 0), giaBan).query(`
         INSERT INTO dbo.SAN_PHAM (MaSP, TenSP, LoaiSP, GiaBan)
         OUTPUT inserted.MaSP, inserted.TenSP, inserted.LoaiSP, inserted.GiaBan
         VALUES (@MaSP, @TenSP, @LoaiSP, @GiaBan)
@@ -346,9 +336,7 @@ async function updateProduct(req, res, next) {
     tx = new sql.Transaction(pool);
     await tx.begin();
 
-    const currentRes = await new sql.Request(tx)
-      .input('MaSP', sql.VarChar(10), maSP)
-      .query(`
+    const currentRes = await new sql.Request(tx).input('MaSP', sql.VarChar(10), maSP).query(`
         SELECT MaSP, TenSP, LoaiSP, GiaBan
         FROM dbo.SAN_PHAM WITH (UPDLOCK, HOLDLOCK)
         WHERE MaSP = @MaSP
@@ -368,8 +356,7 @@ async function updateProduct(req, res, next) {
       .input('MaSP', sql.VarChar(10), maSP)
       .input('TenSP', sql.NVarChar(100), tenSP)
       .input('LoaiSP', sql.NVarChar(25), loaiSP)
-      .input('GiaBan', sql.Decimal(15, 0), giaBan)
-      .query(`
+      .input('GiaBan', sql.Decimal(15, 0), giaBan).query(`
         UPDATE dbo.SAN_PHAM
         SET TenSP = @TenSP,
             LoaiSP = @LoaiSP,
@@ -406,10 +393,13 @@ async function listStock(req, res, next) {
       return sendError(req, res, `Trạng thái tồn kho phải thuộc: ${STOCK_STATUSES.join(', ')}`, 400);
     }
 
-    const lowStockOnly = parseOptionalBoolean(pickField(req.query, 'lowStockOnly', 'LowStockOnly'), 'lowStockOnly');
+    const lowStockOnly = parseOptionalBoolean(
+      pickField(req.query, 'lowStockOnly', 'LowStockOnly'),
+      'lowStockOnly',
+    );
     const rawQ = pickField(req.query, 'q', 'Q');
     const q = typeof rawQ === 'string' && rawQ.trim() ? rawQ.trim() : null;
-    const qPattern = q ? `%${q.replace(/[\[%_]/g, (c) => `[${c}]`)}%` : null;
+    const qPattern = q ? `%${escapeLikePattern(q)}%` : null;
     const qExact = q && q.length <= 10 ? q : null;
 
     const page = parsePositiveQueryInt(req.query.page, 'page', 1);
@@ -420,13 +410,15 @@ async function listStock(req, res, next) {
     }
 
     const pool = await getPool();
-    const buildReq = () => pool.request()
-      .input('MaCN', sql.VarChar(10), targetMaCN)
-      .input('LoaiSP', sql.NVarChar(25), loaiSP)
-      .input('TrangThai', sql.NVarChar(10), trangThai)
-      .input('LowStockOnly', sql.Bit, lowStockOnly ? 1 : 0)
-      .input('QExact', sql.VarChar(10), qExact)
-      .input('QPattern', sql.NVarChar(120), qPattern);
+    const buildReq = () =>
+      pool
+        .request()
+        .input('MaCN', sql.VarChar(10), targetMaCN)
+        .input('LoaiSP', sql.NVarChar(25), loaiSP)
+        .input('TrangThai', sql.NVarChar(10), trangThai)
+        .input('LowStockOnly', sql.Bit, lowStockOnly ? 1 : 0)
+        .input('QExact', sql.VarChar(10), qExact)
+        .input('QPattern', sql.NVarChar(120), qPattern);
 
     const whereClause = `
       WHERE tk.MaCN = @MaCN
@@ -441,10 +433,7 @@ async function listStock(req, res, next) {
     `;
 
     const [rowsRes, countRes, summaryRes] = await Promise.all([
-      buildReq()
-        .input('Offset', sql.Int, offset)
-        .input('Size', sql.Int, size)
-        .query(`
+      buildReq().input('Offset', sql.Int, offset).input('Size', sql.Int, size).query(`
           SELECT tk.MaCN, cn.TenCN, tk.MaSP, sp.TenSP, sp.LoaiSP, sp.GiaBan,
                  tk.SoLuongTon, tk.SoLuongToiThieu, tk.SoLuongToiDa,
                  tk.ThoiDiemCapNhat, tk.TrangThai
@@ -463,9 +452,7 @@ async function listStock(req, res, next) {
         JOIN dbo.SAN_PHAM sp ON sp.MaSP = tk.MaSP
         ${whereClause}
       `),
-      pool.request()
-        .input('MaCN', sql.VarChar(10), targetMaCN)
-        .query(`
+      pool.request().input('MaCN', sql.VarChar(10), targetMaCN).query(`
           SELECT
             COUNT(*) AS TongMatHang,
             SUM(CASE WHEN TrangThai = N'Đang bán' THEN 1 ELSE 0 END) AS DangBan,
@@ -480,20 +467,25 @@ async function listStock(req, res, next) {
     const items = (rowsRes.recordset || []).map(formatStockDto);
 
     const summaryRow = summaryRes.recordset?.[0] || {};
-    return sendSuccess(req, res, {
-      maCN: targetMaCN,
-      items,
-      total: countRes.recordset?.[0]?.Total ?? 0,
-      page,
-      size,
-      summary: {
-        tongMatHang: summaryRow.TongMatHang ?? 0,
-        dangBan: summaryRow.DangBan ?? 0,
-        ngungBan: summaryRow.NgungBan ?? 0,
-        sapHetHang: summaryRow.SapHetHang ?? 0,
-        hetHang: summaryRow.HetHang ?? 0,
+    return sendSuccess(
+      req,
+      res,
+      {
+        maCN: targetMaCN,
+        items,
+        total: countRes.recordset?.[0]?.Total ?? 0,
+        page,
+        size,
+        summary: {
+          tongMatHang: summaryRow.TongMatHang ?? 0,
+          dangBan: summaryRow.DangBan ?? 0,
+          ngungBan: summaryRow.NgungBan ?? 0,
+          sapHetHang: summaryRow.SapHetHang ?? 0,
+          hetHang: summaryRow.HetHang ?? 0,
+        },
       },
-    }, 'Lấy tồn kho chi nhánh thành công');
+      'Lấy tồn kho chi nhánh thành công',
+    );
   } catch (err) {
     return handleControllerError(req, res, next, err);
   }
@@ -512,10 +504,17 @@ async function createBranchStock(req, res, next) {
       return sendError(req, res, 'Mã sản phẩm (maSP) không hợp lệ', 400);
     }
 
-    const soLuongTon = parseIntegerField(pickField(req.body, 'soLuongTon', 'SoLuongTon'), 'soLuongTon', { min: 0 });
+    const soLuongTon = parseIntegerField(pickField(req.body, 'soLuongTon', 'SoLuongTon'), 'soLuongTon', {
+      min: 0,
+    });
     const rawMin = pickField(req.body, 'soLuongToiThieu', 'SoLuongToiThieu');
-    const soLuongToiThieu = rawMin === undefined ? 0 : parseIntegerField(rawMin, 'soLuongToiThieu', { min: 0 });
-    const soLuongToiDa = parseIntegerField(pickField(req.body, 'soLuongToiDa', 'SoLuongToiDa'), 'soLuongToiDa', { min: 1 });
+    const soLuongToiThieu =
+      rawMin === undefined ? 0 : parseIntegerField(rawMin, 'soLuongToiThieu', { min: 0 });
+    const soLuongToiDa = parseIntegerField(
+      pickField(req.body, 'soLuongToiDa', 'SoLuongToiDa'),
+      'soLuongToiDa',
+      { min: 1 },
+    );
 
     if (soLuongToiThieu > soLuongToiDa) {
       return sendError(req, res, 'soLuongToiThieu không được lớn hơn soLuongToiDa', 400);
@@ -547,8 +546,7 @@ async function createBranchStock(req, res, next) {
       .input('SoLuongTon', sql.Int, soLuongTon)
       .input('SoLuongToiThieu', sql.Int, soLuongToiThieu)
       .input('SoLuongToiDa', sql.Int, soLuongToiDa)
-      .input('TrangThai', sql.NVarChar(10), trangThai)
-      .query(`
+      .input('TrangThai', sql.NVarChar(10), trangThai).query(`
         INSERT INTO dbo.TON_KHO (MaCN, MaSP, SoLuongTon, SoLuongToiThieu, SoLuongToiDa, ThoiDiemCapNhat, TrangThai)
         OUTPUT inserted.MaCN, inserted.MaSP, inserted.SoLuongTon,
                inserted.SoLuongToiThieu, inserted.SoLuongToiDa,
@@ -585,11 +583,17 @@ async function updateStock(req, res, next) {
     const rawTrangThai = pickField(req.body, 'trangThai', 'TrangThai');
 
     if (rawTon === undefined && rawMin === undefined && rawMax === undefined && rawTrangThai === undefined) {
-      return sendError(req, res, 'Cần gửi ít nhất một trường để cập nhật (soLuongTon, soLuongToiThieu, soLuongToiDa, trangThai)', 400);
+      return sendError(
+        req,
+        res,
+        'Cần gửi ít nhất một trường để cập nhật (soLuongTon, soLuongToiThieu, soLuongToiDa, trangThai)',
+        400,
+      );
     }
 
     const patchTon = rawTon !== undefined ? parseIntegerField(rawTon, 'soLuongTon', { min: 0 }) : undefined;
-    const patchMin = rawMin !== undefined ? parseIntegerField(rawMin, 'soLuongToiThieu', { min: 0 }) : undefined;
+    const patchMin =
+      rawMin !== undefined ? parseIntegerField(rawMin, 'soLuongToiThieu', { min: 0 }) : undefined;
     const patchMax = rawMax !== undefined ? parseIntegerField(rawMax, 'soLuongToiDa', { min: 0 }) : undefined;
     let patchStatus;
     if (rawTrangThai !== undefined) {
@@ -606,8 +610,7 @@ async function updateStock(req, res, next) {
 
     const currentRes = await new sql.Request(tx)
       .input('MaCN', sql.VarChar(10), targetMaCN)
-      .input('MaSP', sql.VarChar(10), maSP)
-      .query(`
+      .input('MaSP', sql.VarChar(10), maSP).query(`
         SELECT MaCN, MaSP, SoLuongTon, SoLuongToiThieu, SoLuongToiDa, TrangThai, ThoiDiemCapNhat
         FROM dbo.TON_KHO WITH (UPDLOCK, HOLDLOCK)
         WHERE MaCN = @MaCN AND MaSP = @MaSP
@@ -621,7 +624,7 @@ async function updateStock(req, res, next) {
       throw createHttpError(
         409,
         'Dữ liệu tồn kho đã thay đổi (có thể vừa phát sinh bán hàng hoặc cập nhật khác). Hãy tải lại trước khi sửa.',
-        { code: 'VERSION_CONFLICT' }
+        { code: 'VERSION_CONFLICT' },
       );
     }
 
@@ -643,8 +646,7 @@ async function updateStock(req, res, next) {
       .input('SoLuongTon', sql.Int, newTon)
       .input('SoLuongToiThieu', sql.Int, newMin)
       .input('SoLuongToiDa', sql.Int, newMax)
-      .input('TrangThai', sql.NVarChar(10), newTrangThai)
-      .query(`
+      .input('TrangThai', sql.NVarChar(10), newTrangThai).query(`
         UPDATE dbo.TON_KHO
         SET SoLuongTon = @SoLuongTon,
             SoLuongToiThieu = @SoLuongToiThieu,

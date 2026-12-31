@@ -1,20 +1,5 @@
-/*
-   FitLife Hub - Đối soát Báo cáo Doanh thu RPT-01 (F30 & F31)
-   Mục đích:
-     1. Đối soát tổng doanh thu và số hóa đơn từng chi nhánh (F30).
-     2. Đối soát tổng toàn chuỗi, tỷ trọng và xếp hạng chi nhánh (F31).
-     3. Kiểm chứng:
-        - Tổng F30 (theoKy & theoHinhThuc) của 1 chi nhánh = dòng chi nhánh đó trong F31.
-        - Tổng F31 toàn chuỗi = SUM(TongThanhToan) trực tiếp trên dbo.HOA_DON.
-        - Các hóa đơn trạng thái 'Chờ thanh toán', 'Đã hủy' KHÔNG được tính vào doanh thu.
-   Quy ước dữ liệu:
-     - Chi nhánh hóa đơn lấy trực tiếp từ HOA_DON.MaCN (không có bảng HOA_DON_CN).
-     - Chỉ tính HOA_DON.TrangThai = N'Đã thanh toán', lọc theo NgayThanhToan:
-       NgayThanhToan >= @tuNgay AND NgayThanhToan < DATEADD(DAY, 1, @denNgay).
-*/
-
--- USE FitLifeHub;
--- GO
+-- Doanh thu chi nhánh và toàn chuỗi (F30–F31). Chỉ tính hóa đơn đã thanh toán trong kỳ.
+-- Chọn database đã nạp dữ liệu và chỉnh tham số theo bộ lọc của API.
 
 DECLARE @tuNgay DATE        = '2026-12-01';
 DECLARE @denNgay DATE       = '2026-12-31';

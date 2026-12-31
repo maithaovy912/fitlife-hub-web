@@ -1,18 +1,7 @@
 import CalendarDateInput from '../../components/CalendarDateInput';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import {
-  Alert,
-  Button,
-  Card,
-  Form,
-  Input,
-  Select,
-  Space,
-  Spin,
-  Typography,
-  message,
-} from 'antd';
+import { Alert, Button, Card, Form, Input, Select, Space, Spin, Typography, message } from 'antd';
 import { ArrowLeftOutlined, SaveOutlined } from '@ant-design/icons';
 import './MemberPages.css';
 import api from '../../services/api';
@@ -23,21 +12,16 @@ function isAtLeast12(isoDate) {
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return false;
   const [year, month, day] = isoDate.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  ) return false;
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day)
+    return false;
 
   const vnToday = new Date(Date.now() + 7 * 60 * 60 * 1000);
-  const currentDate = new Date(Date.UTC(
-    vnToday.getUTCFullYear(),
-    vnToday.getUTCMonth(),
-    vnToday.getUTCDate()
-  ));
+  const currentDate = new Date(
+    Date.UTC(vnToday.getUTCFullYear(), vnToday.getUTCMonth(), vnToday.getUTCDate()),
+  );
   const eligibleYear = year + 12;
-  const eligibleDay = month === 2 && day === 29 &&
-    new Date(Date.UTC(eligibleYear, 1, 29)).getUTCMonth() !== 1 ? 28 : day;
+  const eligibleDay =
+    month === 2 && day === 29 && new Date(Date.UTC(eligibleYear, 1, 29)).getUTCMonth() !== 1 ? 28 : day;
   const eligibleDate = Date.UTC(eligibleYear, month - 1, eligibleDay);
   return eligibleDate <= currentDate.getTime();
 }
@@ -66,7 +50,8 @@ export default function MemberFormPage() {
     setLoadedMemberId(null);
     setLoadError('');
 
-    api.get(`/members/${encodeURIComponent(id)}`)
+    api
+      .get(`/members/${encodeURIComponent(id)}`)
       .then((response) => {
         if (!active) return;
 
@@ -79,9 +64,7 @@ export default function MemberFormPage() {
       })
       .catch((requestError) => {
         if (active) {
-          setLoadError(
-            requestError?.message || 'Không thể tải hồ sơ hội viên'
-          );
+          setLoadError(requestError?.message || 'Không thể tải hồ sơ hội viên');
         }
       });
 
@@ -123,9 +106,7 @@ export default function MemberFormPage() {
       message.success('Đăng ký hội viên thành công');
       navigate(`/members?q=${encodeURIComponent(response.data.maHV)}`);
     } catch (requestError) {
-      setSubmitError(
-        requestError?.message || 'Không thể lưu hồ sơ hội viên'
-      );
+      setSubmitError(requestError?.message || 'Không thể lưu hồ sơ hội viên');
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -140,10 +121,19 @@ export default function MemberFormPage() {
             {isEditing ? 'Cập nhật hồ sơ hội viên' : 'Đăng ký hội viên'}
           </Title>
           <Text type="secondary">
-            {isEditing ? <>Mã hội viên <Text strong>{id}</Text></> : 'Nhập thông tin cá nhân và liên hệ của hội viên.'}
+            {isEditing ? (
+              <>
+                Mã hội viên <Text strong>{id}</Text>
+              </>
+            ) : (
+              'Nhập thông tin cá nhân và liên hệ của hội viên.'
+            )}
           </Text>
         </div>
-        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(isEditing ? `/members/${encodeURIComponent(id)}` : '/members')}>
+        <Button
+          icon={<ArrowLeftOutlined />}
+          onClick={() => navigate(isEditing ? `/members/${encodeURIComponent(id)}` : '/members')}
+        >
           Quay lại
         </Button>
       </div>
@@ -170,7 +160,13 @@ export default function MemberFormPage() {
                 style={{ marginBottom: 16 }}
               />
             )}
-            <Form key={isEditing ? 'edit' : 'new'} form={isEditing ? form : undefined} layout="vertical" disabled={loadingMember} onFinish={handleSubmit}>
+            <Form
+              key={isEditing ? 'edit' : 'new'}
+              form={isEditing ? form : undefined}
+              layout="vertical"
+              disabled={loadingMember}
+              onFinish={handleSubmit}
+            >
               <div className="member-form-grid">
                 {!isEditing && (
                   <Form.Item
@@ -218,9 +214,10 @@ export default function MemberFormPage() {
                     rules={[
                       { required: true, message: 'Vui lòng chọn ngày sinh' },
                       {
-                        validator: (_, value) => isAtLeast12(value)
-                          ? Promise.resolve()
-                          : Promise.reject(new Error('Hội viên phải đủ 12 tuổi theo quy định hiện tại')),
+                        validator: (_, value) =>
+                          isAtLeast12(value)
+                            ? Promise.resolve()
+                            : Promise.reject(new Error('Hội viên phải đủ 12 tuổi theo quy định hiện tại')),
                       },
                     ]}
                   >

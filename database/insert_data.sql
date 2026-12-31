@@ -1,9 +1,7 @@
 /* Lê Văn Quốc (M4). Nạp dữ liệu sau create_tables.sql và trước khi cài trigger.
    Dùng @Scale = 0.10 để kiểm tra với bộ dữ liệu nhỏ. */
 
--- Bỏ comment dòng dưới và đổi tên DB tương ứng (FitLifeHub_Partition / FitLifeHub_NoPartition):
--- USE FitLifeHub;
--- GO
+-- Chọn đúng database trong SSMS trước khi chạy. Script dùng database của tab hiện tại.
 
 SET ANSI_NULLS ON;
 SET ANSI_PADDING ON;
@@ -57,7 +55,6 @@ FROM E6
 WHERE n <= 500000;
 
 CREATE UNIQUE CLUSTERED INDEX IX_Tally_N ON #N(n);
-
 
 -- 2.1. HANG_HOI_VIEN: Dùng lại 3 dòng chuẩn (HG01/HG02/HG03) đã được chèn sẵn trong create_tables.sql.
 
@@ -115,7 +112,6 @@ CROSS JOIN (VALUES
     (N'Khu Spa & Sauna')
 ) dv(TenDV);
 
--- LƯU Ý CHO create_tables.sql: Phải khai báo UNIQUE(MaCua, MaCN) (KHÔNG đặt UNIQUE riêng trên MaCN).
 INSERT INTO CUA_KIEM_SOAT (MaCua, TenThietBi, MaCN)
 SELECT
     cn.MaCN + '-C' + CAST(g.SoCua AS VARCHAR(1)) AS MaCua,
@@ -186,8 +182,7 @@ VALUES
     ('SP040', N'Khăn tập thể thao thấm hút FitLife',        N'Phụ kiện khác',     120000);
 
 -- 2.8. TON_KHO (480 dòng = 12 CN x 40 SP; cài sẵn ngưỡng cảnh báo F34 & hàng Ngừng bán)
--- Lưu ý: Chỉ đánh dấu 'Ngừng bán' cho SP039 (CN09-CN10) và SP040 (CN11-CN12) vì Block D bán SP001..SP038,
---        còn các hóa đơn test SP040 lập tại CN01 & CN02 (đều đang 'Đang bán').
+-- Chỉ ngừng bán tại các chi nhánh không có hóa đơn mẫu cho sản phẩm đó.
 INSERT INTO TON_KHO (MaCN, MaSP, SoLuongTon, SoLuongToiThieu, SoLuongToiDa, ThoiDiemCapNhat, TrangThai)
 SELECT
     cn.MaCN,
@@ -230,8 +225,7 @@ FROM NHAN_VIEN nv
 WHERE nv.ChucVu = N'HLV';
 
 -- 2.10. TAI_KHOAN (480 dòng khớp 1-1 với NHAN_VIEN, mật khẩu dạng hash)
--- Đánh dấu 'Ngừng hoạt động' trên 6 tài khoản dự phòng (NV0262, NV0282, NV0302, NV0381, NV0408, NV0435)
--- không được dùng làm MaNVLap trong bất kỳ hóa đơn nào -> nhất quán 100% với lịch sử giao dịch.
+-- Sáu tài khoản ngừng hoạt động không được dùng để lập hóa đơn.
 INSERT INTO TAI_KHOAN (MaNV, TenDangNhap, MatKhau, TrangThai, LanDangNhapCuoi)
 SELECT
     nv.MaNV,
@@ -241,7 +235,7 @@ SELECT
         WHEN N'Lễ tân'             THEN 'lt_'  + LOWER(nv.MaNV)
         ELSE                            'bh_'  + LOWER(nv.MaNV)
     END AS TenDangNhap,
-    -- Mật khẩu demo chung: FitLifeDemo2026 (hash đã kiểm khớp bằng bcryptjs của backend)
+    -- Mật khẩu nhân viên mẫu tương ứng với biến password trong Postman.
     '$2a$10$wMLuuJNn4JBJiBpH6ZsS6Ols0rNqps4XI7oUVyDUeK4cqAwHLGRLu' AS MatKhau,
     CASE
         WHEN nv.MaNV IN ('NV0262', 'NV0282', 'NV0302', 'NV0381', 'NV0408', 'NV0435')
@@ -258,7 +252,7 @@ FROM NHAN_VIEN nv;
 -- 2.11. LICH_SU_CONG_TAC (564 dòng: 480 kỳ ban đầu + 84 kỳ điều chuyển không chồng lấn)
 -- - 12 Quản lý (NV0001..NV0012): cố định tại CN01..CN12
 -- - 240 HLV (NV0013..NV0252): 20 HLV/CN; 4 HLV đầu mỗi CN (48 HLV, gồm NV0013 & NV0014: CN01 -> CN02)
---   điều chuyển ĐÚNG NGÀY 15 THÁNG TRƯỚC để kiểm chứng bài toán 5 (tính hoa hồng chuyển CN giữa tháng).
+--   Điều chuyển ngày 15 tháng trước để kiểm tra tính hoa hồng giữa hai chi nhánh.
 -- - 120 Lễ tân (NV0253..NV0372): 10/CN; 2 người đầu mỗi CN (24 người) chuyển cách đây 2 tháng.
 -- - 108 NV bán hàng (NV0373..NV0480): 9/CN; 1 người đầu mỗi CN (12 người) chuyển cách đây 3 tháng.
 ;WITH EmpBase AS (
@@ -281,7 +275,6 @@ FROM NHAN_VIEN nv;
     WHERE n <= 480
 )
 INSERT INTO LICH_SU_CONG_TAC (MaNV, NgayBatDau, NgayKetThuc, MaCNCu, MaCNMoi)
--- Kỳ 1 (kỳ ban đầu, MaCNCu = NULL)
 SELECT
     MaNV,
     @HireDate AS NgayBatDau,
@@ -290,7 +283,6 @@ SELECT
     'CN' + RIGHT('00' + CAST(Branch0 AS VARCHAR(2)), 2) AS MaCNMoi
 FROM EmpBase
 UNION ALL
--- Kỳ 2 (kỳ sau điều chuyển, NgayKetThuc = NULL, MaCNCu <> MaCNMoi)
 SELECT
     MaNV,
     TransferDate AS NgayBatDau,
@@ -368,7 +360,7 @@ PRINT N'  + Đã nạp ' + CAST(@NumMembers AS NVARCHAR(20)) + N' dòng HOI_VIEN
 */
 
 -- 4.1. HOA_DON – Block A: Gói Gym / Yoga / GroupX
--- Đồng bộ ngay ngày lập/thanh toán cho các gói cài sắp hết hạn 1–7 ngày (n % 25 = 1) để khớp 100% NgayBatDau.
+-- Đồng bộ ngay ngày lập/thanh toán cho các gói cài sắp hết hạn 1–7 ngày (n % 25 = 1) để khớp NgayBatDau.
 -- MaNVLap: Lễ tân đang hoạt động, không điều chuyển (slot +2..+8 của mỗi CN).
 ;WITH BlockA AS (
     SELECT
@@ -835,11 +827,7 @@ CROSS APPLY (
 
 PRINT N'  + Đã nạp xong CHECK_IN (đủ Gym/Yoga/GroupX, Spa, PT 1-1 và ' + CAST(@NumLiveCheckin AS NVARCHAR(10)) + N' lượt đang mở).';
 
-/*
-   6.5. DỮ LIỆU "MẪU VÀNG" PHỤC VỤ DEMO & KIỂM THỬ CÁC CA BIÊN (KNOWN TEST IDs)
-        Nạp TRƯỚC bước 7 để mọi cột dẫn xuất (TongThanhToan, SoBuoiPTConLai,
-        TongChiTieu12T, DiemLoyalty, HOA_HONG_HLV, BANG_LUONG) tự động khớp 100%!
-   ----------------------------------------------------------------------------
+/* 6.5. Dữ liệu kiểm thử các trường hợp biên. Nạp trước khi tính các cột dẫn xuất.
    - HV_TESTPT  + HD_TEST_PT1 : Gói PT G07 còn ĐÚNG 1 buổi (9/10 đã hoàn thành với NV0020) -> test tranh buổi cuối (SP06)
    - HV_TESTPT2 + HD_TEST_PT2 : Gói PT G07 có 1 lịch 'Đã đặt' hôm qua (test SP08) & 1 lịch +3 ngày (test SP07 hoàn buổi)
    - HV_TESTSPA + HD_TEST_SPA : CHỈ có vé Spa hôm nay chưa dùng -> test 2 cổng tranh 1 vé Spa (SP09)
@@ -849,7 +837,7 @@ PRINT N'  + Đã nạp xong CHECK_IN (đủ Gym/Yoga/GroupX, Spa, PT 1-1 và ' +
    - NV0013 (Chưa duyệt tháng trước) & NV0014 (Đã duyệt tháng trước): HLV chuyển CN01 -> CN02 ngày 15 tháng trước -> test SP02/SP15/SP16
 */
 
--- 6.5.1. 5 hội viên mẫu vàng độc lập (không trùng gói với tập 100k hội viên nền)
+-- 6.5.1. 5 hội viên kiểm thử độc lập (không trùng gói với tập 100k hội viên nền)
 INSERT INTO HOI_VIEN (
     MaHV, HoTen, SDT, Email, CCCD, GioiTinh, NgaySinh, DiaChi,
     NgayDangKy, NgayCapNhatChiTieu, TongChiTieu12T, DiemLoyalty, MaHang
@@ -861,7 +849,7 @@ VALUES
     ('HV_TESTPT2', N'Phạm Ngọc Hủy Và Hoàn',    '0999999004', 'testpt2@fitlife.vn', '079999999004', N'Nữ',  '1997-11-22', N'40 Hai Bà Trưng, Quận 1, TP.HCM',DATEADD(DAY, -200, @Now), @Now, 0.00, 0, @MaHangSilver),
     ('HV_TESTSPA', N'Võ Minh Vé Spa Độc Lập',   '0999999005', 'testspa@fitlife.vn', '079999999005', N'Nam', '1993-07-08', N'50 Đồng Khởi, Quận 1, TP.HCM',   DATEADD(DAY, -200, @Now), @Now, 0.00, 0, @MaHangSilver);
 
--- 6.5.2. Hóa đơn mẫu vàng (TongThanhToan sẽ được đồng bộ chính xác ở mục 7.3)
+-- 6.5.2. Hóa đơn kiểm thử (TongThanhToan sẽ được đồng bộ chính xác ở mục 7.3)
 INSERT INTO HOA_DON (MaHD, MaHV, MaCN, MaNVLap, MaNVHuy, NgayLap, TyLeGiamGia, TongThanhToan, HinhThucThanhToan, NgayThanhToan, TrangThai, NgayHuy)
 VALUES
     ('HD_TEST_PT1', 'HV_TESTPT',  'CN01', 'NV0255', NULL, DATEADD(DAY, -12, @Now), 0.0000, 0.00, N'Thẻ',   DATEADD(DAY, -12, @Now), N'Đã thanh toán', NULL),
@@ -874,7 +862,7 @@ VALUES
     ('HD_TEST_35A', 'HV_TEST35M', 'CN02', 'NV0383', NULL, DATEADD(DAY, -30, @Now), 0.0000, 0.00, N'Thẻ',   DATEADD(DAY, -30, @Now), N'Đã thanh toán', NULL),
     ('HD_TEST_35B', 'HV_TEST35M', 'CN02', 'NV0383', NULL, @Now,                    0.0000, 0.00, NULL,     NULL,                    N'Chờ thanh toán', NULL);
 
--- 6.5.3. Dòng gói & dòng sản phẩm chuẩn giá niêm yết cho các hóa đơn mẫu vàng
+-- 6.5.3. Dòng gói & dòng sản phẩm chuẩn giá niêm yết cho các hóa đơn kiểm thử
 INSERT INTO DANG_KY_GOI (MaHD, STT, MaGoi, NgayBatDau, NgayHetHan, SoBuoiPTConLai, DaSuDungSpa, DonGia, TrangThai)
 VALUES
     ('HD_TEST_PT1', 1, 'G07', DATEADD(DAY, -12, @Today), DATEADD(MONTH, 3, DATEADD(DAY, -12, @Today)), 10,   0, 6000000, N'Đang hiệu lực'),
@@ -894,8 +882,8 @@ VALUES
     ('HD_TEST_35A', 'SP025',  2,  350000),
     ('HD_TEST_35B', 'SP040',  1,  120000);
 
--- 6.5.4. Lịch hẹn PT mẫu vàng (đặt lúc 06:00 để không bao giờ giao thoa với khung 07:00..18:00 của mục 5)
--- - HD_TEST_PT1: 9 buổi 'Đã hoàn thành' với NV0020 (CN01) -> SoBuoiPTConLai tự đồng bộ = 10 - 9 = 1 buổi!
+-- 6.5.4. Lịch hẹn PT kiểm thử (đặt lúc 06:00 để không bao giờ giao thoa với khung 07:00..18:00 của mục 5)
+-- - HD_TEST_PT1: 9 buổi 'Đã hoàn thành' với NV0020 (CN01) -> SoBuoiPTConLai tự đồng bộ = 10 - 9 = 1 buổi.
 -- - HD_TEST_PT2: 1 buổi hôm qua 06:00 'Đã đặt' (sẵn sàng gọi SP08) + 1 buổi +3 ngày 06:00 'Đã đặt' (sẵn sàng gọi SP07)
 INSERT INTO LICH_HEN_PT (MaHD, STT, MaCN, MaHLV, NgayGioTap, TrangThai, DiemDanhGia, NhanXet, NgayDanhGia)
 SELECT
@@ -912,7 +900,6 @@ UNION ALL
 SELECT 'HD_TEST_PT2', 1, 'CN01', 'NV0021', DATEADD(HOUR, 6, CAST(DATEADD(DAY,  3, @Today) AS DATETIME2(0))), N'Đã đặt', NULL, NULL, NULL;
 
 PRINT N'  + Đã nạp xong nhóm dữ liệu mẫu vàng (5 hội viên test, 9 HĐ test, 11 lịch PT test).';
-
 
 -- 7.1. Đồng bộ DANG_KY_GOI.DaSuDungSpa cho các vé Spa đã check-in
 UPDATE dkg
@@ -977,7 +964,6 @@ LEFT JOIN MemberStats ms ON ms.MaHV = hv.MaHV;
 
 -- 7.5. LICH_SU_HANG_HOI_VIEN (nhật ký thăng hạng cho mọi hội viên Gold và Platinum, gồm HV_TEST35M)
 INSERT INTO LICH_SU_HANG_HOI_VIEN (MaHV, NgayDoi, MaHangCu, MaHangMoi, TongChiTieu12T)
--- Silver -> Gold
 SELECT
     hv.MaHV,
     DATEADD(DAY, -45, @Now) AS NgayDoi,
@@ -987,7 +973,6 @@ SELECT
 FROM HOI_VIEN hv
 WHERE hv.MaHang IN (@MaHangGold, @MaHangPlatinum)
 UNION ALL
--- Gold -> Platinum
 SELECT
     hv.MaHV,
     DATEADD(DAY, -15, @Now) AS NgayDoi,
@@ -1000,7 +985,7 @@ WHERE hv.MaHang = @MaHangPlatinum;
 -- 7.6. HOA_HONG_HLV (240 HLV x 12 tháng = 2.880 dòng)
 -- - Tháng hiện tại: tất cả 'Chưa duyệt'.
 -- - Tháng trước (@PrevMonthStart): giữ riêng NV0013 (chuyển CN01->CN02 ngày 15) ở trạng thái 'Chưa duyệt'
---   để demo SP02 & SP15; còn NV0014 (cũng chuyển CN01->CN02 ngày 15) ở trạng thái 'Đã duyệt' để test khóa bất biến!
+-- NV0014 đã được duyệt để kiểm tra khóa bảng lương.
 ;WITH Months12 AS (
     SELECT
         DATEADD(MONTH, -(n - 1), @FirstOfMonth) AS MonthStart,
@@ -1100,15 +1085,11 @@ OUTER APPLY (
 ) cur_br
 JOIN CHI_NHANH cn ON cn.MaCN = cur_br.MaCNMoi;
 
--- Dọn bảng tạm Tally Table
 DROP TABLE #N;
 
 PRINT N'  + Đã đồng bộ xong 100% cột dẫn xuất & nạp LICH_SU_HANG_HOI_VIEN, HOA_HONG_HLV, BANG_LUONG.';
 
-/*
-   8. KHỐI TỰ KIỂM TRA TOÀN VẸN & THỐNG KÊ (SELF-CHECK)
-      Mọi dòng kiểm tra lỗi ở mục 8.2 PHẢI trả về SoLoi = 0.
-*/
+-- 8. Kiểm tra toàn vẹn và thống kê
 PRINT N'=== HOÀN TẤT NẠP DỮ LIỆU TRONG ' + CAST(DATEDIFF(MILLISECOND, @tStart, SYSDATETIME()) / 1000.0 AS NVARCHAR(20)) + N' GIÂY ===';
 
 -- 8.1. Thống kê số dòng 20 bảng

@@ -30,17 +30,13 @@ import {
   UserOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
-import dayjs from 'dayjs';
+import { getDefaultDateRange } from './dateRange';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { ROLE } from '../../constants/roles';
 
 const { RangePicker } = DatePicker;
 const { Title, Text } = Typography;
-
-function getDefaultDateRange() {
-  return [dayjs().startOf('month'), dayjs()];
-}
 
 export default function AnalyticsReportPage() {
   const { user } = useAuth();
@@ -132,7 +128,7 @@ export default function AnalyticsReportPage() {
         value: b.MaCN,
         label: b.TenCN && b.TenCN !== b.MaCN ? `${b.MaCN} - ${b.TenCN}` : b.MaCN,
       })),
-    [branches]
+    [branches],
   );
 
   const bestSellerBranchOptions = useMemo(() => {
@@ -390,8 +386,22 @@ export default function AnalyticsReportPage() {
         </Text>
       ),
     },
-    { title: 'Định mức tối thiểu', dataIndex: 'SoLuongToiThieu', key: 'SoLuongToiThieu', className: 'report-value', align: 'right', width: 145 },
-    { title: 'Tồn tối đa', dataIndex: 'SoLuongToiDa', key: 'SoLuongToiDa', className: 'report-value', align: 'right', width: 110 },
+    {
+      title: 'Định mức tối thiểu',
+      dataIndex: 'SoLuongToiThieu',
+      key: 'SoLuongToiThieu',
+      className: 'report-value',
+      align: 'right',
+      width: 145,
+    },
+    {
+      title: 'Tồn tối đa',
+      dataIndex: 'SoLuongToiDa',
+      key: 'SoLuongToiDa',
+      className: 'report-value',
+      align: 'right',
+      width: 110,
+    },
     {
       title: 'Thiếu hụt',
       dataIndex: 'ThieuHut',
@@ -399,7 +409,11 @@ export default function AnalyticsReportPage() {
       className: 'report-value',
       align: 'right',
       width: 105,
-      render: (val) => <Text strong type={Number(val) > 0 ? 'danger' : undefined}>{val}</Text>,
+      render: (val) => (
+        <Text strong type={Number(val) > 0 ? 'danger' : undefined}>
+          {val}
+        </Text>
+      ),
     },
     {
       title: 'Mức cảnh báo',
@@ -416,7 +430,14 @@ export default function AnalyticsReportPage() {
   ];
 
   const trainerColumns = [
-    { title: 'Mã HLV', dataIndex: 'MaHLV', key: 'MaHLV', className: 'report-value', width: 110, render: (v) => <Text strong>{v}</Text> },
+    {
+      title: 'Mã HLV',
+      dataIndex: 'MaHLV',
+      key: 'MaHLV',
+      className: 'report-value',
+      width: 110,
+      render: (v) => <Text strong>{v}</Text>,
+    },
     { title: 'Họ tên HLV', dataIndex: 'HoTen', key: 'HoTen' },
     { title: 'Chuyên môn', dataIndex: 'ChuyenMon', key: 'ChuyenMon', width: 180, render: (v) => v || '-' },
     {
@@ -494,7 +515,12 @@ export default function AnalyticsReportPage() {
                   style={{ width: 76 }}
                 />
               </Space>
-              <Button type="primary" icon={<ReloadOutlined />} onClick={fetchBestSellers} loading={bestLoading}>
+              <Button
+                type="primary"
+                icon={<ReloadOutlined />}
+                onClick={fetchBestSellers}
+                loading={bestLoading}
+              >
                 Xem báo cáo
               </Button>
             </Space>
@@ -653,12 +679,12 @@ export default function AnalyticsReportPage() {
               loading={stockLoading}
               pagination={{ pageSize: 15 }}
               onRow={(record) =>
-                Number(record.SoLuongTon) === 0
-                  ? { style: { backgroundColor: '#fff1f0' } }
-                  : {}
+                Number(record.SoLuongTon) === 0 ? { style: { backgroundColor: '#fff1f0' } } : {}
               }
               locale={{
-                emptyText: <Empty description="Không có sản phẩm nào dưới hoặc bằng định mức tại chi nhánh này" />,
+                emptyText: (
+                  <Empty description="Không có sản phẩm nào dưới hoặc bằng định mức tại chi nhánh này" />
+                ),
               }}
             />
           </Card>
@@ -774,7 +800,8 @@ export default function AnalyticsReportPage() {
           </Title>
         </Space>
         <Text type="secondary">
-          Xem sản phẩm và gói tập bán chạy, kiểm tra mặt hàng cần nhập thêm và theo dõi kết quả làm việc của huấn luyện viên.
+          Xem sản phẩm và gói tập bán chạy, kiểm tra mặt hàng cần nhập thêm và theo dõi kết quả làm việc của
+          huấn luyện viên.
         </Text>
       </Space>
 

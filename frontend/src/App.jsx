@@ -74,93 +74,180 @@ export default function App() {
     <ConfigProvider theme={THEME_CONFIG}>
       <AuthProvider>
         <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
 
-          <Route
-            path="/kiosk/checkin"
-            element={
-              <PrivateRoute roles={ACCESS.kiosk}><KioskPage /></PrivateRoute>
-            }
-          />
+            <Route
+              path="/kiosk/checkin"
+              element={
+                <PrivateRoute roles={ACCESS.kiosk}>
+                  <KioskPage />
+                </PrivateRoute>
+              }
+            />
 
-          <Route
-            path="/"
-            element={
-              <PrivateRoute>
-                <AppLayout />
-              </PrivateRoute>
-            }
-          >
-            <Route index element={<Navigate to="/dashboard" replace />} />
+            <Route
+              path="/"
+              element={
+                <PrivateRoute>
+                  <AppLayout />
+                </PrivateRoute>
+              }
+            >
+              <Route index element={<Navigate to="/dashboard" replace />} />
 
-            <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="dashboard" element={<DashboardPage />} />
 
-            <Route path="branches" element={
-              <PrivateRoute roles={ACCESS.branches}><BranchPage /></PrivateRoute>
-            } />
+              <Route
+                path="branches"
+                element={
+                  <PrivateRoute roles={ACCESS.branches}>
+                    <BranchPage />
+                  </PrivateRoute>
+                }
+              />
 
-            <Route path="staff/:id?" element={
-              <PrivateRoute roles={ACCESS.staff}><StaffPage /></PrivateRoute>
-            } />
+              <Route
+                path="staff/:id?"
+                element={
+                  <PrivateRoute roles={ACCESS.staff}>
+                    <StaffPage />
+                  </PrivateRoute>
+                }
+              />
 
-            <Route path="payroll" element={
-              <PrivateRoute roles={ACCESS.payroll}><PayrollPage /></PrivateRoute>
-            } />
+              <Route
+                path="payroll"
+                element={
+                  <PrivateRoute roles={ACCESS.payroll}>
+                    <PayrollPage />
+                  </PrivateRoute>
+                }
+              />
 
-            <Route path="members" element={
-              <PrivateRoute roles={ACCESS.memberRead}><MemberListPage /></PrivateRoute>
-            } />
-            <Route path="members/new" element={
-              <PrivateRoute roles={ACCESS.memberWrite}><MemberFormPage /></PrivateRoute>
-            } />
-            <Route path="members/:id/edit" element={
-              <PrivateRoute roles={ACCESS.memberWrite}><MemberFormPage /></PrivateRoute>
-            } />
-            <Route path="members/:id" element={
-              <PrivateRoute roles={ACCESS.memberRead}><MemberDetailsPage /></PrivateRoute>
-            } />
+              <Route
+                path="members"
+                element={
+                  <PrivateRoute roles={ACCESS.memberRead}>
+                    <MemberListPage />
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="members/new"
+                element={
+                  <PrivateRoute roles={ACCESS.memberWrite}>
+                    <MemberFormPage />
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="members/:id/edit"
+                element={
+                  <PrivateRoute roles={ACCESS.memberWrite}>
+                    <MemberFormPage />
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="members/:id"
+                element={
+                  <PrivateRoute roles={ACCESS.memberRead}>
+                    <MemberDetailsPage />
+                  </PrivateRoute>
+                }
+              />
 
-            <Route path="packages" element={
-              <PrivateRoute roles={ACCESS.packages}><PackagesPage /></PrivateRoute>
-            } />
-            <Route path="subscriptions" element={
-              <PrivateRoute roles={ACCESS.packages}><SubscriptionsPage /></PrivateRoute>
-            } />
+              <Route
+                path="packages"
+                element={
+                  <PrivateRoute roles={ACCESS.packages}>
+                    <PackagesPage />
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="subscriptions"
+                element={
+                  <PrivateRoute roles={ACCESS.packages}>
+                    <SubscriptionsPage />
+                  </PrivateRoute>
+                }
+              />
 
-            <Route path="pt-bookings" element={
-              <PrivateRoute roles={ACCESS.pt}><PtBookingsPage /></PrivateRoute>
-            } />
-            <Route path="pt-sessions" element={
-              <PrivateRoute roles={ACCESS.pt}><PtSessionsPage /></PrivateRoute>
-            } />
+              <Route
+                path="pt-bookings"
+                element={
+                  <PrivateRoute roles={ACCESS.pt}>
+                    <PtBookingsPage />
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="pt-sessions"
+                element={
+                  <PrivateRoute roles={ACCESS.pt}>
+                    <PtSessionsPage />
+                  </PrivateRoute>
+                }
+              />
 
-            <Route path="live-occupancy" element={
-              <PrivateRoute roles={ACCESS.kiosk}><LiveOccupancyPage /></PrivateRoute>
-            } />
+              <Route
+                path="live-occupancy"
+                element={
+                  <PrivateRoute roles={ACCESS.kiosk}>
+                    <LiveOccupancyPage />
+                  </PrivateRoute>
+                }
+              />
 
-            <Route path="inventory" element={
-              <PrivateRoute roles={ACCESS.inventory}><InventoryPage /></PrivateRoute>
-            } />
-            <Route path="pos" element={
-              <PrivateRoute roles={ACCESS.pos}><PosPage /></PrivateRoute>
-            } />
-            <Route path="invoices" element={
-              <PrivateRoute roles={ACCESS.invoices}><InvoicesPage /></PrivateRoute>
-            } />
+              <Route
+                path="inventory"
+                element={
+                  <PrivateRoute roles={ACCESS.inventory}>
+                    <InventoryPage />
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="pos"
+                element={
+                  <PrivateRoute roles={ACCESS.pos}>
+                    <PosPage />
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="invoices"
+                element={
+                  <PrivateRoute roles={ACCESS.invoices}>
+                    <InvoicesPage />
+                  </PrivateRoute>
+                }
+              />
 
-            <Route path="reports/operations" element={
-              <PrivateRoute roles={ACCESS.reports}><OperationsReportPage /></PrivateRoute>
-            } />
-            <Route path="reports/analytics" element={
-              <PrivateRoute roles={ACCESS.reports}><AnalyticsReportPage /></PrivateRoute>
-            } />
-          </Route>
+              <Route
+                path="reports/operations"
+                element={
+                  <PrivateRoute roles={ACCESS.reports}>
+                    <OperationsReportPage />
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="reports/analytics"
+                element={
+                  <PrivateRoute roles={ACCESS.reports}>
+                    <AnalyticsReportPage />
+                  </PrivateRoute>
+                }
+              />
+            </Route>
 
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
     </ConfigProvider>
   );
 }

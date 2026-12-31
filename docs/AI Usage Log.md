@@ -2,11 +2,9 @@
 
 **Môn học** · Cơ sở dữ liệu nâng cao  
 **Nhóm** · 4  
-**Thời gian ghi nhận** · Từ 16/12/2026 đến
+**Thời gian ghi nhận** · Từ 16/12/2026 đến 31/12/2026
 
 ## Nhật ký của nhóm
-
-Mỗi thành viên ghi một dòng cho mỗi công việc có sử dụng AI. Có thể gộp các lượt hỏi liên tiếp nếu cùng phục vụ một mục tiêu.
 
 | Ngày | Thành viên | Hạng mục | Công cụ AI | Mục đích và yêu cầu gửi AI | Kết quả AI trả về | Phần thành viên sử dụng, sửa hoặc loại bỏ | Cách kiểm chứng và kết quả |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -19,22 +17,4 @@ Mỗi thành viên ghi một dòng cho mỗi công việc có sử dụng AI. C�
 | 18/12/2026 | Mai Thảo Vy | Điều chuyển và lịch sử công tác | OpenAI Codex | Kết nối thủ tục điều chuyển, kiểm tra kỳ hiệu lực và trường hợp HLV còn lịch PT. | Codex gọi thủ tục của nhóm, xử lý mã lỗi và hiển thị các lịch cần giải quyết. | Đã chọn cho quản lý nơi đi xác nhận chuyển từ hôm nay, không cần duyệt ở nơi nhận. Không cho hồi tố hoặc xếp hai kỳ tương lai cùng lúc. | Codex kiểm tra ngày đóng và mở kỳ trước khi hoàn tác. Ca HLV vướng lịch trả 50043 kèm danh sách lịch và không làm thay đổi lịch sử. |
 | 21/12/2026 | Mai Thảo Vy | Đối chiếu bảng lương và hoa hồng HLV | OpenAI Codex | Tiếp tục phần lương từ hồ sơ nhân sự, kiểm tra tác động khi thay đổi đơn giá và phạm vi duyệt của quản lý. | Codex nối màn hình với ba thủ tục của nhóm và bổ sung cảnh báo khi dữ liệu cần tính hoặc lập lại. | Giữ quy định Ban Giám đốc chỉ xem báo cáo. Dùng quyết định ở phần hồ sơ nhân sự về việc giữ nguyên lương đã duyệt để xác định các trường hợp cần đối chiếu. | Codex thử quản lý CN01 duyệt đúng chi nhánh, chặn yêu cầu sang CN02 và kiểm tra lại sau rollback. Dòng đã duyệt giữ nguyên khi lập lại. |
 | 24/12/2026 | Mai Thảo Vy | Tích hợp các phân hệ và đối chiếu khách hiện tại | OpenAI Codex | Kiểm tra luồng từ đăng ký gói đến thanh toán, qua cổng và báo cáo. Đánh giá tác động của cách đếm lượt qua ngày. | Codex phát hiện kiosk đếm 16 trong khi báo cáo đếm 1, giải thích nguyên nhân, sửa API đọc và bổ sung kiểm thử theo phương án đã chọn. | Chốt phạm vi tích hợp và mức chỉnh giao diện. Chọn dùng chung hàm đếm của kiosk, thêm chú thích về lượt từ ngày trước và giữ nguyên dữ liệu quét cổng. | Codex đối chiếu trên SQL Server và thử giao diện bằng Chrome. Sau thay đổi hai nơi cùng đếm 15 → 16 → 15. Bộ test backend đạt 51/51. |
-
-## Cách ghi
-
-- **Ngày và thành viên** — Ghi ngày sử dụng theo dạng ngày/tháng/năm và tên người trực tiếp dùng AI.
-- **Hạng mục** — Mô tả ngắn công việc, ví dụ “Thiết kế ERD”, “Viết trigger cập nhật hạng hội viên” hoặc “Tối ưu truy vấn doanh thu”.
-- **Công cụ AI** — Ghi tên công cụ và phiên bản mô hình nếu biết.
-- **Yêu cầu và kết quả** — Tóm tắt câu hỏi hoặc chỉ dẫn đã gửi. Nêu rõ AI đã giải thích, đề xuất, viết mã hay trực tiếp chạy thử phần nào.
-- **Đóng góp của thành viên** — Ghi rõ phần giữ nguyên, phần tự sửa hoặc lý do bác bỏ đề xuất. Nếu chưa áp dụng, ghi “Chỉ tham khảo”.
-- **Kiểm chứng** — Nêu ai đã kiểm tra, dữ liệu hoặc trường hợp thử và kết quả thực tế. Nếu chưa kiểm tra, ghi “Chưa kiểm chứng”.
-
-Không đưa mật khẩu, token hay dữ liệu cá nhân của hội viên vào nhật ký.
-
-## Ví dụ minh họa
-
-Dòng dưới đây là tình huống giả định để hướng dẫn cách ghi. Xóa phần này trước khi nộp.
-
-| Ngày | Thành viên | Hạng mục | Công cụ AI | Mục đích và yêu cầu gửi AI | Kết quả AI trả về | Phần thành viên sử dụng, sửa hoặc loại bỏ | Cách kiểm chứng và kết quả |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| …/…/2026 | Thành viên A | Đếm hội viên theo chi nhánh | ChatGPT | Gợi ý truy vấn đếm hội viên theo chi nhánh, kể cả chi nhánh chưa có hội viên. | Đề xuất dùng LEFT JOIN và COUNT(*). | Giữ LEFT JOIN, đổi sang COUNT(hv.MaHV) vì COUNT(*) tính cả dòng không có hội viên khớp. | Thành viên A chạy trên SQL Server với hai chi nhánh có 0 và 2 hội viên. Sau khi sửa, truy vấn trả về 0 và 2, đúng với dữ liệu mẫu. |
+| 31/12/2026 | Nhóm 4 | Rà soát bản nộp | OpenAI Codex | Dọn mã và tài liệu, giữ nguyên nghiệp vụ. | Tách hàm dùng chung, chuẩn hóa định dạng, bổ sung kiểm thử và hướng dẫn chạy. | Các thay đổi nằm trong bản mã nguồn bàn giao để nhóm đối chiếu. | Codex đã kiểm tra cài đặt, chạy test, build giao diện và đối chiếu lệnh SQL với bản gốc. |

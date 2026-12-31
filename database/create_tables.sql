@@ -1,21 +1,16 @@
-/*
-   FitLife Hub - Giai doan 2 (M1) - Script tao bang
-   Nguon: sheet List Tables, List Foreign Keys, Derived Attributes
-   Pham vi: bang, PK, FK, UNIQUE, CHECK, DEFAULT, filtered unique index.
-   KHONG co: trigger, stored procedure, partition, index hieu nang (de GD2/GD3).
-   Chay tren SQL Server 2019+. Co the chay lai nhieu lan (drop/create).
-*/
+-- Cảnh báo: chạy lại sẽ xóa bảng và dữ liệu hiện có trong FitLifeHub.
+-- Chỉ khởi tạo trên SQL Server 2019+ dành cho dự án.
 
 IF DB_ID(N'FitLifeHub') IS NULL
     CREATE DATABASE FitLifeHub COLLATE Vietnamese_CI_AS;
 GO
 USE FitLifeHub;
 GO
-/* Bat buoc cho filtered index va cot tinh toan PERSISTED (sqlcmd mac dinh QUOTED_IDENTIFIER OFF) */
+-- Filtered index và cột tính toán PERSISTED cần QUOTED_IDENTIFIER ON.
 SET QUOTED_IDENTIFIER ON;
 GO
 
-/* ---------- 0. Drop theo thu tu nguoc phu thuoc (de chay lai) ---------- */
+-- Xóa bảng theo thứ tự phụ thuộc ngược
 DROP TABLE IF EXISTS dbo.CHECK_IN;
 DROP TABLE IF EXISTS dbo.LICH_HEN_PT;
 DROP TABLE IF EXISTS dbo.CT_HOA_DON_SP;
@@ -38,13 +33,13 @@ DROP TABLE IF EXISTS dbo.GOI_DICH_VU;
 DROP TABLE IF EXISTS dbo.HANG_HOI_VIEN;
 GO
 
-/* ---------- 1. Bang goc (khong phu thuoc bang khac) ---------- */
+-- Bảng gốc
 
 CREATE TABLE dbo.HANG_HOI_VIEN (
     MaHang       VARCHAR(10)   NOT NULL,
     TenHang      VARCHAR(10)   NOT NULL,
     NCTToiThieu  DECIMAL(15,2) NOT NULL CONSTRAINT DF_HANG_NCTToiThieu DEFAULT 0,
-    NCTToiDa     DECIMAL(15,2) NULL,                       -- NULL voi Platinum
+    NCTToiDa     DECIMAL(15,2) NULL,                       -- Platinum không có cận trên
     CONSTRAINT PK_HANG_HOI_VIEN PRIMARY KEY (MaHang),
     CONSTRAINT UQ_HANG_TenHang  UNIQUE (TenHang),
     CONSTRAINT CK_HANG_TenHang  CHECK (TenHang IN ('Silver','Gold','Platinum')),   -- RB-HV-03
@@ -57,14 +52,14 @@ CREATE TABLE dbo.GOI_DICH_VU (
     MaGoi    VARCHAR(10)   NOT NULL,
     TenGoi   NVARCHAR(100) NOT NULL,
     LoaiGoi  NVARCHAR(10)  NOT NULL,
-    ThoiHan  TINYINT       NULL,        -- thang; NULL/0 voi ve Spa le
+    ThoiHan  TINYINT       NULL,        -- Số tháng, vé Spa lẻ dùng NULL hoặc 0
     SoBuoiPT SMALLINT      NULL,
     Gia      DECIMAL(15,0) NOT NULL,
     CONSTRAINT PK_GOI_DICH_VU PRIMARY KEY (MaGoi),
     CONSTRAINT UQ_GOI_TenGoi  UNIQUE (TenGoi),                                            -- RB-GD-01
     CONSTRAINT CK_GOI_LoaiGoi CHECK (LoaiGoi IN (N'Gym',N'Yoga',N'GroupX',N'PT 1-1',N'Spa')), -- RB-GD-01
     CONSTRAINT CK_GOI_ThoiHan CHECK (ThoiHan IS NULL OR ThoiHan IN (0,3,6,12)),           -- RB-GD-01
-    -- ISNULL de tranh UNKNOWN: PT 1-1 ma SoBuoiPT NULL phai bi tu choi
+    -- ISNULL ngăn điều kiện CHECK nhận UNKNOWN khi gói PT thiếu số buổi.
     CONSTRAINT CK_GOI_SoBuoiPT CHECK (
         (LoaiGoi = N'PT 1-1' AND ISNULL(SoBuoiPT,0) > 0) OR
         (LoaiGoi <> N'PT 1-1' AND ISNULL(SoBuoiPT,0) = 0)),                               -- RB-GD-01
@@ -92,7 +87,6 @@ CREATE TABLE dbo.NHAN_VIEN (
     ChucVu     NVARCHAR(20)  NOT NULL,
     LuongCoBan DECIMAL(15,0) NOT NULL CONSTRAINT DF_NV_LuongCoBan DEFAULT 0,
     CONSTRAINT PK_NHAN_VIEN PRIMARY KEY (MaNV),
-    -- T-SQL LIKE khong co {9}, phai lap 9 lan [0-9]
     CONSTRAINT CK_NV_SDT CHECK (SDT LIKE '0[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'), -- RB-HV-01
     CONSTRAINT CK_NV_ChucVu CHECK (ChucVu IN
         (N'HLV', N'Lễ tân', N'Quản lý chi nhánh', N'Nhân viên bán hàng')),               -- RB-NS-05
@@ -100,7 +94,7 @@ CREATE TABLE dbo.NHAN_VIEN (
 );
 GO
 
-/* ---------- 2. Bang phu thuoc cap 1 ---------- */
+-- Bảng phụ thuộc cấp một
 
 CREATE TABLE dbo.HOI_VIEN (
     MaHV               VARCHAR(10)   NOT NULL,
@@ -122,13 +116,13 @@ CREATE TABLE dbo.HOI_VIEN (
     CONSTRAINT CK_HV_SDT CHECK (SDT LIKE '0[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'),-- RB-HV-01
     CONSTRAINT CK_HV_GioiTinh CHECK (GioiTinh IN (N'Nam', N'Nữ', N'Khác')),                -- RB-HV-06
     CONSTRAINT CK_HV_NgaySinh_TruocDangKy CHECK (CAST(NgaySinh AS DATETIME2(0)) < NgayDangKy), -- RB-HV-02
-    -- du 12 tuoi tinh theo sinh nhat (DATEDIFF(year) se sai neu chua qua sinh nhat)
+    -- Tính theo sinh nhật, vì DATEDIFF(YEAR) chỉ đếm mốc đầu năm.
     CONSTRAINT CK_HV_Du12Tuoi CHECK (DATEADD(YEAR, 12, NgaySinh) <= CAST(NgayDangKy AS DATE)), -- RB-HV-02
     CONSTRAINT CK_HV_TongChiTieu12T CHECK (TongChiTieu12T >= 0),                           -- RB-HV-04
     CONSTRAINT CK_HV_DiemLoyalty CHECK (DiemLoyalty >= 0)                                  -- RB-HV-07
 );
 GO
--- Email co the NULL nhung neu co thi duy nhat (UNIQUE thuong chi cho 1 NULL) -> filtered unique index
+-- Chỉ kiểm tra tính duy nhất của email đã nhập để cho phép nhiều giá trị NULL.
 CREATE UNIQUE INDEX UX_HV_Email ON dbo.HOI_VIEN (Email) WHERE Email IS NOT NULL;           -- RB-HV-01
 GO
 
@@ -144,7 +138,7 @@ CREATE TABLE dbo.CHI_NHANH (
     MaQL         VARCHAR(10)   NOT NULL,
     CONSTRAINT PK_CHI_NHANH PRIMARY KEY (MaCN),
     CONSTRAINT UQ_CN_DiaChi UNIQUE (DiaChi),                                               -- RB-NS-03
-    CONSTRAINT UQ_CN_MaQL   UNIQUE (MaQL),                                                 -- RB-NS-04 (1 quan ly - 1 chi nhanh)
+    CONSTRAINT UQ_CN_MaQL   UNIQUE (MaQL),                                                 -- RB-NS-04 (một quản lý phụ trách một chi nhánh)
     CONSTRAINT CK_CN_SDT CHECK (SDT LIKE '0[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'),-- RB-HV-01
     CONSTRAINT CK_CN_Gio CHECK (GioDong > GioMo),                                          -- RB-NS-01
     CONSTRAINT CK_CN_TrangThai CHECK (TrangThai IN (N'Đang hoạt động', N'Ngừng hoạt động')),
@@ -165,7 +159,7 @@ GO
 CREATE TABLE dbo.TAI_KHOAN (
     MaNV            VARCHAR(10)  NOT NULL,
     TenDangNhap     VARCHAR(50)  NOT NULL,
-    MatKhau         VARCHAR(255) NOT NULL,          -- chi luu hash (bcrypt ~60 ky tu)
+    MatKhau         VARCHAR(255) NOT NULL,          -- Chỉ lưu hash bcrypt
     TrangThai       NVARCHAR(20) NOT NULL CONSTRAINT DF_TK_TrangThai DEFAULT N'Còn hoạt động',
     LanDangNhapCuoi DATETIME2(0) NULL,
     CONSTRAINT PK_TAI_KHOAN PRIMARY KEY (MaNV),
@@ -187,7 +181,6 @@ CREATE TABLE dbo.HOA_HONG_HLV (
     CONSTRAINT CK_HH_SoBuoi CHECK (SoBuoi >= 0),                                           -- RB-NS-10
     CONSTRAINT CK_HH_TongTien CHECK (TongTien >= 0),                                       -- RB-NS-10
     CONSTRAINT CK_HH_TrangThaiDuyet CHECK (TrangThaiDuyet IN (N'Chưa duyệt', N'Đã duyệt')),
-    -- da duyet thi phai co nguoi duyet (kiem tra chuc vu = Quan ly chi nhanh: trigger)
     CONSTRAINT CK_HH_QLDuyet CHECK (TrangThaiDuyet <> N'Đã duyệt' OR MaQLDuyet IS NOT NULL) -- RB-NS-10
 );
 GO
@@ -199,7 +192,7 @@ CREATE TABLE dbo.BANG_LUONG (
     LuongCoBanApDung    DECIMAL(15,0) NOT NULL,
     DonGiaHoaHongApDung DECIMAL(15,0) NOT NULL,
     TongHoaHong         DECIMAL(15,0) NOT NULL CONSTRAINT DF_BL_TongHoaHong DEFAULT 0,     -- DA-08
-    TongLuong           AS CAST(LuongCoBanApDung + TongHoaHong AS DECIMAL(15,0)) PERSISTED, -- DA-09 (cot tinh toan)
+    TongLuong           AS CAST(LuongCoBanApDung + TongHoaHong AS DECIMAL(15,0)) PERSISTED, -- DA-09 (cột tính toán)
     TrangThaiDuyet      NVARCHAR(10)  NOT NULL CONSTRAINT DF_BL_TrangThaiDuyet DEFAULT N'Chưa duyệt',
     NgayDuyet           DATE          NULL,
     MaQLDuyet           VARCHAR(10)   NULL,
@@ -209,7 +202,6 @@ CREATE TABLE dbo.BANG_LUONG (
     CONSTRAINT CK_BL_DonGiaHH CHECK (DonGiaHoaHongApDung >= 0),
     CONSTRAINT CK_BL_TongHoaHong CHECK (TongHoaHong >= 0),
     CONSTRAINT CK_BL_TrangThaiDuyet CHECK (TrangThaiDuyet IN (N'Chưa duyệt', N'Đã duyệt')),
-    -- NgayDuyet co gia tri <=> Da duyet; Da duyet thi phai co MaQLDuyet
     CONSTRAINT CK_BL_NgayDuyet CHECK (
         (TrangThaiDuyet = N'Đã duyệt' AND NgayDuyet IS NOT NULL AND MaQLDuyet IS NOT NULL) OR
         (TrangThaiDuyet = N'Chưa duyệt' AND NgayDuyet IS NULL))                            -- RB-NS-09
@@ -219,15 +211,15 @@ GO
 CREATE TABLE dbo.LICH_SU_CONG_TAC (
     MaNV        VARCHAR(10) NOT NULL,
     NgayBatDau  DATE        NOT NULL,
-    NgayKetThuc DATE        NULL,                    -- NULL = ky hien tai
-    MaCNCu      VARCHAR(10) NULL,                    -- NULL voi nhan vien moi
+    NgayKetThuc DATE        NULL,                    -- NULL = kỳ hiện tại
+    MaCNCu      VARCHAR(10) NULL,                    -- NULL với nhân viên mới
     MaCNMoi     VARCHAR(10) NOT NULL,
     CONSTRAINT PK_LICH_SU_CONG_TAC PRIMARY KEY (MaNV, NgayBatDau),
     CONSTRAINT CK_LSCT_NgayKetThuc CHECK (NgayKetThuc IS NULL OR NgayKetThuc >= NgayBatDau), -- RB-NS-08
     CONSTRAINT CK_LSCT_CNKhacNhau CHECK (MaCNCu IS NULL OR MaCNCu <> MaCNMoi)              -- RB-NS-08
 );
 GO
--- Toi da 1 ky dang mo / nhan vien. Chong lan thoi gian (overlap): SP01 + trigger (RB-NS-08)
+-- Mỗi nhân viên chỉ được có một kỳ mở. SP01 kiểm tra các kỳ chồng lấn.
 CREATE UNIQUE INDEX UX_LSCT_KyDangMo ON dbo.LICH_SU_CONG_TAC (MaNV) WHERE NgayKetThuc IS NULL;
 GO
 
@@ -243,7 +235,7 @@ CREATE TABLE dbo.CUA_KIEM_SOAT (
     TenThietBi NVARCHAR(100) NOT NULL,
     MaCN       VARCHAR(10)   NOT NULL,
     CONSTRAINT PK_CUA_KIEM_SOAT PRIMARY KEY (MaCua),
-    -- Can UNIQUE (MaCua, MaCN) de CHECK_IN tham chieu FK ghep (cua phai thuoc dung chi nhanh)
+    -- Khóa ghép buộc cửa trong CHECK_IN thuộc đúng chi nhánh.
     CONSTRAINT UQ_CUA_MaCua_MaCN UNIQUE (MaCua, MaCN)                                      -- RB-CI-03
 );
 GO
@@ -263,12 +255,12 @@ CREATE TABLE dbo.TON_KHO (
 );
 GO
 
-/* ---------- 3. Hoa don va cac bang phu thuoc hoa don ---------- */
+-- Hóa đơn và chi tiết
 
 CREATE TABLE dbo.HOA_DON (
     MaHD              VARCHAR(15)   NOT NULL,
     MaHV              VARCHAR(10)   NOT NULL,
-    MaCN              VARCHAR(10)   NOT NULL,   -- LUU Y: GD1 tach rieng HOA_DON_CN, xem file ghi chu muc 6
+    MaCN              VARCHAR(10)   NOT NULL,
     MaNVLap           VARCHAR(10)   NOT NULL,
     MaNVHuy           VARCHAR(10)   NULL,
     NgayLap           DATETIME2(0)  NOT NULL CONSTRAINT DF_HD_NgayLap DEFAULT GETDATE(),
@@ -294,7 +286,7 @@ CREATE TABLE dbo.DANG_KY_GOI (
     MaHD           VARCHAR(15)   NOT NULL,
     STT            SMALLINT      NOT NULL,
     MaGoi          VARCHAR(10)   NOT NULL,
-    NgayBatDau     DATE          NULL,               -- NULL khi 'Cho kich hoat'
+    NgayBatDau     DATE          NULL,               -- NULL khi chờ kích hoạt
     NgayHetHan     DATE          NULL,
     SoBuoiPTConLai SMALLINT      NULL,                                                     -- DA-04
     DaSuDungSpa    BIT           NOT NULL CONSTRAINT DF_DKG_DaSuDungSpa DEFAULT 0,
@@ -314,7 +306,7 @@ CREATE TABLE dbo.CT_HOA_DON_SP (
     MaSP    VARCHAR(10)   NOT NULL,
     SoLuong INT           NOT NULL,
     DonGia  DECIMAL(15,0) NOT NULL,
-    CONSTRAINT PK_CT_HOA_DON_SP PRIMARY KEY (MaHD, MaSP),   -- 1 san pham chi 1 dong / hoa don (BR_HD_02)
+    CONSTRAINT PK_CT_HOA_DON_SP PRIMARY KEY (MaHD, MaSP),   -- mỗi sản phẩm một dòng trên hóa đơn (BR_HD_02)
     CONSTRAINT CK_CTHD_SoLuong CHECK (SoLuong > 0),                                        -- RB-HV-08
     CONSTRAINT CK_CTHD_DonGia CHECK (DonGia >= 0)                                          -- RB-HV-08
 );
@@ -332,13 +324,13 @@ CREATE TABLE dbo.LICH_SU_HANG_HOI_VIEN (
 );
 GO
 
-/* ---------- 4. Lich hen PT va Check-in ---------- */
+-- Lịch PT và lượt ra vào
 
 CREATE TABLE dbo.LICH_HEN_PT (
     MaLH        INT IDENTITY(1,1) NOT NULL,
     MaHD        VARCHAR(15)   NOT NULL,
     STT         SMALLINT      NOT NULL,
-    MaCN        VARCHAR(10)   NOT NULL,              -- chi nhanh thuc te (luu cung, BR-S05)
+    MaCN        VARCHAR(10)   NOT NULL,              -- chi nhánh diễn ra buổi tập (BR-S05)
     MaHLV       VARCHAR(10)   NOT NULL,
     NgayGioTap  DATETIME2(0)  NOT NULL,
     TrangThai   NVARCHAR(20)  NOT NULL CONSTRAINT DF_LH_TrangThai DEFAULT N'Đã đặt',
@@ -346,7 +338,6 @@ CREATE TABLE dbo.LICH_HEN_PT (
     NhanXet     NVARCHAR(500) NULL,
     NgayDanhGia DATETIME2(0)  NULL,
     CONSTRAINT PK_LICH_HEN_PT PRIMARY KEY (MaLH),
-    -- Gia tri 'Da hoan thanh' theo GD1; Web doc dang ghi 'Hoan thanh' -> cho nhom chot (muc 6)
     CONSTRAINT CK_LH_TrangThai CHECK (TrangThai IN (N'Đã đặt', N'Đã hoàn thành', N'Hủy')),   -- RB-LH-05
     CONSTRAINT CK_LH_DiemDanhGia CHECK (DiemDanhGia IS NULL
         OR (DiemDanhGia BETWEEN 1 AND 5 AND TrangThai = N'Đã hoàn thành')),                  -- RB-LH-07
@@ -355,7 +346,7 @@ CREATE TABLE dbo.LICH_HEN_PT (
         (DiemDanhGia IS NOT NULL AND NgayDanhGia IS NOT NULL))                               -- RB-LH-07
 );
 GO
--- Chan 2 lich cung HLV, cung gio bat dau, chua huy. Lich giao nhau lech 30 phut: SP06 (SERIALIZABLE)
+-- Chỉ mục chặn trùng giờ bắt đầu. SP06 kiểm tra cả hai khoảng giờ giao nhau.
 CREATE UNIQUE INDEX UX_LH_HLV_Slot ON dbo.LICH_HEN_PT (MaHLV, NgayGioTap) WHERE TrangThai <> N'Hủy'; -- RB-LH-03
 GO
 
@@ -373,11 +364,11 @@ CREATE TABLE dbo.CHECK_IN (
     CONSTRAINT CK_CI_ThoiGianRa CHECK (ThoiGianRa IS NULL OR ThoiGianRa > ThoiGianVao)     -- RB-CI-01
 );
 GO
--- Moi hoi vien chi co 1 luot dang mo tren toan he thong
+-- Mỗi hội viên chỉ có một lượt đang mở trên toàn hệ thống.
 CREATE UNIQUE INDEX UX_CI_LuotDangMo ON dbo.CHECK_IN (MaHV) WHERE ThoiGianRa IS NULL;      -- RB-CI-04
 GO
 
-/* ---------- 5. Khoa ngoai (ten theo sheet List Foreign Keys) ---------- */
+-- Khóa ngoại
 
 ALTER TABLE dbo.HOI_VIEN ADD CONSTRAINT FK_HOIVIEN_HANG
     FOREIGN KEY (MaHang) REFERENCES dbo.HANG_HOI_VIEN(MaHang) ON DELETE NO ACTION ON UPDATE NO ACTION;
@@ -397,9 +388,9 @@ ALTER TABLE dbo.CHECK_IN ADD CONSTRAINT FK_CHECKIN_HOIVIEN
     FOREIGN KEY (MaHV) REFERENCES dbo.HOI_VIEN(MaHV) ON DELETE NO ACTION ON UPDATE NO ACTION;
 ALTER TABLE dbo.CHECK_IN ADD CONSTRAINT FK_CHECKIN_CHINHANH
     FOREIGN KEY (MaCN) REFERENCES dbo.CHI_NHANH(MaCN) ON DELETE NO ACTION ON UPDATE NO ACTION;
-ALTER TABLE dbo.CHECK_IN ADD CONSTRAINT FK_CHECKIN_CUAVAO            -- FK ghep: cua phai thuoc chi nhanh cua luot
+ALTER TABLE dbo.CHECK_IN ADD CONSTRAINT FK_CHECKIN_CUAVAO            -- Cửa vào thuộc chi nhánh của lượt tập
     FOREIGN KEY (MaCuaVao, MaCN) REFERENCES dbo.CUA_KIEM_SOAT(MaCua, MaCN) ON DELETE NO ACTION ON UPDATE NO ACTION;
-ALTER TABLE dbo.CHECK_IN ADD CONSTRAINT FK_CHECKIN_CUARA             -- MaCuaRa NULL => khong kiem tra (MATCH SIMPLE)
+ALTER TABLE dbo.CHECK_IN ADD CONSTRAINT FK_CHECKIN_CUARA             -- Bỏ qua khi MaCuaRa là NULL (MATCH SIMPLE)
     FOREIGN KEY (MaCuaRa, MaCN) REFERENCES dbo.CUA_KIEM_SOAT(MaCua, MaCN) ON DELETE NO ACTION ON UPDATE NO ACTION;
 ALTER TABLE dbo.CHECK_IN ADD CONSTRAINT FK_CHECKIN_DKG
     FOREIGN KEY (MaHD, STT) REFERENCES dbo.DANG_KY_GOI(MaHD, STT) ON DELETE NO ACTION ON UPDATE NO ACTION;
@@ -413,7 +404,6 @@ ALTER TABLE dbo.LICH_HEN_PT ADD CONSTRAINT FK_LHPT_HLV
 
 ALTER TABLE dbo.HOA_DON ADD CONSTRAINT FK_HOADON_HOIVIEN
     FOREIGN KEY (MaHV) REFERENCES dbo.HOI_VIEN(MaHV) ON DELETE NO ACTION ON UPDATE NO ACTION;
--- FK nay co trong List Tables (HOA_DON.MaCN) nhung THIEU trong sheet List Foreign Keys -> bo sung, bao nhom
 ALTER TABLE dbo.HOA_DON ADD CONSTRAINT FK_HOADON_CHINHANH
     FOREIGN KEY (MaCN) REFERENCES dbo.CHI_NHANH(MaCN) ON DELETE NO ACTION ON UPDATE NO ACTION;
 ALTER TABLE dbo.HOA_DON ADD CONSTRAINT FK_HOADON_NVLAP
@@ -459,18 +449,14 @@ ALTER TABLE dbo.TON_KHO ADD CONSTRAINT FK_TONKHO_SANPHAM
     FOREIGN KEY (MaSP) REFERENCES dbo.SAN_PHAM(MaSP) ON DELETE NO ACTION ON UPDATE NO ACTION;
 GO
 
-/* ---------- 6. Du lieu mau toi thieu: 3 hang hoi vien ----------
-   Bat buoc vi HOI_VIEN.MaHang co DEFAULT 'HG01' + FK.
-   Dung muc cent (DECIMAL(15,2)) de khoang dong va khong chong lan:
-   Silver 0 -> 14.999.999,99 | Gold 15.000.000 -> 35.000.000 | Platinum >= 35.000.000,01
-   (khop DA-03: Silver < 15tr, Gold <= 35tr, Platinum > 35tr).  Cho nhom xac nhan. */
+-- HG01 là hạng mặc định. Các khoảng chi tiêu liền nhau đến đơn vị 0,01 đồng.
 INSERT INTO dbo.HANG_HOI_VIEN (MaHang, TenHang, NCTToiThieu, NCTToiDa) VALUES
  ('HG01', 'Silver',   0,           14999999.99),
  ('HG02', 'Gold',     15000000,    35000000),
  ('HG03', 'Platinum', 35000000.01, NULL);
 GO
 
-/* ---------- 7. Kiem tra nhanh sau khi chay ---------- */
+-- Kiểm tra cấu trúc
 SELECT 'Tables'      AS Loai, COUNT(*) AS SoLuong, 20 AS KyVong FROM sys.tables WHERE is_ms_shipped = 0
 UNION ALL SELECT 'Primary keys', COUNT(*), 20 FROM sys.key_constraints WHERE type = 'PK'
 UNION ALL SELECT 'Foreign keys', COUNT(*), 34 FROM sys.foreign_keys

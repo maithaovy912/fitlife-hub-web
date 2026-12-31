@@ -1,4 +1,4 @@
-function latencyMiddleware(req, res, next) {
+function latencyMiddleware(req, _res, next) {
   const start = process.hrtime.bigint();
 
   req.getLatencyMs = () => {

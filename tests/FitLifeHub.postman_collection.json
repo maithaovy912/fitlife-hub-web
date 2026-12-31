@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "fitlife-hub-qa02-collection-2026",
-    "name": "FitLife Hub API (QA-02 — Đồng bộ Main trọn vẹn sau INT-01)",
-    "description": "Bộ Postman Collection QA-02 đồng bộ 100% theo API thực tế trên nhánh main sau INT-01 (commit bd53b47): AUTH-01, HR-01, HR-02, HR-03, MEM-01/02, PKG-01, PT-01/02/03, KIOSK-01/02, INV-01, POS-01, RPT-01/02/03.\nBao gồm đầy đủ ca biên bắt buộc: GroupX (gói + POS + Kiosk 200/403), hủy PT đúng mốc 24h và thiếu 1 giây (<24h -> 400 SP 50184), làm tròn tiền 2 chữ số thập phân (12.345đ giảm 12,34% = 10.821,63đ), tồn kho thấp/bằng ngưỡng, chặn hủy hóa đơn sau thanh toán và duyệt chéo chi nhánh.",
+    "name": "FitLife Hub API (QA-02)",
+    "description": "Kiểm thử API trên database demo. Xem tests/qa-demo.md để chuẩn bị dữ liệu.\nCác ca biên gồm GroupX (gói + POS + Kiosk 200/403), hủy PT đúng mốc 24h và thiếu 1 giây (<24h -> 400 SP 50184), làm tròn tiền 2 chữ số thập phân (12.345đ giảm 12,34% = 10.821,63đ), tồn kho thấp/bằng ngưỡng, chặn hủy hóa đơn sau thanh toán và duyệt chéo chi nhánh.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -852,7 +852,7 @@
     },
     {
       "name": "2. Chi nhánh, Nhân sự & Lương (HR-01, HR-02, HR-03)",
-      "description": "HR-01 (/branches), HR-02 (/staff) và HR-03 (/payroll) đều đã merge và hoạt động trên main (commit 560e070).",
+      "description": "HR-01 (/branches), HR-02 (/staff) và HR-03 (/payroll).",
       "item": [
         {
           "name": "F02 - Xem thông tin chi nhánh (GET /branches/{{maCN}})",
@@ -1366,7 +1366,7 @@
                 }
               ]
             },
-            "description": "Endpoint HR-03 đã hoạt động trên main. Trả danh sách nhân sự cuối tháng, buổi dạy PT và version."
+            "description": "Trả danh sách nhân sự cuối tháng, buổi dạy PT và version."
           },
           "event": [
             {
@@ -1747,7 +1747,7 @@
     },
     {
       "name": "3. Hội viên & Gói dịch vụ (MEM-01/02, PKG-01)",
-      "description": "MEM-01/02 (/members) và PKG-01 (/packages, /subscriptions) đều đã tích hợp trọn vẹn trên main (commit bd53b47).",
+      "description": "MEM-01/02 (/members) và PKG-01 (/packages, /subscriptions).",
       "item": [
         {
           "name": "F09 - Tìm kiếm hội viên theo SĐT/Mã/Tên (GET /members/search)",
@@ -2336,7 +2336,7 @@
     },
     {
       "name": "4. Lịch hẹn PT (PT-01/02/03 — gồm ca biên hủy PT)",
-      "description": "Đã hoạt động trên main (/api/pt). Trước khi chạy F18/F19/F20, chạy Khối 1 trong database/mock_sp_helpers.sql trên FitLifeHub để nhận và dán 4 biến: maLHHuyDung24h (+24h10p), maLHHuyThieu1s (+23h30p), maLHHoanThanh (-3h) và maLHDanhGia (F19 cũng tự gán maLHDanhGia = maLHHoanThanh sau khi hoàn thành). Ca biên chính xác +24h00m05s vs +23h59m59s chạy bằng Khối 2 trong mock_sp_helpers.sql.",
+      "description": "Trước khi chạy F18/F19/F20, chạy Khối 1 trong tests/qa-demo.md trên FitLifeHub để nhận và dán 4 biến: maLHHuyDung24h (+24h10p), maLHHuyThieu1s (+23h30p), maLHHoanThanh (-3h) và maLHDanhGia (F19 cũng tự gán maLHDanhGia = maLHHoanThanh sau khi hoàn thành). Ca biên chính xác +24h00m00s vs +23h59m59s chạy bằng Khối 2 trong tests/qa-demo.md.",
       "item": [
         {
           "name": "F16 - Tra cứu lịch trống & đã đặt của HLV (GET /pt/schedule)",
@@ -2548,7 +2548,7 @@
                 "cancel"
               ]
             },
-            "description": "Lấy maLHHuyDung24h (+24h10p) từ Khối 1 trong database/mock_sp_helpers.sql (hoặc dùng maLHDemo từ bước F17). Kỳ vọng HTTP 200, trangThai=\"Hủy\", hoanBuoi=true."
+            "description": "Lấy maLHHuyDung24h (+24h10p) từ Khối 1 trong tests/qa-demo.md (hoặc dùng maLHDemo từ bước F17). Kỳ vọng HTTP 200, trangThai=\"Hủy\", hoanBuoi=true."
           },
           "event": [
             {
@@ -2589,7 +2589,7 @@
                 "cancel"
               ]
             },
-            "description": "Lấy maLHHuyThieu1s từ Khối 1 trong database/mock_sp_helpers.sql (còn < 24 giờ; mốc chính xác thiếu 1 giây 23:59:59 test riêng bằng Khối 2 SQL). SP07 phải THROW 50184 (HTTP 400) và giữ nguyên trạng thái Đã đặt."
+            "description": "Lấy maLHHuyThieu1s từ Khối 1 trong tests/qa-demo.md (còn < 24 giờ; mốc chính xác thiếu 1 giây 23:59:59 test riêng bằng Khối 2 SQL). SP07 phải THROW 50184 (HTTP 400) và giữ nguyên trạng thái Đã đặt."
           },
           "event": [
             {
@@ -2625,7 +2625,7 @@
                 "complete"
               ]
             },
-            "description": "Lấy maLHHoanThanh (lịch đã tập xong -3h của NV0017) từ Khối 1 trong database/mock_sp_helpers.sql. Sau khi hoàn thành tự gán maLHDanhGia = maLHHoanThanh cho bước F20.",
+            "description": "Lấy maLHHoanThanh (lịch đã tập xong -3h của NV0017) từ Khối 1 trong tests/qa-demo.md. Sau khi hoàn thành tự gán maLHDanhGia = maLHHoanThanh cho bước F20.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2813,7 +2813,7 @@
     },
     {
       "name": "5. Check-in Kiosk & GroupX (KIOSK-01/02)",
-      "description": "Đã tích hợp trọn vẹn trên main (commit bd53b47): /kiosk/gates, /kiosk/checkin, /kiosk/checkout và /branches/:maCN/occupancy (đồng bộ FN_CHECKIN_DemKhachHienTai với SCR-71). Mã lỗi theo docs/dto-member-kiosk.md: 403 gói hết hạn/sai chi nhánh, 404 không thấy HV/cửa, 409 anti-passback hoặc chưa check-in.",
+      "description": "/kiosk/gates, /kiosk/checkin, /kiosk/checkout và /branches/:maCN/occupancy (đồng bộ FN_CHECKIN_DemKhachHienTai với SCR-71). Mã lỗi theo docs/dto-member-kiosk.md: 403 gói hết hạn/sai chi nhánh, 404 không thấy HV/cửa, 409 anti-passback hoặc chưa check-in.",
       "item": [
         {
           "name": "F21 - Danh sách cửa kiểm soát tại chi nhánh (GET /kiosk/gates)",
@@ -2931,7 +2931,7 @@
                 "checkin"
               ]
             },
-            "description": "Dùng HV_DEMO_GX (10 ký tự, tạo bằng Khối 1 trong database/mock_sp_helpers.sql).",
+            "description": "Dùng HV_DEMO_GX (10 ký tự, tạo bằng Khối 1 trong tests/qa-demo.md).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"maHV\": \"HV_DEMO_GX\",\n  \"maCuaVao\": \"{{maCuaVao}}\",\n  \"loaiVao\": \"GroupX\"\n}",
@@ -3299,7 +3299,7 @@
     },
     {
       "name": "6. Kho & Sản phẩm (INV-01)",
-      "description": "Đã hoạt động trên main (/api/inventory). Kiểm tra danh mục sản phẩm (F26), tồn kho chi nhánh (F39), cảnh báo tồn thấp/bằng ngưỡng và phân quyền chéo chi nhánh.",
+      "description": "Kiểm tra danh mục sản phẩm (F26), tồn kho chi nhánh (F39), cảnh báo tồn thấp/bằng ngưỡng và phân quyền chéo chi nhánh.",
       "item": [
         {
           "name": "F26 - Danh sách sản phẩm (GET /inventory/products)",
@@ -3566,7 +3566,7 @@
     },
     {
       "name": "7. POS & Hóa đơn (POS-01 — Tiền, GroupX, Tồn kho, Hủy sau trả)",
-      "description": "Đã hoạt động trên main (/api/invoices). Kiểm tra ca xuyên suốt F27->F28->F29 với làm tròn 2 số thập phân (12.345đ giảm 12,34% = 10.821,63đ), bán gói GroupX, chặn âm kho và chặn hủy hóa đơn sau khi thanh toán.",
+      "description": "Kiểm tra ca xuyên suốt F27->F28->F29 với làm tròn 2 số thập phân (12.345đ giảm 12,34% = 10.821,63đ), bán gói GroupX, chặn âm kho và chặn hủy hóa đơn sau khi thanh toán.",
       "item": [
         {
           "name": "POS - Lấy danh mục bán hàng tại chi nhánh (GET /invoices/pos-catalog)",
@@ -3632,7 +3632,7 @@
                 "invoices"
               ]
             },
-            "description": "Cần có sản phẩm SP_12345 giá 12.345đ và tồn kho tại CN01 (tạo bằng script demo QA-02 trong mock_sp_helpers.sql).",
+            "description": "Cần có sản phẩm SP_12345 giá 12.345đ và tồn kho tại CN01 (tạo bằng script demo QA-02 trong tests/qa-demo.md).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"maHV\": \"{{maHV}}\",\n  \"maCN\": \"{{maCN}}\",\n  \"tyLeGiamGia\": 0.1234,\n  \"sanPham\": [\n    {\n      \"maSP\": \"{{maSPGiaLe}}\",\n      \"soLuong\": 1\n    }\n  ],\n  \"goi\": []\n}",
@@ -4081,7 +4081,7 @@
     },
     {
       "name": "8. Báo cáo (RPT-01, RPT-02, RPT-03)",
-      "description": "Đầy đủ 8 endpoint báo cáo trên main (/api/reports/*), gồm phân quyền Quản lý chi nhánh vs Ban Giám đốc và kiểm tra lỗi biên ngày 9999-12-31.",
+      "description": "Kiểm tra 8 endpoint báo cáo (/api/reports/*), gồm phân quyền Quản lý chi nhánh vs Ban Giám đốc và kiểm tra lỗi biên ngày 9999-12-31.",
       "item": [
         {
           "name": "F30 - Báo cáo doanh thu chi nhánh (GET /reports/revenue)",

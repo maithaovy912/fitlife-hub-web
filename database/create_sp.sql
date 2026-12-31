@@ -1,4 +1,4 @@
-﻿-- Các SP trả dữ liệu qua tham số OUTPUT. Lỗi nghiệp vụ dùng THROW.
+﻿-- Kiểm tra cả tham số OUTPUT và kết quả trả về. Một số thủ tục dùng THROW cho lỗi nghiệp vụ.
 -- Lập hóa đơn: <ChiTiet><SP MaSP="SP01" SoLuong="2"/><Goi MaGoi="G01"/></ChiTiet>
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
@@ -334,7 +334,6 @@ RETURNS TABLE AS RETURN
 );
 GO
 
-
 GO
 CREATE OR ALTER PROCEDURE SP_DIEUCHUYEN_NHANSU
     @MaNV        VARCHAR(10),
@@ -345,7 +344,7 @@ CREATE OR ALTER PROCEDURE SP_DIEUCHUYEN_NHANSU
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET XACT_ABORT ON; --Nếu lỗi: ROLLBACK toàn bộ Transaction
+    SET XACT_ABORT ON;
 
     DECLARE @MaCNCu   VARCHAR(10), 
             @NgayBDCu DATE;        
@@ -362,8 +361,7 @@ BEGIN
         IF NOT EXISTS (SELECT 1 FROM CHI_NHANH WHERE MaCN = @MaCNMoi)
             THROW 50045, N'Chi nhánh mới không tồn tại', 1;
 
-        -- Khóa toàn bộ kỳ công tác của nhân viên đến hết giao dịch
-        -- (chặn 2 người cùng điều chuyển 1 nhân viên, kể cả khi chưa có kỳ nào)
+        -- Giữ khóa đến cuối giao dịch, kể cả khi nhân viên chưa có kỳ công tác.
         SELECT @MaNV = MaNV
         FROM   LICH_SU_CONG_TAC WITH (UPDLOCK, HOLDLOCK)
         WHERE  MaNV = @MaNV;
@@ -374,7 +372,6 @@ BEGIN
         WHERE  MaNV = @MaNV
           AND  NgayKetThuc IS NULL;
 
-        -- Chi nhánh mới phải khác chi nhánh cũ
         IF @MaCNCu = @MaCNMoi
             THROW 50041, N'Chi nhánh mới trùng chi nhánh hiện tại', 1;
 
@@ -402,14 +399,13 @@ BEGIN
                 THROW 50043, N'HLV còn lịch hẹn Đã đặt tại chi nhánh cũ, cần xử lý trước khi điều chuyển', 1;
         END;
 
-        -- Đóng kỳ cũ vào ngày liền trước kỳ mới (phải làm TRƯỚC khi mở kỳ mới)
+        -- Đóng kỳ cũ trước khi mở kỳ mới để không vi phạm chỉ mục duy nhất.
         IF @MaCNCu IS NOT NULL
             UPDATE LICH_SU_CONG_TAC
             SET    NgayKetThuc = DATEADD(DAY, -1, @NgayBatDau)
             WHERE  MaNV       = @MaNV
               AND  NgayBatDau = @NgayBDCu;
 
-        -- Mở kỳ mới (kỳ đầu tiên thì MaCNCu = NULL)
         INSERT INTO LICH_SU_CONG_TAC (MaNV, NgayBatDau, NgayKetThuc, MaCNCu, MaCNMoi)
         VALUES (@MaNV, @NgayBatDau, NULL, @MaCNCu, @MaCNMoi);
 
@@ -429,10 +425,9 @@ BEGIN
                              ELSE LEFT(N'Lỗi hệ thống: ' + ERROR_MESSAGE(), 255) END;
     END CATCH;
 
-    -- Result set 1: kết quả
     SELECT @MaNV AS MaNV, @NgayBatDau AS NgayBatDau, @MaLoi AS MaLoi, @ThongBao AS ThongBao;
 
-    -- Result set 2: danh sách lịch PT cần xử lý (chỉ khi lỗi 50043)
+    -- Khi gặp lỗi 50043, tập kết quả thứ hai liệt kê các lịch PT cần xử lý.
     IF @MaLoi = 50043
         SELECT MaLH, NgayGioTap FROM @LichCanXuLy ORDER BY NgayGioTap;
 END;
@@ -497,7 +492,6 @@ BEGIN
         )
             THROW 50174, N'HLV không công tác tại chi nhánh vào ngày tập', 1;
 
-        -- Khóa dòng gói (MaHD, STT) rồi kiểm tra
         SELECT @MaHVGoi      = hd.MaHV,
                @Loai         = g.LoaiGoi,
                @TrangThaiGoi = dkg.TrangThai,
@@ -545,7 +539,6 @@ BEGIN
         )
             THROW 50176, N'Hội viên đã có lịch giao nhau với khung giờ này', 1;
 
-        -- Giảm đúng một buổi (chỉ khi còn > 0) và tạo lịch 'Đã đặt'
         UPDATE DANG_KY_GOI
         SET    SoBuoiPTConLai = SoBuoiPTConLai - 1
         WHERE  MaHD = @MaHD
@@ -598,7 +591,7 @@ BEGIN
     BEGIN TRY
         BEGIN TRAN;
 
-        -- (1) Khóa dòng lịch: hủy và xác nhận hoàn thành không thể cùng thành công
+        -- Khóa lịch để thao tác hủy và xác nhận hoàn thành không thể cùng thành công.
         SELECT @MaHD        = MaHD,
                @STT         = STT,
                @NgayGioTap  = NgayGioTap,
@@ -612,11 +605,10 @@ BEGIN
         IF @TrangThaiCu <> N'Đã đặt'
             THROW 50181, N'Lịch hẹn không còn ở trạng thái Đã đặt', 1;
 
-        -- (2) Còn dưới 24 giờ trước giờ tập thì từ chối hủy, lịch giữ nguyên 'Đã đặt'
+        -- Còn dưới 24 giờ trước giờ tập thì từ chối hủy, lịch giữ nguyên 'Đã đặt'
         IF @Now > DATEADD(HOUR, -24, @NgayGioTap)
             THROW 50184, N'Chỉ được hủy lịch trước giờ tập ít nhất 24 giờ', 1;
 
-        -- (3) Chuyển sang 'Hủy' để giải phóng khung giờ HLV
         UPDATE LICH_HEN_PT
         SET    TrangThai = N'Hủy'
         WHERE  MaLH = @MaLH
@@ -625,7 +617,7 @@ BEGIN
         IF @@ROWCOUNT <> 1
             THROW 50182, N'Không cập nhật được trạng thái lịch hẹn', 1;
 
-        -- (4) Hủy hợp lệ thì luôn hoàn đúng 1 buổi
+        -- Hủy hợp lệ thì luôn hoàn đúng 1 buổi
         SET @HoanBuoi = 1;
 
         UPDATE DANG_KY_GOI
@@ -636,7 +628,6 @@ BEGIN
         IF @@ROWCOUNT <> 1
             THROW 50183, N'Không hoàn được buổi cho gói', 1;
 
-        -- (5) Trạng thái lịch và số buổi được ghi trong cùng giao dịch
         COMMIT;
 
         SET @TrangThai = N'Hủy';
@@ -645,7 +636,7 @@ BEGIN
         IF XACT_STATE() <> 0 ROLLBACK;
         SET @TrangThai = NULL;
         SET @HoanBuoi  = 0;
-        THROW;   -- trả lỗi (mã + thông báo) về cho API
+        THROW;
     END CATCH;
 
     SELECT @MaLH AS MaLH, @TrangThai AS TrangThai, @HoanBuoi AS HoanBuoi;
@@ -671,7 +662,6 @@ BEGIN
     BEGIN TRY
         BEGIN TRAN;
 
-        -- (1) Khóa dòng lịch và kiểm tra trạng thái 'Đã đặt'
         SELECT @MaHD        = MaHD,
                @STT         = STT,
                @NgayGioTap  = NgayGioTap,
@@ -685,11 +675,10 @@ BEGIN
         IF @TrangThaiCu <> N'Đã đặt'
             THROW 50192, N'Lịch hẹn không còn ở trạng thái Đã đặt', 1;
 
-        -- (2) Chỉ xác nhận sau khi đủ 60 phút kể từ giờ tập
+        -- Chỉ xác nhận sau khi đủ 60 phút kể từ giờ tập
         IF @Now < DATEADD(MINUTE, 60, @NgayGioTap)
             THROW 50193, N'Buổi tập chưa kết thúc, chưa thể xác nhận', 1;
 
-        -- (3) Chuyển sang 'Đã hoàn thành'
         UPDATE LICH_HEN_PT
         SET    TrangThai = N'Đã hoàn thành'
         WHERE  MaLH = @MaLH
@@ -698,7 +687,7 @@ BEGIN
         IF @@ROWCOUNT <> 1
             THROW 50194, N'Không cập nhật được trạng thái lịch hẹn', 1;
 
-        -- (4) Đọc số buổi còn lại (không thay đổi, vì đã trừ khi đặt lịch)
+        -- Giữ nguyên số buổi vì đã trừ khi đặt lịch.
         SELECT @SoBuoiConLai = SoBuoiPTConLai
         FROM   DANG_KY_GOI
         WHERE  MaHD = @MaHD
@@ -718,7 +707,6 @@ BEGIN
     SELECT @MaLH AS MaLH, @TrangThaiMoi AS TrangThaiMoi, @SoBuoiConLai AS SoBuoiConLai;
 END;
 GO
-
 
 GO
 CREATE OR ALTER PROCEDURE SP_CHECKIN_QuetVao
@@ -744,11 +732,9 @@ BEGIN
     SET @KetQua = 0;
 
     BEGIN TRY
-        -- (0) Loại dịch vụ hội viên chọn khi quét
         IF @LoaiVao IS NULL OR @LoaiVao NOT IN (N'Gym', N'Yoga', N'GroupX', N'PT 1-1', N'Spa')
             THROW 50216, N'Loại dịch vụ không hợp lệ', 1;
 
-        -- (1) Hội viên và chi nhánh của cửa vào
         SELECT @TenHoiVien = HoTen
         FROM   HOI_VIEN
         WHERE  MaHV = @MaHV;
@@ -765,11 +751,11 @@ BEGIN
         IF @MaCN IS NULL
             THROW 50211, N'Cửa vào không hợp lệ hoặc chi nhánh ngừng hoạt động', 1;
 
-        -- (3) Anti-passback: còn lượt mở ở bất kỳ chi nhánh nào
+        -- Chặn lượt vào mới khi còn lượt mở ở bất kỳ chi nhánh nào.
         IF EXISTS (SELECT 1 FROM CHECK_IN WHERE MaHV = @MaHV AND ThoiGianRa IS NULL)
             THROW 50212, N'Hội viên đang có lượt vào chưa quét ra', 1;
 
-        -- (3) Anti-passback: lần vào trước cách chưa đủ 5 phút (300 giây)
+        -- Hai lần quét vào phải cách nhau ít nhất 300 giây.
         SELECT TOP 1 @VaoTruoc = ThoiGianVao
         FROM   CHECK_IN
         WHERE  MaHV = @MaHV
@@ -778,10 +764,8 @@ BEGIN
         IF @VaoTruoc IS NOT NULL AND DATEDIFF(SECOND, @VaoTruoc, @Now) < 300
             THROW 50213, N'Quét lại quá nhanh, vui lòng chờ đủ 5 phút', 1;
 
-        -- (2) Chỉ kiểm tra đúng quyền của loại dịch vụ đã chọn
         IF @LoaiVao IN (N'Gym', N'Yoga', N'GroupX')
         BEGIN
-            -- Gói Gym / Yoga / GroupX đúng loại, còn hiệu lực hôm nay
             -- MIN giữ thứ tự ưu tiên hết hạn sớm mà không cần sort cấp bộ nhớ.
             ;WITH GoiHopLe AS (
                 SELECT dkg.MaHD, dkg.STT, dkg.NgayHetHan
@@ -820,7 +804,6 @@ BEGIN
         END
         ELSE  -- N'Spa'
         BEGIN
-            -- Vé Spa đúng ngày, chưa dùng
             SELECT TOP 1 @MaHD = dkg.MaHD, @STT = dkg.STT
             FROM   HOA_DON hd
             JOIN   DANG_KY_GOI dkg ON dkg.MaHD = hd.MaHD
@@ -837,7 +820,7 @@ BEGIN
 
         BEGIN TRAN;
 
-        -- (5) Vé Spa: cập nhật có điều kiện, chỉ một yêu cầu được dùng vé
+        -- Cập nhật có điều kiện để hai cửa không thể dùng chung một vé Spa.
         IF @LoaiVao = N'Spa'
         BEGIN
             UPDATE DANG_KY_GOI
@@ -850,18 +833,16 @@ BEGIN
                 THROW 50215, N'Vé Spa đã được sử dụng', 1;
         END;
 
-        -- (4) Ghi lượt vào kèm gói dùng để vào
         INSERT INTO CHECK_IN (MaHV, MaCN, MaCuaVao, MaHD, STT, ThoiGianVao)
         VALUES (@MaHV, @MaCN, @MaCuaVao, @MaHD, @STT, @Now);
 
         COMMIT;
 
-        -- (6) Mở cổng sau khi giao dịch thành công
         SET @KetQua   = 1;
         SET @ThongBao = N'Mời vào';
     END TRY
     BEGIN CATCH
-        IF XACT_STATE() <> 0 ROLLBACK;   -- giữ nguyên vé Spa, không ghi lượt vào
+        IF XACT_STATE() <> 0 ROLLBACK;
 
         SET @KetQua   = 0;
         SET @ThongBao = CASE
@@ -906,7 +887,6 @@ BEGIN
 
         BEGIN TRAN;
 
-        -- (1) Tìm và khóa lượt đang mở của hội viên
         SELECT TOP 1
                @MaCheckIn   = MaCheckIn,
                @MaCN        = MaCN,
@@ -925,7 +905,6 @@ BEGIN
         IF @Now <= @ThoiGianVao
             THROW 50223, N'Thời điểm ra phải sau thời điểm vào', 1;
 
-        -- (2) Chỉ cập nhật ThoiGianRa và MaCuaRa
         UPDATE CHECK_IN
         SET    ThoiGianRa = @Now,
                MaCuaRa    = @MaCuaRa
@@ -937,7 +916,6 @@ BEGIN
 
         COMMIT;
 
-        -- (3) Tính thời lượng tập và mở cửa
         SET @ThoiLuongTap = DATEDIFF(MINUTE, @ThoiGianVao, @Now);
         SET @KetQua       = 1;
         SET @ThongBao     = N'Mời ra';
@@ -956,7 +934,6 @@ BEGIN
     SELECT @KetQua AS KetQua, @ThoiLuongTap AS ThoiLuongTap, @ThongBao AS ThongBao;
 END;
 GO
-
 
 GO
 CREATE OR ALTER PROCEDURE SP_HOAHONG_Tinh
@@ -982,7 +959,6 @@ BEGIN
     SET @TrangThaiDuyet = NULL;
 
     BEGIN TRY
-        -- Kiểm tra kỳ và HLV
         IF @Thang NOT BETWEEN 1 AND 12
            OR @Nam NOT BETWEEN 2000 AND 2100
            OR DATEFROMPARTS(@Nam, @Thang, 1) > CAST(GETDATE() AS DATE)
@@ -1000,7 +976,7 @@ BEGIN
 
         BEGIN TRAN;
 
-        -- (1)(2) Tổng hợp buổi 'Đã hoàn thành' theo LICH_HEN_PT.MaCN
+        -- Tổng hợp buổi 'Đã hoàn thành' theo LICH_HEN_PT.MaCN
         INSERT INTO @ChiTiet (MaCN, SoBuoi, TongTien)
         SELECT MaCN, COUNT(*), COUNT(*) * @DonGia
         FROM   LICH_HEN_PT
@@ -1014,7 +990,7 @@ BEGIN
                @TongTien = ISNULL(SUM(TongTien), 0)
         FROM   @ChiTiet;
 
-        -- (3) Khóa dòng tổng tháng (MaNV, Thang, Nam)
+        -- Khóa dòng tổng tháng (MaNV, Thang, Nam)
         SELECT @TrangThaiDuyet = TrangThaiDuyet
         FROM   HOA_HONG_HLV WITH (UPDLOCK, HOLDLOCK)
         WHERE  MaNV = @MaHLV
@@ -1049,20 +1025,17 @@ BEGIN
         THROW;
     END CATCH;
 
-    -- Result set 1: tổng tháng
     SELECT @MaHLV AS MaNV, @Thang AS Thang, @Nam AS Nam,
            @SoBuoi AS SoBuoi, @TongTien AS TongTien, @TrangThaiDuyet AS TrangThaiDuyet;
 
-    -- Result set 2: chi tiết theo chi nhánh
     SELECT MaCN, SoBuoi, TongTien
     FROM   @ChiTiet
     ORDER BY MaCN;
 END;
 GO
 
-
 GO
---SP15 (option thay thế) DUYỆT LƯƠNG
+-- SP15 duyệt lương và chốt hoa hồng trong cùng giao dịch.
 CREATE OR ALTER PROCEDURE SP_BANGLUONG_Duyet
     @MaCN         VARCHAR(10),
     @Thang        TINYINT,
@@ -1094,7 +1067,7 @@ BEGIN
 
         BEGIN TRAN;
 
-        -- (2) Khóa và lấy các dòng lương 'Chưa duyệt' của nhân viên thuộc chi nhánh vào cuối tháng
+        -- Khóa và lấy các dòng lương 'Chưa duyệt' của nhân viên thuộc chi nhánh vào cuối tháng
         INSERT INTO @DuocDuyet (MaNV)
         SELECT bl.MaNV
         FROM   BANG_LUONG bl WITH (UPDLOCK, HOLDLOCK)
@@ -1111,8 +1084,7 @@ BEGIN
         IF @@ROWCOUNT = 0
             THROW 50036, N'Không có bảng lương nào đang chờ duyệt', 1;
 
-        -- (3) Hoa hồng trong bảng lương phải khớp số hoa hồng hiện tại
-        --     (tránh trường hợp tính lại hoa hồng sau khi đã lập lương)
+        -- Hoa hồng có thể đã được tính lại sau khi lập lương.
         IF EXISTS (
             SELECT 1
             FROM   BANG_LUONG bl
@@ -1139,7 +1111,7 @@ BEGIN
 
         SET @SoDongDuyet = @@ROWCOUNT;
 
-        -- (5) Chốt hoa hồng của các HLV vừa được duyệt lương (cùng giao dịch)
+        -- Chốt hoa hồng của các HLV vừa được duyệt lương (cùng giao dịch)
         UPDATE hh
         SET    hh.TrangThaiDuyet = N'Đã duyệt',
                hh.MaQLDuyet      = @MaQLDuyet
@@ -1188,8 +1160,7 @@ BEGIN
 
         SET @CuoiThang = EOMONTH(DATEFROMPARTS(@Nam, @Thang, 1));
 
-        -- (1b) Mọi HLV công tác tại @MaCN vào cuối tháng, có buổi hoàn thành trong tháng
-        --      (ở bất kỳ chi nhánh nào), phải được tính hoa hồng trước khi lập lương
+        -- Phải tính hoa hồng trước cho HLV thuộc chi nhánh vào cuối tháng, kể cả khi dạy ở nơi khác.
         IF EXISTS (
             SELECT 1
             FROM   LICH_SU_CONG_TAC ls
@@ -1215,10 +1186,7 @@ BEGIN
 
         BEGIN TRAN;
 
-        -- (2)(3)(4) Nhân viên có kỳ công tác tại @MaCN bao phủ ngày cuối tháng.
-        --           Tạo dòng 'Chưa duyệt' hoặc cập nhật dòng còn 'Chưa duyệt'; giữ nguyên dòng đã duyệt.
-        --           TongHoaHong = SoBuoi × DonGiaHoaHongApDung (DA-08); không phải HLV thì bằng 0.
-        --           TongLuong là cột tính toán PERSISTED nên không ghi.
+        -- Xác định chi nhánh vào cuối tháng. Chỉ tạo hoặc cập nhật lương chưa duyệt.
         MERGE BANG_LUONG WITH (HOLDLOCK) AS t
         USING (
             SELECT nv.MaNV,
@@ -1294,9 +1262,7 @@ BEGIN
 
         BEGIN TRAN;
 
-        -- (2) HLV có kỳ công tác tại @MaCN bao phủ ngày cuối tháng (cùng tập nhân viên với SP16).
-        -- (3) Đếm buổi 'Đã hoàn thành' trong tháng ở MỌI chi nhánh × đơn giá; không có buổi thì = 0.
-        -- (4) Thêm mới hoặc cập nhật dòng 'Chưa duyệt'; giữ nguyên dòng 'Đã duyệt'.
+        -- Dùng cùng phạm vi nhân viên với SP16 và tính các buổi hoàn thành ở mọi chi nhánh.
         MERGE HOA_HONG_HLV WITH (HOLDLOCK) AS t
         USING (
             SELECT h.MaNV,

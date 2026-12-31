@@ -1,21 +1,43 @@
-# Dependencies
+# Cài đặt và tệp sinh tự động
 node_modules/
-*/node_modules/
-
-# Environment variables
-.env
-*.env.local
-backend/.env
-frontend/.env
-
-# Build outputs
 dist/
 build/
-frontend/dist/
-
-# Logs & OS
+coverage/
+.vite/
+.cache/
+.nyc_output/
+.eslintcache
 *.log
 npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Cấu hình riêng và khóa
+.env
+.env.*
+!.env.example
+*.env.local
+*.pem
+*.key
+*.pfx
+*.p12
+*.postman_environment.json
+
+# SQL Server và bản sao lưu
+*.bak
+*.mdf
+*.ndf
+*.ldf
+*.trn
+
+# Hệ điều hành, trình soạn thảo và bản đóng gói
 .DS_Store
 Thumbs.db
+Desktop.ini
+.idea/
 .vscode/
+*.swp
+*.tmp
+*~
+fitlife-hub-web*.zip

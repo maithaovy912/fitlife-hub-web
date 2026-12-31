@@ -3,10 +3,6 @@ const { sendSuccess, sendError } = require('../utils/response');
 
 const SERVICE_TYPES = ['Gym', 'Yoga', 'GroupX', 'PT 1-1', 'Spa'];
 
-function fail(req, res, status, message, data = null) {
-  return sendError(req, res, message, status, data);
-}
-
 function readIdentifier(value, name) {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > 10) {
     return { error: `${name} không hợp lệ` };
@@ -51,13 +47,11 @@ function readCheckOutInput(body) {
 
 exports.listGates = async (req, res, next) => {
   const maCN = String(req.user?.maCN ?? req.user?.MaCN ?? '').trim();
-  if (!maCN) return fail(req, res, 403, 'Tài khoản không có mã chi nhánh');
+  if (!maCN) return sendError(req, res, 'Tài khoản không có mã chi nhánh', 403);
 
   try {
     const pool = await getPool();
-    const result = await pool.request()
-      .input('MaCN', sql.VarChar(10), maCN)
-      .query(`
+    const result = await pool.request().input('MaCN', sql.VarChar(10), maCN).query(`
         DECLARE @sql nvarchar(max) =
           N'SELECT MaCua, TenThietBi, MaCN FROM dbo.CUA_KIEM_SOAT WHERE MaCN = @MaCN';
         IF COL_LENGTH('dbo.CUA_KIEM_SOAT', 'TrangThai') IS NOT NULL
@@ -68,18 +62,24 @@ exports.listGates = async (req, res, next) => {
         ELSE
           SET @sql += N' ORDER BY MaCua';
         EXEC sys.sp_executesql @sql, N'@MaCN varchar(10)', @MaCN = @MaCN;`);
-    return sendSuccess(req, res, result.recordset.map(row => ({
-      maCua: row.MaCua,
-      tenThietBi: row.TenThietBi,
-      maCN: row.MaCN,
-    })), 'Lấy danh sách cửa kiểm soát thành công');
+    return sendSuccess(
+      req,
+      res,
+      result.recordset.map((row) => ({
+        maCua: row.MaCua,
+        tenThietBi: row.TenThietBi,
+        maCN: row.MaCN,
+      })),
+      'Lấy danh sách cửa kiểm soát thành công',
+    );
   } catch (err) {
     return next(err);
   }
 };
 
 async function getDoorBranch(pool, maCua) {
-  const result = await pool.request()
+  const result = await pool
+    .request()
     .input('MaCua', sql.VarChar(10), maCua)
     .query('SELECT MaCN FROM dbo.CUA_KIEM_SOAT WHERE MaCua = @MaCua');
   return result.recordset[0]?.MaCN ?? null;
@@ -107,14 +107,15 @@ function checkInFailureStatus(message) {
   if (isSystemMessage(message)) return 500;
   const normalized = String(message || '').toLocaleLowerCase('vi');
   if (normalized.includes('không tìm thấy hội viên')) return 404;
-  if (normalized.includes('đang có lượt vào chưa quét ra')
-    || normalized.includes('quét lại quá nhanh')) {
+  if (normalized.includes('đang có lượt vào chưa quét ra') || normalized.includes('quét lại quá nhanh')) {
     return 409;
   }
-  if (normalized.includes('không có gói')
-    || normalized.includes('không có lịch pt')
-    || normalized.includes('không có vé spa')
-    || normalized.includes('vé spa đã được sử dụng')) {
+  if (
+    normalized.includes('không có gói') ||
+    normalized.includes('không có lịch pt') ||
+    normalized.includes('không có vé spa') ||
+    normalized.includes('vé spa đã được sử dụng')
+  ) {
     return 403;
   }
   return 403;
@@ -128,17 +129,17 @@ function checkOutFailureStatus(message) {
 
 exports.checkIn = async (req, res, next) => {
   const input = readCheckInInput(req.body);
-  if (input.error) return fail(req, res, 400, input.error);
+  if (input.error) return sendError(req, res, input.error, 400);
 
   try {
     const pool = await getPool();
     const branch = String(req.user?.maCN ?? req.user?.MaCN ?? '').trim();
-    const result = await pool.request()
+    const result = await pool
+      .request()
       .input('MaHV', sql.VarChar(10), input.value.maHV)
       .input('MaCuaVao', sql.VarChar(10), input.value.maCua)
       .input('LoaiVao', sql.NVarChar(10), input.value.loaiVao)
-      .input('UserBranch', sql.VarChar(10), branch)
-      .query(`
+      .input('UserBranch', sql.VarChar(10), branch).query(`
         DECLARE @MaCN varchar(10), @KetQua int, @ThongBao nvarchar(255), @TenHoiVien nvarchar(100);
         SELECT @MaCN = MaCN FROM dbo.CUA_KIEM_SOAT WHERE MaCua = @MaCuaVao;
         SELECT @MaCN AS MaCN;
@@ -154,29 +155,34 @@ exports.checkIn = async (req, res, next) => {
           WHERE ci.MaHV = @MaHV AND ci.MaCuaVao = @MaCuaVao
             AND ci.MaCN = @MaCN AND ci.ThoiGianRa IS NULL;`);
     const [door, outcome, openVisits] = result.recordsets;
-    if (!door[0].MaCN) return fail(req, res, 404, 'Không tìm thấy cửa kiểm soát');
+    if (!door[0].MaCN) return sendError(req, res, 'Không tìm thấy cửa kiểm soát', 404);
     if (!canAccessBranch(req, door[0].MaCN)) {
-      return fail(req, res, 403, 'Bạn không có quyền thao tác cửa của chi nhánh khác');
+      return sendError(req, res, 'Bạn không có quyền thao tác cửa của chi nhánh khác', 403);
     }
 
     const values = outcome[0];
     const message = values.ThongBao || 'Check-in không thành công';
     if (Number(values.KetQua) !== 1) {
-      return fail(req, res, checkInFailureStatus(message), message);
+      return sendError(req, res, message, checkInFailureStatus(message));
     }
 
     const checkIn = openVisits?.[0];
     if (!checkIn) {
-      return fail(req, res, 500, 'SP check-in thành công nhưng không tìm thấy lượt vào vừa ghi');
+      return sendError(req, res, 'SP check-in thành công nhưng không tìm thấy lượt vào vừa ghi', 500);
     }
 
-    return sendSuccess(req, res, {
-      maHV: input.value.maHV,
-      maCuaVao: input.value.maCua,
-      tenHoiVien: values.TenHoiVien,
-      tenHang: checkIn.TenHang,
-      gioVao: checkIn.ThoiGianVao,
-    }, message);
+    return sendSuccess(
+      req,
+      res,
+      {
+        maHV: input.value.maHV,
+        maCuaVao: input.value.maCua,
+        tenHoiVien: values.TenHoiVien,
+        tenHang: checkIn.TenHang,
+        gioVao: checkIn.ThoiGianVao,
+      },
+      message,
+    );
   } catch (err) {
     return next(err);
   }
@@ -184,17 +190,18 @@ exports.checkIn = async (req, res, next) => {
 
 exports.checkOut = async (req, res, next) => {
   const input = readCheckOutInput(req.body);
-  if (input.error) return fail(req, res, 400, input.error);
+  if (input.error) return sendError(req, res, input.error, 400);
 
   try {
     const pool = await getPool();
     const maCN = await getDoorBranch(pool, input.value.maCua);
-    if (!maCN) return fail(req, res, 404, 'Không tìm thấy cửa kiểm soát');
+    if (!maCN) return sendError(req, res, 'Không tìm thấy cửa kiểm soát', 404);
     if (!canAccessBranch(req, maCN)) {
-      return fail(req, res, 403, 'Bạn không có quyền thao tác cửa của chi nhánh khác');
+      return sendError(req, res, 'Bạn không có quyền thao tác cửa của chi nhánh khác', 403);
     }
 
-    const result = await pool.request()
+    const result = await pool
+      .request()
       .input('MaHV', sql.VarChar(10), input.value.maHV)
       .input('MaCuaRa', sql.VarChar(10), input.value.maCua)
       .output('KetQua', sql.Int)
@@ -205,14 +212,19 @@ exports.checkOut = async (req, res, next) => {
     const values = spValues(result, ['KetQua', 'ThoiLuongTap', 'ThongBao']);
     const message = values.ThongBao || 'Check-out không thành công';
     if (Number(values.KetQua) !== 1) {
-      return fail(req, res, checkOutFailureStatus(message), message);
+      return sendError(req, res, message, checkOutFailureStatus(message));
     }
 
-    return sendSuccess(req, res, {
-      maHV: input.value.maHV,
-      maCuaRa: input.value.maCua,
-      thoiLuongTap: values.ThoiLuongTap,
-    }, message);
+    return sendSuccess(
+      req,
+      res,
+      {
+        maHV: input.value.maHV,
+        maCuaRa: input.value.maCua,
+        thoiLuongTap: values.ThoiLuongTap,
+      },
+      message,
+    );
   } catch (err) {
     return next(err);
   }
@@ -220,32 +232,35 @@ exports.checkOut = async (req, res, next) => {
 
 exports.getOccupancy = async (req, res, next) => {
   const parsedMaCN = readIdentifier(req.params.maCN, 'maCN');
-  if (parsedMaCN.error) return fail(req, res, 400, parsedMaCN.error);
+  if (parsedMaCN.error) return sendError(req, res, parsedMaCN.error, 400);
 
   if (!canAccessBranch(req, parsedMaCN.value)) {
-    return fail(req, res, 403, 'Bạn không có quyền xem dữ liệu của chi nhánh khác');
+    return sendError(req, res, 'Bạn không có quyền xem dữ liệu của chi nhánh khác', 403);
   }
 
   try {
     const pool = await getPool();
-    const result = await pool.request()
-      .input('MaCN', sql.VarChar(10), parsedMaCN.value)
-      .query(`
+    const result = await pool.request().input('MaCN', sql.VarChar(10), parsedMaCN.value).query(`
         SELECT MaCN, SoKhachHienTai, SucChuaToiDa, TyLeLapDay, CanhBao
         FROM dbo.FN_CHECKIN_DemKhachHienTai(@MaCN)`);
     const row = result.recordset[0];
-    if (!row) return fail(req, res, 404, 'Không tìm thấy chi nhánh');
+    if (!row) return sendError(req, res, 'Không tìm thấy chi nhánh', 404);
 
     const soKhachHienTai = Number(row.SoKhachHienTai);
     const sucChuaToiDa = Number(row.SucChuaToiDa);
-    return sendSuccess(req, res, {
-      maCN: row.MaCN,
-      soKhachHienTai,
-      sucChuaToiDa,
-      tyLeLapDay: Number(row.TyLeLapDay),
-      canhBao: row.CanhBao ?? null,
-      quaTai: soKhachHienTai >= sucChuaToiDa,
-    }, 'Lấy số khách đang có mặt thành công');
+    return sendSuccess(
+      req,
+      res,
+      {
+        maCN: row.MaCN,
+        soKhachHienTai,
+        sucChuaToiDa,
+        tyLeLapDay: Number(row.TyLeLapDay),
+        canhBao: row.CanhBao ?? null,
+        quaTai: soKhachHienTai >= sucChuaToiDa,
+      },
+      'Lấy số khách đang có mặt thành công',
+    );
   } catch (err) {
     return next(err);
   }

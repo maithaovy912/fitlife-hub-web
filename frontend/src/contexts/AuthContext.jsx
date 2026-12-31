@@ -14,8 +14,8 @@ function normalizeSession(user, token) {
   return {
     ...user,
     chucVu,
-    maNV: isDirector ? null : user.maNV ?? user.MaNV,
-    maCN: isDirector ? null : user.maCN ?? user.MaCN ?? user.maCNMoi ?? user.MaCNMoi,
+    maNV: isDirector ? null : (user.maNV ?? user.MaNV),
+    maCN: isDirector ? null : (user.maCN ?? user.MaCN ?? user.maCNMoi ?? user.MaCNMoi),
   };
 }
 
@@ -33,18 +33,24 @@ export function AuthProvider({ children }) {
       return;
     }
     let active = true;
-    api.get('/auth/me').then(({ data }) => {
-      if (!active) return;
-      const session = normalizeSession(data.user, token);
-      localStorage.setItem('user', JSON.stringify(session));
-      setUser(session);
-    }).catch(() => {
-      // Axios đã xóa token khi nhận 401. Giữ phiên nếu chỉ mất kết nối.
-      if (active) setUnavailable(Boolean(localStorage.getItem('token')));
-    }).finally(() => {
-      if (active) setChecking(false);
-    });
-    return () => { active = false; };
+    api
+      .get('/auth/me')
+      .then(({ data }) => {
+        if (!active) return;
+        const session = normalizeSession(data.user, token);
+        localStorage.setItem('user', JSON.stringify(session));
+        setUser(session);
+      })
+      .catch(() => {
+        // Axios đã xóa token khi nhận 401. Giữ phiên nếu chỉ mất kết nối.
+        if (active) setUnavailable(Boolean(localStorage.getItem('token')));
+      })
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const login = (userData, token) => {
@@ -63,11 +69,20 @@ export function AuthProvider({ children }) {
 
   if (checking) return <Spin fullscreen tip="Đang kiểm tra phiên đăng nhập…" />;
   if (unavailable) {
-    return <Result status="warning" title="Chưa thể kiểm tra phiên đăng nhập"
-      extra={[
-        <Button type="primary" key="retry" onClick={() => window.location.reload()}>Thử lại</Button>,
-        <Button key="logout" onClick={logout}>Đăng xuất</Button>,
-      ]} />;
+    return (
+      <Result
+        status="warning"
+        title="Chưa thể kiểm tra phiên đăng nhập"
+        extra={[
+          <Button type="primary" key="retry" onClick={() => window.location.reload()}>
+            Thử lại
+          </Button>,
+          <Button key="logout" onClick={logout}>
+            Đăng xuất
+          </Button>,
+        ]}
+      />
+    );
   }
 
   return (

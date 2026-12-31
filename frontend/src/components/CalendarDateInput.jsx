@@ -10,7 +10,7 @@ export default function CalendarDateInput({ value, onChange, min, style, ...prop
       placeholder="dd/mm/yyyy"
       value={value ? dayjs(value) : null}
       minDate={min ? dayjs(min) : undefined}
-      onChange={date => onChange?.(date ? date.format('YYYY-MM-DD') : '')}
+      onChange={(date) => onChange?.(date ? date.format('YYYY-MM-DD') : '')}
     />
   );
 }

@@ -14,7 +14,8 @@ async function verifyToken(req, res, next) {
     return sendError(req, res, 'Chưa đăng nhập (thiếu token)', 401);
   }
 
-  const invalid = () => sendError(req, res, 'Phiên không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.', 401);
+  const invalid = () =>
+    sendError(req, res, 'Phiên không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.', 401);
   let claims;
   try {
     claims = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
@@ -24,9 +25,8 @@ async function verifyToken(req, res, next) {
   if (!claims.exp) return invalid();
 
   if (claims.chucVu === director.chucVu) {
-    if (!isDirectorUsername(claims.sub)
-      || claims.maNV !== null || claims.maCN !== null) return invalid();
-    // Chặn cả khi một router nghiệp vụ vô tình cấp quyền cho Quản lý cấp cao.
+    if (!isDirectorUsername(claims.sub) || claims.maNV !== null || claims.maCN !== null) return invalid();
+    // Giới hạn quyền Ban Giám đốc ngay cả khi route nghiệp vụ cho phép.
     const path = req.originalUrl.split('?')[0];
     if (req.method !== 'GET' || !/^\/api\/(auth\/me\/?|dashboard\/?|reports(?:\/.*)?)$/.test(path)) {
       return sendError(req, res, 'Ban Giám đốc chỉ được xem tổng quan và báo cáo.', 403);

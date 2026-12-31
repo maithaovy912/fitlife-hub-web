@@ -115,19 +115,15 @@ function parseTopN(rawTopN) {
 async function listReportBranches(req, res, next) {
   try {
     const { chucVu } = req.user || {};
-    const targetMaCN = chucVu === ROLE_BRANCH_MANAGER
-      ? String(req.user.maCN ?? req.user.MaCN ?? '').trim()
-      : null;
+    const targetMaCN =
+      chucVu === ROLE_BRANCH_MANAGER ? String(req.user.maCN ?? req.user.MaCN ?? '').trim() : null;
 
     if (chucVu === ROLE_BRANCH_MANAGER && !targetMaCN) {
       return sendError(req, res, 'Tài khoản quản lý chi nhánh chưa được gắn mã chi nhánh', 403);
     }
 
     const pool = await getPool();
-    const result = await pool
-      .request()
-      .input('MaCN', sql.VarChar(10), targetMaCN)
-      .query(`
+    const result = await pool.request().input('MaCN', sql.VarChar(10), targetMaCN).query(`
         SELECT MaCN, TenCN, TrangThai
         FROM dbo.CHI_NHANH
         WHERE (@MaCN IS NULL OR MaCN = @MaCN)
@@ -147,7 +143,9 @@ async function getBranchRevenue(req, res, next) {
       return sendError(req, res, branchCheck.error, branchCheck.status);
     }
 
-    const kyThongKe = String(req.query.kyThongKe || 'ngay').trim().toLowerCase();
+    const kyThongKe = String(req.query.kyThongKe || 'ngay')
+      .trim()
+      .toLowerCase();
     const periodExpr = PERIOD_SQL_MAP[kyThongKe];
     if (!periodExpr) {
       return sendError(req, res, 'kyThongKe phải thuộc một trong các giá trị: ngay, thang, quy, nam', 400);
@@ -163,8 +161,7 @@ async function getBranchRevenue(req, res, next) {
       .request()
       .input('MaCN', sql.VarChar(10), branchCheck.maCN)
       .input('tuNgay', sql.Date, range.tuNgay.dateObj)
-      .input('denNgay', sql.Date, range.denNgay.dateObj)
-      .query(`
+      .input('denNgay', sql.Date, range.denNgay.dateObj).query(`
         SELECT
             cn.MaCN,
             cn.TenCN,
@@ -207,12 +204,7 @@ async function getBranchRevenue(req, res, next) {
       DoanhThu: Number(row.DoanhThu),
     }));
 
-    return sendSuccess(
-      req,
-      res,
-      { theoKy, theoHinhThuc },
-      'Lấy báo cáo doanh thu chi nhánh thành công'
-    );
+    return sendSuccess(req, res, { theoKy, theoHinhThuc }, 'Lấy báo cáo doanh thu chi nhánh thành công');
   } catch (err) {
     return next(err);
   }
@@ -233,8 +225,7 @@ async function getSystemRevenue(req, res, next) {
     const result = await pool
       .request()
       .input('tuNgay', sql.Date, range.tuNgay.dateObj)
-      .input('denNgay', sql.Date, range.denNgay.dateObj)
-      .query(`
+      .input('denNgay', sql.Date, range.denNgay.dateObj).query(`
         WITH DoanhThuCN AS (
             SELECT
                 cn.MaCN,
@@ -304,10 +295,7 @@ async function getOccupancyReport(req, res, next) {
 
     const pool = await getPool();
 
-    const branchResult = await pool
-      .request()
-      .input('MaCN', sql.VarChar(10), branchCheck.maCN)
-      .query(`
+    const branchResult = await pool.request().input('MaCN', sql.VarChar(10), branchCheck.maCN).query(`
         SELECT MaCN, TenCN, SucChuaToiDa, GioMo, GioDong
         FROM dbo.CHI_NHANH
         WHERE MaCN = @MaCN
@@ -323,8 +311,7 @@ async function getOccupancyReport(req, res, next) {
       .input('tuNgay', sql.Date, range.tuNgay.dateObj)
       .input('denNgay', sql.Date, range.denNgay.dateObj)
       .input('gioTu', sql.Int, slot.gioTu)
-      .input('gioDen', sql.Int, slot.gioDen)
-      .query(`
+      .input('gioDen', sql.Int, slot.gioDen).query(`
         WITH ChiNhanhInfo AS (
             SELECT
                 MaCN,
@@ -452,10 +439,7 @@ async function getLiveOccupancy(req, res, next) {
     }
 
     const pool = await getPool();
-    const result = await pool
-      .request()
-      .input('MaCN', sql.VarChar(10), branchCheck.maCN)
-      .query(`
+    const result = await pool.request().input('MaCN', sql.VarChar(10), branchCheck.maCN).query(`
         SELECT f.MaCN, cn.TenCN, f.SucChuaToiDa,
                f.SoKhachHienTai AS KhachHienTai, f.TyLeLapDay AS TyLeHienTai
         FROM dbo.FN_CHECKIN_DemKhachHienTai(@MaCN) AS f
@@ -481,7 +465,7 @@ async function getLiveOccupancy(req, res, next) {
         KhachHienTai: khachHienTai,
         TyLeHienTai: tyLeHienTai,
       },
-      'Lấy số khách hiện tại đang có mặt thành công'
+      'Lấy số khách hiện tại đang có mặt thành công',
     );
   } catch (err) {
     return next(err);
@@ -511,8 +495,7 @@ async function getBestSellers(req, res, next) {
       .input('MaCN', sql.VarChar(10), branchCheck.maCN)
       .input('tuNgay', sql.Date, range.tuNgay.dateObj)
       .input('denNgay', sql.Date, range.denNgay.dateObj)
-      .input('topN', sql.Int, topNCheck.value)
-      .query(`
+      .input('topN', sql.Int, topNCheck.value).query(`
         CREATE TABLE #HD_Loc (
             MaHD        VARCHAR(15) COLLATE DATABASE_DEFAULT NOT NULL PRIMARY KEY CLUSTERED,
             TyLeGiamGia DECIMAL(5,4) NOT NULL
@@ -588,12 +571,7 @@ async function getBestSellers(req, res, next) {
       DoanhThuSauGiam: Number(row.DoanhThuSauGiam),
     }));
 
-    return sendSuccess(
-      req,
-      res,
-      { sanPham, goi },
-      'Lấy báo cáo sản phẩm và gói dịch vụ bán chạy thành công'
-    );
+    return sendSuccess(req, res, { sanPham, goi }, 'Lấy báo cáo sản phẩm và gói dịch vụ bán chạy thành công');
   } catch (err) {
     return next(err);
   }
@@ -607,10 +585,7 @@ async function getLowStock(req, res, next) {
     }
 
     const pool = await getPool();
-    const result = await pool
-      .request()
-      .input('MaCN', sql.VarChar(10), branchCheck.maCN)
-      .query(`
+    const result = await pool.request().input('MaCN', sql.VarChar(10), branchCheck.maCN).query(`
         SELECT
             tk.MaCN,
             cn.TenCN,
@@ -672,8 +647,7 @@ async function getTrainerPerformance(req, res, next) {
       .input('MaCN', sql.VarChar(10), branchCheck.maCN)
       .input('MaHLV', sql.VarChar(10), targetMaHLV)
       .input('tuNgay', sql.Date, range.tuNgay.dateObj)
-      .input('denNgay', sql.Date, range.denNgay.dateObj)
-      .query(`
+      .input('denNgay', sql.Date, range.denNgay.dateObj).query(`
         SELECT
             lh.MaHLV,
             nv.HoTen,
@@ -700,9 +674,7 @@ async function getTrainerPerformance(req, res, next) {
       SoBuoiHoanThanh: Number(row.SoBuoiHoanThanh),
       SoLuotDanhGia: Number(row.SoLuotDanhGia),
       DiemDanhGiaTB:
-        row.DiemDanhGiaTB === null || row.DiemDanhGiaTB === undefined
-          ? null
-          : Number(row.DiemDanhGiaTB),
+        row.DiemDanhGiaTB === null || row.DiemDanhGiaTB === undefined ? null : Number(row.DiemDanhGiaTB),
     }));
 
     return sendSuccess(req, res, rows, 'Lấy báo cáo hiệu suất huấn luyện viên thành công');

@@ -1,22 +1,5 @@
-/*
-   FitLife Hub - Đối soát Báo cáo Mật độ Check-in & Lấp đầy RPT-02 (F32)
-   Mục đích:
-     1. Đối chiếu 1 chi nhánh, 1 ngày: phân biệt rõ 2 số đo theo từng khung giờ
-        nằm trong GioMo..GioDong:
-        - SoLuotVao: đếm CHECK_IN theo DATEPART(HOUR, ThoiGianVao) trong ngày.
-        - KhachCoMat: đếm DISTINCT MaHV có mặt trong [TuGio, DenGio) với điều kiện
-          ThoiGianVao >= DauNgay AND ThoiGianVao < DenGio
-          AND (ThoiGianRa IS NULL OR ThoiGianRa > TuGio).
-        - TyLeLapDay = KhachCoMat * 100.0 / SucChuaToiDa.
-     2. Kiểm chứng tổng SoLuotVao các khung giờ = tổng lượt check-in trong ngày
-        của chi nhánh (khi không lọc khungGio).
-     3. Kiểm chứng ca biên (mô phỏng độc lập không ghi bảng thật):
-        - Khách vào 16:50, ra 18:10 -> có mặt ở 16h, 17h, 18h nhưng chỉ 1 lượt vào ở 16h.
-        - Khách vào ngày hôm trước có ThoiGianRa IS NULL -> KHÔNG bị tính tràn sang ngày hôm sau.
-*/
-
--- USE FitLifeHub;
--- GO
+-- Mật độ theo giờ (F32). Lượt vào tính theo giờ quét, khách có mặt tính theo khoảng thời gian giao nhau.
+-- Chọn database đã nạp dữ liệu và chỉnh tham số theo bộ lọc của API.
 
 DECLARE @MaCN VARCHAR(10) = 'CN01';
 DECLARE @Ngay DATE        = '2026-12-10';

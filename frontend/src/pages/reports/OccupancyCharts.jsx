@@ -1,11 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Card, Empty, Progress, Segmented, Space, Tag, Tooltip, Typography } from 'antd';
-import {
-  BarChartOutlined,
-  ClockCircleOutlined,
-  FireOutlined,
-  TeamOutlined,
-} from '@ant-design/icons';
+import { BarChartOutlined, ClockCircleOutlined, FireOutlined, TeamOutlined } from '@ant-design/icons';
 
 const { Text } = Typography;
 
@@ -103,13 +98,7 @@ export function OccupancyHourlyChart({ data = [], loading = false }) {
                   stroke={t.ratio === 0 ? '#d9d9d9' : '#f0f0f0'}
                   strokeDasharray={t.ratio === 0 ? undefined : '4 4'}
                 />
-                <text
-                  x={pad.left - 8}
-                  y={t.y + 4}
-                  textAnchor="end"
-                  fontSize="12"
-                  fill="#8c8c8c"
-                >
+                <text x={pad.left - 8} y={t.y + 4} textAnchor="end" fontSize="12" fill="#8c8c8c">
                   {mode === 'rate' ? `${Math.round(t.value)}%` : Math.round(t.value)}
                 </text>
               </g>
@@ -147,11 +136,19 @@ export function OccupancyHourlyChart({ data = [], loading = false }) {
               const tooltipContent = (
                 <div style={{ fontSize: 13 }}>
                   <div style={{ fontWeight: 600, marginBottom: 4 }}>Khung {item.KhungGio}</div>
-                  <div>Tổng lượt vào: <strong>{item.totalEntries}</strong> ({item.avgEntries.toFixed(2)} lượt/ngày)</div>
-                  <div>Khách có mặt TB: <strong>{item.avgPresent.toFixed(2)}</strong> / {item.capacity}</div>
-                  <div>Khách có mặt cao nhất: <strong>{item.maxPresent}</strong> / {item.capacity}</div>
+                  <div>
+                    Tổng lượt vào: <strong>{item.totalEntries}</strong> ({item.avgEntries.toFixed(2)}{' '}
+                    lượt/ngày)
+                  </div>
+                  <div>
+                    Khách có mặt TB: <strong>{item.avgPresent.toFixed(2)}</strong> / {item.capacity}
+                  </div>
+                  <div>
+                    Khách có mặt cao nhất: <strong>{item.maxPresent}</strong> / {item.capacity}
+                  </div>
                   <div style={{ marginTop: 2, color: isOverload ? '#ff7875' : '#91caff' }}>
-                    Lấp đầy TB: <strong>{item.avgRate.toFixed(2)}%</strong> · Cao nhất: <strong>{item.maxRate.toFixed(2)}%</strong>
+                    Lấp đầy TB: <strong>{item.avgRate.toFixed(2)}%</strong> · Cao nhất:{' '}
+                    <strong>{item.maxRate.toFixed(2)}%</strong>
                   </div>
                 </div>
               );
@@ -262,34 +259,98 @@ export function OccupancyHourlyChart({ data = [], loading = false }) {
             })}
           </svg>
 
-          <div style={{ marginTop: 6, display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13, color: '#595959' }}>
+          <div
+            style={{
+              marginTop: 6,
+              display: 'flex',
+              gap: 16,
+              flexWrap: 'wrap',
+              fontSize: 13,
+              color: '#595959',
+            }}
+          >
             {mode === 'rate' ? (
               <>
                 <span>
-                  <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#1677ff', marginRight: 6 }} />
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: 10,
+                      height: 10,
+                      borderRadius: 2,
+                      background: '#1677ff',
+                      marginRight: 6,
+                    }}
+                  />
                   Tỷ lệ lấp đầy TB
                 </span>
                 <span>
-                  <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#bae0ff', border: '1px solid #69b1ff', marginRight: 6 }} />
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: 10,
+                      height: 10,
+                      borderRadius: 2,
+                      background: '#bae0ff',
+                      border: '1px solid #69b1ff',
+                      marginRight: 6,
+                    }}
+                  />
                   Tỷ lệ lấp đầy cao nhất
                 </span>
                 <span>
-                  <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#ff4d4f', marginRight: 6 }} />
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: 10,
+                      height: 10,
+                      borderRadius: 2,
+                      background: '#ff4d4f',
+                      marginRight: 6,
+                    }}
+                  />
                   Cảnh báo từ 90%
                 </span>
               </>
             ) : (
               <>
                 <span>
-                  <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#13c2c2', marginRight: 6 }} />
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: 10,
+                      height: 10,
+                      borderRadius: 2,
+                      background: '#13c2c2',
+                      marginRight: 6,
+                    }}
+                  />
                   Lượt vào TB/ngày
                 </span>
                 <span>
-                  <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#1677ff', marginRight: 6 }} />
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: 10,
+                      height: 10,
+                      borderRadius: 2,
+                      background: '#1677ff',
+                      marginRight: 6,
+                    }}
+                  />
                   Khách có mặt TB
                 </span>
                 <span>
-                  <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: '50%', background: '#fa8c16', marginRight: 6 }} />
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: 10,
+                      height: 10,
+                      borderRadius: '50%',
+                      background: '#fa8c16',
+                      marginRight: 6,
+                    }}
+                  />
                   Khách có mặt cao nhất
                 </span>
               </>
@@ -350,13 +411,17 @@ export function OccupancyPeakBreakdownChart({ data = [], loading = false }) {
       ) : (
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           <div>
-            <Text strong style={{ fontSize: 13 }}>Phân bổ lượt vào theo buổi</Text>
+            <Text strong style={{ fontSize: 13 }}>
+              Phân bổ lượt vào theo buổi
+            </Text>
             <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
               {buckets.map((b) => (
                 <div key={b.key}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
                     <Text>{b.label}</Text>
-                    <Text strong>{b.entries.toLocaleString('vi-VN')} lượt ({b.sharePct}%)</Text>
+                    <Text strong>
+                      {b.entries.toLocaleString('vi-VN')} lượt ({b.sharePct}%)
+                    </Text>
                   </div>
                   <Progress percent={b.sharePct} size="small" showInfo={false} strokeColor="#1677ff" />
                 </div>

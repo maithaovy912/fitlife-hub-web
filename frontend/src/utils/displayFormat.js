@@ -10,7 +10,7 @@ export function formatVnd(value) {
   return amount === '—' ? amount : `${amount} ₫`;
 }
 
-// SQL timestamps here represent local wall-clock time. Keep the supplied calendar day.
+// Giữ ngày theo giờ SQL Server, tránh đổi ngày theo múi giờ trình duyệt.
 export function formatDate(value) {
   const match = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(value ?? '');
   return match ? `${match[3]}/${match[2]}/${match[1]}` : '—';

@@ -1,10 +1,5 @@
-/*
- * RPT-03 · Script đối soát SQL trực tiếp cho F33 (Bán chạy), F34 (Tồn kho thấp), F35 (Hiệu suất HLV)
- * Chạy trên SQL Server (FitLifeHub hoặc FitLifeHub_Mock) để so khớp 1-1 với API:
- *   1. GET /api/reports/best-sellers?MaCN=CN01&tuNgay=2026-11-01&denNgay=2026-12-03&topN=10
- *   2. GET /api/reports/low-stock?MaCN=CN01
- *   3. GET /api/reports/trainer-performance?MaCN=CN01&tuNgay=2026-01-01&denNgay=2026-12-14
- */
+-- Sản phẩm bán chạy, tồn kho thấp và hiệu suất HLV (F33–F35).
+-- Chọn database đã nạp dữ liệu và chỉnh tham số theo bộ lọc của API.
 
 DECLARE @MaCN    VARCHAR(10) = 'CN01';
 DECLARE @tuNgay  DATE        = '2026-11-01';

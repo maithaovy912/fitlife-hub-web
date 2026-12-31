@@ -9,7 +9,7 @@ const { getPool } = require('../src/config/db');
 
 const password = process.env.AUTH_TEST_PASSWORD;
 
-test('AUTH-01 trên SQL Server', { skip: !password && 'Thiếu AUTH_TEST_PASSWORD' }, async t => {
+test('AUTH-01 trên SQL Server', { skip: !password && 'Thiếu AUTH_TEST_PASSWORD' }, async (t) => {
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
@@ -33,9 +33,12 @@ test('AUTH-01 trên SQL Server', { skip: !password && 'Thiếu AUTH_TEST_PASSWOR
   }
   const login = (tenDangNhap, matKhau, status = 200) =>
     call('/auth/login', status, null, { tenDangNhap, matKhau });
-  const lastLogin = async () => (await pool.request().query(
-    "SELECT LanDangNhapCuoi AS lastLogin FROM dbo.TAI_KHOAN WHERE MaNV = 'NV0001'"
-  )).recordset[0].lastLogin;
+  const lastLogin = async () =>
+    (
+      await pool
+        .request()
+        .query("SELECT LanDangNhapCuoi AS lastLogin FROM dbo.TAI_KHOAN WHERE MaNV = 'NV0001'")
+    ).recordset[0].lastLogin;
 
   const health = await call('/health', 200);
   assert.equal(health.dbName, process.env.DB_NAME || 'FitLifeHub');
@@ -65,24 +68,34 @@ test('AUTH-01 trên SQL Server', { skip: !password && 'Thiếu AUTH_TEST_PASSWOR
       tokens[role] = token;
       const claims = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
       assert.equal(claims.exp - claims.iat, 8 * 3600);
-      const expected = { maNV, maCN, chucVu: role, laHLV: role === 'HLV', laQuanLy: role === 'Quản lý chi nhánh' };
+      const expected = {
+        maNV,
+        maCN,
+        chucVu: role,
+        laHLV: role === 'HLV',
+        laQuanLy: role === 'Quản lý chi nhánh',
+      };
       for (const [key, value] of Object.entries(expected)) assert.equal(claims[key], value);
       assert.ok(user.hoTen);
       assert.deepEqual(user, { ...expected, hoTen: user.hoTen });
       assert.deepEqual((await call('/auth/me', 200, token)).user, user);
       if (maNV === 'NV0001') {
-        const { recordset } = await pool.request().query(
-          "SELECT DATEDIFF(second,LanDangNhapCuoi,GETDATE()) AS elapsed FROM dbo.TAI_KHOAN WHERE MaNV='NV0001'"
-        );
+        const { recordset } = await pool
+          .request()
+          .query(
+            "SELECT DATEDIFF(second,LanDangNhapCuoi,GETDATE()) AS elapsed FROM dbo.TAI_KHOAN WHERE MaNV='NV0001'",
+          );
         assert.ok(Math.abs(recordset[0].elapsed) < 10);
       }
     });
   }
 
   const bgd = tokens['Quản lý cấp cao'];
-  await t.test('BGD_USERNAME có khoảng trắng khi đăng nhập và xác minh phiên', { skip: !bgd }, async t => {
+  await t.test('BGD_USERNAME có khoảng trắng khi đăng nhập và xác minh phiên', { skip: !bgd }, async (t) => {
     const original = process.env.BGD_USERNAME;
-    t.after(() => { process.env.BGD_USERNAME = original; });
+    t.after(() => {
+      process.env.BGD_USERNAME = original;
+    });
     process.env.BGD_USERNAME = '  ' + original.trim() + '  ';
     const { token, user } = await login(original.trim(), process.env.AUTH_TEST_BGD_PASSWORD);
     assert.equal(user.chucVu, 'Quản lý cấp cao');
@@ -91,7 +104,7 @@ test('AUTH-01 trên SQL Server', { skip: !password && 'Thiếu AUTH_TEST_PASSWOR
   await t.test('Router hội viên', async () => {
     await call('/members/search?q=HV_TESTPT', 401);
     const result = await call('/members/search?q=HV_TESTPT', 200, tokens['Lễ tân']);
-    assert.ok(result.items.some(h => h.maHV === 'HV_TESTPT'));
+    assert.ok(result.items.some((h) => h.maHV === 'HV_TESTPT'));
     await call('/members', 403, tokens.HLV, {});
     if (bgd) await call('/members/HV_TESTPT', 403, bgd);
   });

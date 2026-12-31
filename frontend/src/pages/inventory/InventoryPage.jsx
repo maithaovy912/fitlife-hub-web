@@ -38,12 +38,7 @@ import { ROLE } from '../../constants/roles';
 
 const { Title, Text } = Typography;
 
-const PRODUCT_TYPES = [
-  'Thực phẩm bổ sung',
-  'Bình nước',
-  'Thảm yoga',
-  'Phụ kiện khác',
-];
+const PRODUCT_TYPES = ['Thực phẩm bổ sung', 'Bình nước', 'Thảm yoga', 'Phụ kiện khác'];
 
 const STOCK_STATUSES = ['Đang bán', 'Ngừng bán'];
 
@@ -82,6 +77,11 @@ export default function InventoryPage() {
   const [stockLoading, setStockLoading] = useState(false);
   const [stockError, setStockError] = useState('');
 
+  function applyStockFilters() {
+    setStockPage(1);
+    setAppliedStockFilters({ ...stockFilters });
+  }
+
   const [editStockTarget, setEditStockTarget] = useState(null);
   const [stockSaving, setStockSaving] = useState(false);
   const [stockModalErr, setStockModalErr] = useState(null);
@@ -106,30 +106,33 @@ export default function InventoryPage() {
   const [initOnCreate, setInitOnCreate] = useState(true);
   const [productForm] = Form.useForm();
 
-  const fetchStock = useCallback(async (pageOverride, sizeOverride) => {
-    setStockLoading(true);
-    setStockError('');
-    try {
-      const page = pageOverride ?? stockPage;
-      const size = sizeOverride ?? stockSize;
-      const params = { page, size };
-      if (user?.maCN) params.maCN = user.maCN;
-      if (appliedStockFilters.q.trim()) params.q = appliedStockFilters.q.trim();
-      if (appliedStockFilters.loaiSP) params.loaiSP = appliedStockFilters.loaiSP;
-      if (appliedStockFilters.trangThai) params.trangThai = appliedStockFilters.trangThai;
-      if (appliedStockFilters.lowStockOnly) params.lowStockOnly = 'true';
+  const fetchStock = useCallback(
+    async (pageOverride, sizeOverride) => {
+      setStockLoading(true);
+      setStockError('');
+      try {
+        const page = pageOverride ?? stockPage;
+        const size = sizeOverride ?? stockSize;
+        const params = { page, size };
+        if (user?.maCN) params.maCN = user.maCN;
+        if (appliedStockFilters.q.trim()) params.q = appliedStockFilters.q.trim();
+        if (appliedStockFilters.loaiSP) params.loaiSP = appliedStockFilters.loaiSP;
+        if (appliedStockFilters.trangThai) params.trangThai = appliedStockFilters.trangThai;
+        if (appliedStockFilters.lowStockOnly) params.lowStockOnly = 'true';
 
-      const res = await api.get('/inventory/stock', { params });
-      setStockItems(res.data?.items || []);
-      setStockTotal(res.data?.total || 0);
-      if (res.data?.summary) setStockSummary(res.data.summary);
-      if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
-    } catch (err) {
-      setStockError(err?.message || 'Không thể tải dữ liệu tồn kho chi nhánh');
-    } finally {
-      setStockLoading(false);
-    }
-  }, [appliedStockFilters, stockPage, stockSize, user?.maCN]);
+        const res = await api.get('/inventory/stock', { params });
+        setStockItems(res.data?.items || []);
+        setStockTotal(res.data?.total || 0);
+        if (res.data?.summary) setStockSummary(res.data.summary);
+        if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
+      } catch (err) {
+        setStockError(err?.message || 'Không thể tải dữ liệu tồn kho chi nhánh');
+      } finally {
+        setStockLoading(false);
+      }
+    },
+    [appliedStockFilters, stockPage, stockSize, user?.maCN],
+  );
 
   const fetchProducts = useCallback(async () => {
     setProductsLoading(true);
@@ -183,7 +186,8 @@ export default function InventoryPage() {
 
     const patchPayload = {};
     if (values.soLuongTon !== editStockTarget.soLuongTon) patchPayload.soLuongTon = values.soLuongTon;
-    if (values.soLuongToiThieu !== editStockTarget.soLuongToiThieu) patchPayload.soLuongToiThieu = values.soLuongToiThieu;
+    if (values.soLuongToiThieu !== editStockTarget.soLuongToiThieu)
+      patchPayload.soLuongToiThieu = values.soLuongToiThieu;
     if (values.soLuongToiDa !== editStockTarget.soLuongToiDa) patchPayload.soLuongToiDa = values.soLuongToiDa;
     if (values.trangThai !== editStockTarget.trangThai) patchPayload.trangThai = values.trangThai;
 
@@ -199,10 +203,12 @@ export default function InventoryPage() {
     try {
       const res = await api.patch(
         `/inventory/stock/${encodeURIComponent(editStockTarget.maCN)}/${encodeURIComponent(editStockTarget.maSP)}`,
-        patchPayload
+        patchPayload,
       );
       if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
-      message.success(`Đã cập nhật tồn kho ${editStockTarget.maSP} (${res.data?.soLuongTon ?? editStockTarget.soLuongTon})`);
+      message.success(
+        `Đã cập nhật tồn kho ${editStockTarget.maSP} (${res.data?.soLuongTon ?? editStockTarget.soLuongTon})`,
+      );
       setEditStockTarget(null);
       await fetchStock();
     } catch (err) {
@@ -290,10 +296,10 @@ export default function InventoryPage() {
     if (productSaving) return;
     const cleanName = values.tenSP.trim();
     if (
-      editingProduct
-      && cleanName === editingProduct.tenSP
-      && values.loaiSP === editingProduct.loaiSP
-      && values.giaBan === editingProduct.giaBan
+      editingProduct &&
+      cleanName === editingProduct.tenSP &&
+      values.loaiSP === editingProduct.loaiSP &&
+      values.giaBan === editingProduct.giaBan
     ) {
       message.info('Không có thay đổi nào để lưu');
       setProductModalOpen(false);
@@ -332,7 +338,9 @@ export default function InventoryPage() {
             });
             message.success(`Đã tạo sản phẩm ${newMaSP} và khởi tạo tồn kho tại ${user.maCN}`);
           } catch (stockErr) {
-            message.warning(`Đã tạo sản phẩm ${newMaSP}, nhưng chưa khởi tạo tồn kho: ${stockErr?.message || 'Lỗi tồn kho'}`);
+            message.warning(
+              `Đã tạo sản phẩm ${newMaSP}, nhưng chưa khởi tạo tồn kho: ${stockErr?.message || 'Lỗi tồn kho'}`,
+            );
           }
         } else {
           message.success(`Đã tạo sản phẩm ${newMaSP}`);
@@ -366,7 +374,9 @@ export default function InventoryPage() {
         <div>
           <Text strong>{v}</Text>
           <div>
-            <Text type="secondary" style={{ fontSize: 13 }}>{r.loaiSP}</Text>
+            <Text type="secondary" style={{ fontSize: 13 }}>
+              {r.loaiSP}
+            </Text>
           </div>
         </div>
       ),
@@ -389,15 +399,27 @@ export default function InventoryPage() {
         if (r.trangThai === 'Đang bán' && v === 0) {
           return (
             <Space size={4}>
-              <Text strong type="danger">{v}</Text>
+              <Text strong type="danger">
+                {v}
+              </Text>
               <Tag color="error">Hết hàng</Tag>
             </Space>
           );
         }
         if (r.sapHetHang) {
           return (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', color: LOW_STOCK_COLOR }}>
-              <Text strong style={{ color: 'inherit' }}>{v}</Text>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                whiteSpace: 'nowrap',
+                color: LOW_STOCK_COLOR,
+              }}
+            >
+              <Text strong style={{ color: 'inherit' }}>
+                {v}
+              </Text>
               <Tooltip title="Tồn thấp" trigger={['hover', 'focus']}>
                 <ExclamationCircleFilled aria-label="Tồn thấp" tabIndex={0} style={{ fontSize: 16 }} />
               </Tooltip>
@@ -484,16 +506,22 @@ export default function InventoryPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ display: 'flex' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 12,
+        }}
+      >
         <div>
           <Space align="center" wrap>
-            <Title className="page-title" level={1} style={{ margin: 0 }}>Sản phẩm & Kho</Title>
+            <Title className="page-title" level={1} style={{ margin: 0 }}>
+              Sản phẩm & Kho
+            </Title>
             {user?.maCN && <Tag color="blue">Chi nhánh {user.maCN}</Tag>}
-            {lastLatencyMs !== null && (
-              <Tag icon={<ThunderboltOutlined />}>
-                Phản hồi {lastLatencyMs} ms
-              </Tag>
-            )}
+            {lastLatencyMs !== null && <Tag icon={<ThunderboltOutlined />}>Phản hồi {lastLatencyMs} ms</Tag>}
           </Space>
           <div style={{ marginTop: 4 }}>
             <Text type="secondary">
@@ -527,7 +555,12 @@ export default function InventoryPage() {
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
-            <Statistic title="Đang bán" value={stockSummary.dangBan} valueStyle={{ color: '#389e0d' }} prefix={<ShopOutlined />} />
+            <Statistic
+              title="Đang bán"
+              value={stockSummary.dangBan}
+              valueStyle={{ color: '#389e0d' }}
+              prefix={<ShopOutlined />}
+            />
           </Card>
         </Col>
         <Col xs={12} sm={6}>
@@ -568,10 +601,7 @@ export default function InventoryPage() {
                         placeholder="Mã SP hoặc tên sản phẩm"
                         value={stockFilters.q}
                         onChange={(e) => setStockFilters((p) => ({ ...p, q: e.target.value }))}
-                        onPressEnter={() => {
-                          setStockPage(1);
-                          setAppliedStockFilters({ ...stockFilters });
-                        }}
+                        onPressEnter={applyStockFilters}
                         style={{ width: 220 }}
                       />
                       <Select
@@ -602,14 +632,7 @@ export default function InventoryPage() {
                         />
                         <Text>Chỉ xem tồn thấp</Text>
                       </Space>
-                      <Button
-                        type="primary"
-                        icon={<SearchOutlined />}
-                        onClick={() => {
-                          setStockPage(1);
-                          setAppliedStockFilters({ ...stockFilters });
-                        }}
-                      >
+                      <Button type="primary" icon={<SearchOutlined />} onClick={applyStockFilters}>
                         Lọc
                       </Button>
                     </Space>
@@ -628,13 +651,15 @@ export default function InventoryPage() {
                     dataSource={stockItems}
                     loading={stockLoading}
                     scroll={{ x: 980 }}
-                    locale={{ emptyText: <Empty description="Không có mặt hàng phù hợp trong kho chi nhánh" /> }}
+                    locale={{
+                      emptyText: <Empty description="Không có mặt hàng phù hợp trong kho chi nhánh" />,
+                    }}
                     pagination={{
                       current: stockPage,
                       pageSize: stockSize,
                       total: stockTotal,
                       showSizeChanger: true,
-            locale: { items_per_page: '/ trang' },
+                      locale: { items_per_page: '/ trang' },
                       pageSizeOptions: [10, 15, 30, 50],
                       showTotal: (cnt) => `${cnt} mặt hàng`,
                       onChange: (nextPage, nextSize) => {
@@ -708,7 +733,9 @@ export default function InventoryPage() {
 
       <Modal
         open={Boolean(editStockTarget)}
-        title={editStockTarget ? `Điều chỉnh tồn kho · ${editStockTarget.maSP} — ${editStockTarget.tenSP}` : ''}
+        title={
+          editStockTarget ? `Điều chỉnh tồn kho · ${editStockTarget.maSP} — ${editStockTarget.tenSP}` : ''
+        }
         onCancel={() => !stockSaving && setEditStockTarget(null)}
         closable={!stockSaving}
         maskClosable={!stockSaving}
@@ -723,11 +750,13 @@ export default function InventoryPage() {
             type="error"
             showIcon
             message={stockModalErr.message}
-            action={stockModalErr.code === 'VERSION_CONFLICT' && (
-              <Button size="small" onClick={handleReloadAfterStockConflict}>
-                Bỏ sửa và tải lại
-              </Button>
-            )}
+            action={
+              stockModalErr.code === 'VERSION_CONFLICT' && (
+                <Button size="small" onClick={handleReloadAfterStockConflict}>
+                  Bỏ sửa và tải lại
+                </Button>
+              )
+            }
             style={{ marginBottom: 12 }}
           />
         )}
@@ -841,7 +870,9 @@ export default function InventoryPage() {
 
       <Modal
         open={productModalOpen}
-        title={editingProduct ? `Cập nhật sản phẩm · ${editingProduct.maSP}` : 'Thêm sản phẩm mới vào danh mục'}
+        title={
+          editingProduct ? `Cập nhật sản phẩm · ${editingProduct.maSP}` : 'Thêm sản phẩm mới vào danh mục'
+        }
         onCancel={() => !productSaving && setProductModalOpen(false)}
         closable={!productSaving}
         maskClosable={!productSaving}
@@ -856,11 +887,13 @@ export default function InventoryPage() {
             type="error"
             showIcon
             message={productModalErr.message}
-            action={productModalErr.code === 'VERSION_CONFLICT' && (
-              <Button size="small" onClick={handleReloadAfterProductConflict}>
-                Bỏ sửa và tải lại
-              </Button>
-            )}
+            action={
+              productModalErr.code === 'VERSION_CONFLICT' && (
+                <Button size="small" onClick={handleReloadAfterProductConflict}>
+                  Bỏ sửa và tải lại
+                </Button>
+              )
+            }
             style={{ marginBottom: 12 }}
           />
         )}
@@ -875,7 +908,11 @@ export default function InventoryPage() {
           >
             <Input maxLength={100} placeholder="Ví dụ: Whey Isolate Test 12345" />
           </Form.Item>
-          <Form.Item label="Loại sản phẩm" name="loaiSP" rules={[{ required: true, message: 'Chọn loại sản phẩm' }]}>
+          <Form.Item
+            label="Loại sản phẩm"
+            name="loaiSP"
+            rules={[{ required: true, message: 'Chọn loại sản phẩm' }]}
+          >
             <Select options={PRODUCT_TYPES.map((t) => ({ value: t, label: t }))} />
           </Form.Item>
           <Form.Item
@@ -902,17 +939,29 @@ export default function InventoryPage() {
               {initOnCreate && (
                 <Row gutter={12}>
                   <Col span={8}>
-                    <Form.Item label="Tồn ban đầu" name="soLuongTon" rules={[{ type: 'integer', required: true, min: 0 }]}>
+                    <Form.Item
+                      label="Tồn ban đầu"
+                      name="soLuongTon"
+                      rules={[{ type: 'integer', required: true, min: 0 }]}
+                    >
                       <InputNumber min={0} style={{ width: '100%' }} />
                     </Form.Item>
                   </Col>
                   <Col span={8}>
-                    <Form.Item label="Tối thiểu" name="soLuongToiThieu" rules={[{ type: 'integer', required: true, min: 0 }]}>
+                    <Form.Item
+                      label="Tối thiểu"
+                      name="soLuongToiThieu"
+                      rules={[{ type: 'integer', required: true, min: 0 }]}
+                    >
                       <InputNumber min={0} style={{ width: '100%' }} />
                     </Form.Item>
                   </Col>
                   <Col span={8}>
-                    <Form.Item label="Tối đa" name="soLuongToiDa" rules={[{ type: 'integer', required: true, min: 1 }]}>
+                    <Form.Item
+                      label="Tối đa"
+                      name="soLuongToiDa"
+                      rules={[{ type: 'integer', required: true, min: 1 }]}
+                    >
                       <InputNumber min={1} style={{ width: '100%' }} />
                     </Form.Item>
                   </Col>

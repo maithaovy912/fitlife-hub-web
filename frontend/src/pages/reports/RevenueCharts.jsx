@@ -21,8 +21,7 @@ export function RevenueTrendChart({ data = [], loading = false }) {
     return data.map((row, idx) => {
       const value = Number(row.DoanhThu || 0);
       const prev = idx > 0 ? Number(data[idx - 1].DoanhThu || 0) : null;
-      const pctChange =
-        prev !== null && prev > 0 ? ((value - prev) / prev) * 100 : null;
+      const pctChange = prev !== null && prev > 0 ? ((value - prev) / prev) * 100 : null;
       return {
         ...row,
         value,
@@ -41,14 +40,18 @@ export function RevenueTrendChart({ data = [], loading = false }) {
     const avgVal = total / enriched.length;
     const first = enriched[0].value;
     const last = enriched[enriched.length - 1].value;
-    const overallPct =
-      enriched.length >= 2 && first > 0 ? ((last - first) / first) * 100 : null;
+    const overallPct = enriched.length >= 2 && first > 0 ? ((last - first) / first) * 100 : null;
     return { maxVal, avgVal, overallPct };
   }, [enriched]);
 
   const width = 760;
   const height = 270;
-  const pad = { top: 22, right: 36, bottom: 38, left: Math.max(68, formatVnd(stats.maxVal * 1.15).length * 7 + 12) };
+  const pad = {
+    top: 22,
+    right: 36,
+    bottom: 38,
+    left: Math.max(68, formatVnd(stats.maxVal * 1.15).length * 7 + 12),
+  };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -64,10 +67,7 @@ export function RevenueTrendChart({ data = [], loading = false }) {
   const barW = Math.min(34, Math.max(8, slotW * 0.56));
 
   const points = enriched.map((d, idx) => {
-    const x =
-      count === 1
-        ? pad.left + plotW / 2
-        : pad.left + slotW * idx + slotW / 2;
+    const x = count === 1 ? pad.left + plotW / 2 : pad.left + slotW * idx + slotW / 2;
     const y = pad.top + plotH - (d.value / yMax) * plotH;
     return { ...d, x, y, idx };
   });
@@ -139,13 +139,7 @@ export function RevenueTrendChart({ data = [], loading = false }) {
                   stroke={t.ratio === 0 ? '#d9d9d9' : '#f0f0f0'}
                   strokeDasharray={t.ratio === 0 ? undefined : '4 4'}
                 />
-                <text
-                  x={pad.left - 8}
-                  y={t.y + 4}
-                  textAnchor="end"
-                  fontSize="12"
-                  fill="#8c8c8c"
-                >
+                <text x={pad.left - 8} y={t.y + 4} textAnchor="end" fontSize="12" fill="#8c8c8c">
                   {formatVnd(t.value)}
                 </text>
               </g>
@@ -198,8 +192,12 @@ export function RevenueTrendChart({ data = [], loading = false }) {
               const tooltipContent = (
                 <div style={{ fontSize: 13 }}>
                   <div style={{ fontWeight: 600, marginBottom: 4 }}>Kỳ: {formatDate(p.KyBatDau)}</div>
-                  <div>Doanh thu: <strong>{formatVnd(p.value)}</strong></div>
-                  <div>Số hóa đơn: <strong>{p.invoices}</strong></div>
+                  <div>
+                    Doanh thu: <strong>{formatVnd(p.value)}</strong>
+                  </div>
+                  <div>
+                    Số hóa đơn: <strong>{p.invoices}</strong>
+                  </div>
                   {p.pctChange !== null && (
                     <div style={{ color: isUp ? '#95de64' : '#ff7875', marginTop: 2 }}>
                       So với kỳ trước: {isUp ? '▲ +' : '▼ '}
@@ -235,8 +233,8 @@ export function RevenueTrendChart({ data = [], loading = false }) {
                           isHovered
                             ? '#0958d9'
                             : p.pctChange !== null && p.pctChange < 0
-                            ? '#ff7875'
-                            : '#1677ff'
+                              ? '#ff7875'
+                              : '#1677ff'
                         }
                       />
                     ) : (
@@ -285,17 +283,52 @@ export function RevenueTrendChart({ data = [], loading = false }) {
               );
             })}
           </svg>
-          <div style={{ marginTop: 4, display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13, color: '#595959' }}>
+          <div
+            style={{
+              marginTop: 4,
+              display: 'flex',
+              gap: 16,
+              flexWrap: 'wrap',
+              fontSize: 13,
+              color: '#595959',
+            }}
+          >
             <span>
-              <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: '50%', background: '#1677ff', marginRight: 6 }} />
+              <span
+                style={{
+                  display: 'inline-block',
+                  width: 10,
+                  height: 10,
+                  borderRadius: '50%',
+                  background: '#1677ff',
+                  marginRight: 6,
+                }}
+              />
               Tăng / ổn định so với kỳ trước
             </span>
             <span>
-              <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: '50%', background: '#ff4d4f', marginRight: 6 }} />
+              <span
+                style={{
+                  display: 'inline-block',
+                  width: 10,
+                  height: 10,
+                  borderRadius: '50%',
+                  background: '#ff4d4f',
+                  marginRight: 6,
+                }}
+              />
               Giảm so với kỳ trước
             </span>
             <span>
-              <span style={{ display: 'inline-block', width: 14, borderTop: '2px dashed #fa8c16', verticalAlign: 'middle', marginRight: 6 }} />
+              <span
+                style={{
+                  display: 'inline-block',
+                  width: 14,
+                  borderTop: '2px dashed #fa8c16',
+                  verticalAlign: 'middle',
+                  marginRight: 6,
+                }}
+              />
               Mức trung bình các kỳ
             </span>
           </div>
@@ -349,7 +382,12 @@ export function PaymentMixDonutChart({ data = [], loading = false }) {
         <Empty description="Chưa có dữ liệu thanh toán" />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
-          <svg viewBox="0 0 180 180" style={{ width: 176, height: 176 }} role="img" aria-label="Biểu đồ cơ cấu thanh toán">
+          <svg
+            viewBox="0 0 180 180"
+            style={{ width: 176, height: 176 }}
+            role="img"
+            aria-label="Biểu đồ cơ cấu thanh toán"
+          >
             <circle cx="90" cy="90" r={radius} fill="none" stroke="#f5f5f5" strokeWidth="22" />
             {slices.items.map((s, idx) => {
               const dashLen = (s.pct / 100) * circumference;
@@ -380,10 +418,15 @@ export function PaymentMixDonutChart({ data = [], loading = false }) {
             <text x="90" y="84" textAnchor="middle" fontSize="12" fill="#8c8c8c">
               {activeSlice ? activeSlice.label : 'Tổng doanh thu'}
             </text>
-            <text x="90" y="103" textAnchor="middle" fontSize={activeSlice ? 14 : Math.min(14, 140 / formatVnd(slices.total).length)} fontWeight="700" fill="#141414">
-              {activeSlice
-                ? `${activeSlice.pct.toFixed(1)}%`
-                : formatVnd(slices.total)}
+            <text
+              x="90"
+              y="103"
+              textAnchor="middle"
+              fontSize={activeSlice ? 14 : Math.min(14, 140 / formatVnd(slices.total).length)}
+              fontWeight="700"
+              fill="#141414"
+            >
+              {activeSlice ? `${activeSlice.pct.toFixed(1)}%` : formatVnd(slices.total)}
             </text>
           </svg>
 
@@ -448,10 +491,10 @@ export function SystemBranchBarChart({ data = [], loading = false }) {
               row.Hang === 1
                 ? '#faad14'
                 : row.Hang === 2
-                ? '#1677ff'
-                : row.Hang === 3
-                ? '#fa541c'
-                : '#69b1ff';
+                  ? '#1677ff'
+                  : row.Hang === 3
+                    ? '#fa541c'
+                    : '#69b1ff';
 
             return (
               <Tooltip
@@ -468,7 +511,17 @@ export function SystemBranchBarChart({ data = [], loading = false }) {
                   }}
                 >
                   <Text ellipsis style={{ fontWeight: row.Hang <= 3 ? 600 : 400 }}>
-                    <Tag color={row.Hang === 1 ? 'gold' : row.Hang === 2 ? 'blue' : row.Hang === 3 ? 'volcano' : 'default'}>
+                    <Tag
+                      color={
+                        row.Hang === 1
+                          ? 'gold'
+                          : row.Hang === 2
+                            ? 'blue'
+                            : row.Hang === 3
+                              ? 'volcano'
+                              : 'default'
+                      }
+                    >
                       #{row.Hang}
                     </Tag>
                     {row.MaCN}

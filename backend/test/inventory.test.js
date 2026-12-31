@@ -1,11 +1,6 @@
-process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_for_inv_01';
-process.env.BGD_USERNAME = process.env.BGD_USERNAME || 'bgd_demo';
-process.env.BGD_PASSWORD_HASH = process.env.BGD_PASSWORD_HASH || '$2a$10$wMLuuJNn4JBJiBpH6ZsS6Ols0rNqps4XI7oUVyDUeK4cqAwHLGRLu';
-
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { once } = require('node:events');
-const jwt = require('jsonwebtoken');
+const { makeToken, startTestApi } = require('./helpers/api.cjs');
 
 const db = require('../src/config/db');
 
@@ -14,19 +9,43 @@ db.getPool = async () => activeFakePool;
 
 const app = require('../src/app');
 
-function makeToken(user) {
-  return jwt.sign(user, process.env.JWT_SECRET, {
-    algorithm: 'HS256',
-    expiresIn: '1h',
-    subject: user.maNV ? user.maNV : process.env.BGD_USERNAME,
-  });
-}
-
 const USERS = {
-  NV0001: { maNV: 'NV0001', hoTen: 'QL CN01', chucVu: 'Quản lý chi nhánh', maCN: 'CN01', laHLV: false, laQuanLy: true, trangThai: 'Còn hoạt động' },
-  NV0373: { maNV: 'NV0373', hoTen: 'BH CN01', chucVu: 'Nhân viên bán hàng', maCN: 'CN01', laHLV: false, laQuanLy: false, trangThai: 'Còn hoạt động' },
-  NV0253: { maNV: 'NV0253', hoTen: 'LT CN01', chucVu: 'Lễ tân', maCN: 'CN01', laHLV: false, laQuanLy: false, trangThai: 'Còn hoạt động' },
-  NV0013: { maNV: 'NV0013', hoTen: 'HLV CN01', chucVu: 'HLV', maCN: 'CN01', laHLV: true, laQuanLy: false, trangThai: 'Còn hoạt động' },
+  NV0001: {
+    maNV: 'NV0001',
+    hoTen: 'QL CN01',
+    chucVu: 'Quản lý chi nhánh',
+    maCN: 'CN01',
+    laHLV: false,
+    laQuanLy: true,
+    trangThai: 'Còn hoạt động',
+  },
+  NV0373: {
+    maNV: 'NV0373',
+    hoTen: 'BH CN01',
+    chucVu: 'Nhân viên bán hàng',
+    maCN: 'CN01',
+    laHLV: false,
+    laQuanLy: false,
+    trangThai: 'Còn hoạt động',
+  },
+  NV0253: {
+    maNV: 'NV0253',
+    hoTen: 'LT CN01',
+    chucVu: 'Lễ tân',
+    maCN: 'CN01',
+    laHLV: false,
+    laQuanLy: false,
+    trangThai: 'Còn hoạt động',
+  },
+  NV0013: {
+    maNV: 'NV0013',
+    hoTen: 'HLV CN01',
+    chucVu: 'HLV',
+    maCN: 'CN01',
+    laHLV: true,
+    laQuanLy: false,
+    trangThai: 'Còn hoạt động',
+  },
 };
 
 function createFakePool() {
@@ -36,14 +55,30 @@ function createFakePool() {
   ];
   const stocks = [
     {
-      MaCN: 'CN01', TenCN: 'FitLife Q1', MaSP: 'SP001', TenSP: 'Whey Isolate 2lbs',
-      LoaiSP: 'Thực phẩm bổ sung', GiaBan: 980000, SoLuongTon: 4, SoLuongToiThieu: 10,
-      SoLuongToiDa: 100, ThoiDiemCapNhat: new Date(Date.UTC(2026, 11, 18, 10, 0, 0)), TrangThai: 'Đang bán',
+      MaCN: 'CN01',
+      TenCN: 'FitLife Q1',
+      MaSP: 'SP001',
+      TenSP: 'Whey Isolate 2lbs',
+      LoaiSP: 'Thực phẩm bổ sung',
+      GiaBan: 980000,
+      SoLuongTon: 4,
+      SoLuongToiThieu: 10,
+      SoLuongToiDa: 100,
+      ThoiDiemCapNhat: new Date(Date.UTC(2026, 11, 18, 10, 0, 0)),
+      TrangThai: 'Đang bán',
     },
     {
-      MaCN: 'CN01', TenCN: 'FitLife Q1', MaSP: 'SP_12345', TenSP: 'Mẫu Test 12.345',
-      LoaiSP: 'Phụ kiện khác', GiaBan: 12345, SoLuongTon: 152, SoLuongToiThieu: 5,
-      SoLuongToiDa: 200, ThoiDiemCapNhat: new Date(Date.UTC(2026, 11, 18, 10, 0, 0)), TrangThai: 'Đang bán',
+      MaCN: 'CN01',
+      TenCN: 'FitLife Q1',
+      MaSP: 'SP_12345',
+      TenSP: 'Mẫu Test 12.345',
+      LoaiSP: 'Phụ kiện khác',
+      GiaBan: 12345,
+      SoLuongTon: 152,
+      SoLuongToiThieu: 5,
+      SoLuongToiDa: 200,
+      ThoiDiemCapNhat: new Date(Date.UTC(2026, 11, 18, 10, 0, 0)),
+      TrangThai: 'Đang bán',
     },
   ];
 
@@ -59,8 +94,11 @@ function createFakePool() {
           const u = USERS[inputs.maNV];
           return { recordset: u ? [{ ...u }] : [] };
         }
-        // F26 PUT /products/:maSP (check lock select before paginated list, avoid matching LastNumber)
-        if (!sqlText.includes('AS LastNumber') && sqlText.includes('FROM dbo.SAN_PHAM WITH (UPDLOCK, HOLDLOCK)')) {
+        // Kiểm tra truy vấn khóa trước truy vấn phân trang để tránh khớp nhầm LastNumber.
+        if (
+          !sqlText.includes('AS LastNumber') &&
+          sqlText.includes('FROM dbo.SAN_PHAM WITH (UPDLOCK, HOLDLOCK)')
+        ) {
           const found = products.find((p) => p.MaSP === inputs.MaSP);
           return { recordset: found ? [{ ...found }] : [] };
         }
@@ -75,7 +113,11 @@ function createFakePool() {
           });
           return { recordset: [{ Total: filtered.length }] };
         }
-        if (sqlText.includes('SELECT MaSP, TenSP, LoaiSP, GiaBan') && sqlText.includes('FROM dbo.SAN_PHAM') && sqlText.includes('OFFSET @Offset ROWS')) {
+        if (
+          sqlText.includes('SELECT MaSP, TenSP, LoaiSP, GiaBan') &&
+          sqlText.includes('FROM dbo.SAN_PHAM') &&
+          sqlText.includes('OFFSET @Offset ROWS')
+        ) {
           const filtered = products.filter((p) => {
             if (inputs.LoaiSP && p.LoaiSP !== inputs.LoaiSP) return false;
             if (inputs.QPattern) {
@@ -84,7 +126,9 @@ function createFakePool() {
             }
             return true;
           });
-          return { recordset: filtered.slice(inputs.Offset || 0, (inputs.Offset || 0) + (inputs.Size || 100)) };
+          return {
+            recordset: filtered.slice(inputs.Offset || 0, (inputs.Offset || 0) + (inputs.Size || 100)),
+          };
         }
         if (sqlText.includes('AS LastNumber') && sqlText.includes('FROM dbo.SAN_PHAM')) {
           const nums = products
@@ -99,14 +143,23 @@ function createFakePool() {
             err.number = 2627;
             throw err;
           }
-          const row = { MaSP: inputs.MaSP, TenSP: inputs.TenSP, LoaiSP: inputs.LoaiSP, GiaBan: inputs.GiaBan };
+          const row = {
+            MaSP: inputs.MaSP,
+            TenSP: inputs.TenSP,
+            LoaiSP: inputs.LoaiSP,
+            GiaBan: inputs.GiaBan,
+          };
           products.push(row);
           return { recordset: [row], rowsAffected: [1] };
         }
         if (sqlText.includes('UPDATE dbo.SAN_PHAM')) {
           const found = products.find((p) => p.MaSP === inputs.MaSP);
           if (!found) return { recordset: [], rowsAffected: [0] };
-          if (products.some((p) => p.MaSP !== inputs.MaSP && p.TenSP.toLowerCase() === inputs.TenSP.toLowerCase())) {
+          if (
+            products.some(
+              (p) => p.MaSP !== inputs.MaSP && p.TenSP.toLowerCase() === inputs.TenSP.toLowerCase(),
+            )
+          ) {
             const err = new Error("Violation of UNIQUE KEY constraint 'UQ_SANPHAM_TenSP'");
             err.name = 'RequestError';
             err.number = 2627;
@@ -120,13 +173,17 @@ function createFakePool() {
         if (sqlText.includes('AS TongMatHang') && sqlText.includes('FROM dbo.TON_KHO')) {
           const branchRows = stocks.filter((s) => s.MaCN === inputs.MaCN);
           return {
-            recordset: [{
-              TongMatHang: branchRows.length,
-              DangBan: branchRows.filter((s) => s.TrangThai === 'Đang bán').length,
-              NgungBan: branchRows.filter((s) => s.TrangThai === 'Ngừng bán').length,
-              SapHetHang: branchRows.filter((s) => s.TrangThai === 'Đang bán' && s.SoLuongTon <= s.SoLuongToiThieu).length,
-              HetHang: branchRows.filter((s) => s.TrangThai === 'Đang bán' && s.SoLuongTon === 0).length,
-            }],
+            recordset: [
+              {
+                TongMatHang: branchRows.length,
+                DangBan: branchRows.filter((s) => s.TrangThai === 'Đang bán').length,
+                NgungBan: branchRows.filter((s) => s.TrangThai === 'Ngừng bán').length,
+                SapHetHang: branchRows.filter(
+                  (s) => s.TrangThai === 'Đang bán' && s.SoLuongTon <= s.SoLuongToiThieu,
+                ).length,
+                HetHang: branchRows.filter((s) => s.TrangThai === 'Đang bán' && s.SoLuongTon === 0).length,
+              },
+            ],
           };
         }
         if (sqlText.includes('FROM dbo.TON_KHO tk')) {
@@ -134,7 +191,8 @@ function createFakePool() {
             if (s.MaCN !== inputs.MaCN) return false;
             if (inputs.LoaiSP && s.LoaiSP !== inputs.LoaiSP) return false;
             if (inputs.TrangThai && s.TrangThai !== inputs.TrangThai) return false;
-            if (inputs.LowStockOnly && !(s.TrangThai === 'Đang bán' && s.SoLuongTon <= s.SoLuongToiThieu)) return false;
+            if (inputs.LowStockOnly && !(s.TrangThai === 'Đang bán' && s.SoLuongTon <= s.SoLuongToiThieu))
+              return false;
             if (inputs.QPattern) {
               const kw = inputs.QPattern.replace(/^%|%$/g, '').toLowerCase();
               return s.MaSP === inputs.QExact || s.TenSP.toLowerCase().includes(kw);
@@ -144,7 +202,9 @@ function createFakePool() {
           if (sqlText.includes('SELECT COUNT(*) AS Total')) {
             return { recordset: [{ Total: filtered.length }] };
           }
-          return { recordset: filtered.slice(inputs.Offset || 0, (inputs.Offset || 0) + (inputs.Size || 20)) };
+          return {
+            recordset: filtered.slice(inputs.Offset || 0, (inputs.Offset || 0) + (inputs.Size || 20)),
+          };
         }
         if (sqlText.includes('SELECT MaSP, TenSP FROM dbo.SAN_PHAM')) {
           const sp = products.find((p) => p.MaSP === inputs.MaSP);
@@ -159,10 +219,16 @@ function createFakePool() {
           }
           const sp = products.find((p) => p.MaSP === inputs.MaSP);
           const row = {
-            MaCN: inputs.MaCN, TenCN: 'FitLife Q1', MaSP: inputs.MaSP,
-            TenSP: sp.TenSP, LoaiSP: sp.LoaiSP, GiaBan: sp.GiaBan,
-            SoLuongTon: inputs.SoLuongTon, SoLuongToiThieu: inputs.SoLuongToiThieu,
-            SoLuongToiDa: inputs.SoLuongToiDa, TrangThai: inputs.TrangThai,
+            MaCN: inputs.MaCN,
+            TenCN: 'FitLife Q1',
+            MaSP: inputs.MaSP,
+            TenSP: sp.TenSP,
+            LoaiSP: sp.LoaiSP,
+            GiaBan: sp.GiaBan,
+            SoLuongTon: inputs.SoLuongTon,
+            SoLuongToiThieu: inputs.SoLuongToiThieu,
+            SoLuongToiDa: inputs.SoLuongToiDa,
+            TrangThai: inputs.TrangThai,
             ThoiDiemCapNhat: new Date(Date.UTC(2026, 11, 18, 12, 0, 0)),
           };
           stocks.push(row);
@@ -198,7 +264,9 @@ function createFakePool() {
     request: createRequest,
     Transaction: null,
     getTxCount: () => txBegins,
-    bumpTx: () => { txBegins += 1; },
+    bumpTx: () => {
+      txBegins += 1;
+    },
     simulatePosDeduction,
   };
 }
@@ -210,8 +278,12 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
   const OrigTx = db.sql.Transaction;
   const OrigReq = db.sql.Request;
   db.sql.Transaction = class MockTx {
-    constructor(pool) { this.pool = pool; }
-    async begin() { this.pool.bumpTx?.(); }
+    constructor(pool) {
+      this.pool = pool;
+    }
+    async begin() {
+      this.pool.bumpTx?.();
+    }
     async commit() {}
     async rollback() {}
   };
@@ -223,32 +295,20 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
     db.sql.Request = OrigReq;
   });
 
-  const server = app.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => server.close());
-  const base = `http://127.0.0.1:${server.address().port}/api`;
-
-  async function call(path, expectedStatus, token, method = 'GET', body) {
-    const res = await fetch(`${base}${path}`, {
-      method,
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-    const json = await res.json();
-    assert.equal(res.status, expectedStatus, `${method} ${path} -> ${json.message}`);
-    assert.equal(json.success, expectedStatus < 400);
-    assert.equal(typeof json.latencyMs, 'number');
-    return json;
-  }
+  const call = await startTestApi(app, t);
 
   const tokQL = makeToken(USERS.NV0001);
   const tokBH = makeToken(USERS.NV0373);
   const tokLT = makeToken(USERS.NV0253);
   const tokHLV = makeToken(USERS.NV0013);
-  const tokBGD = makeToken({ maNV: null, hoTen: 'Ban Giám đốc', chucVu: 'Quản lý cấp cao', maCN: null, laHLV: false, laQuanLy: false });
+  const tokBGD = makeToken({
+    maNV: null,
+    hoTen: 'Ban Giám đốc',
+    chucVu: 'Quản lý cấp cao',
+    maCN: null,
+    laHLV: false,
+    laQuanLy: false,
+  });
 
   await t.test('Chặn chưa đăng nhập, Ban Giám đốc và sai vai trò', async () => {
     await call('/inventory/products', 401);
@@ -257,9 +317,21 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
     await call('/inventory/products', 403, tokHLV);
     await call('/inventory/stock', 403, tokHLV);
 
-    await call('/inventory/products', 403, tokBH, 'POST', { tenSP: 'Test', loaiSP: 'Bình nước', giaBan: 100000 });
-    await call('/inventory/products/SP001', 403, tokBH, 'PUT', { tenSP: 'Test', loaiSP: 'Bình nước', giaBan: 100000 });
-    await call('/inventory/products', 403, tokLT, 'POST', { tenSP: 'Test', loaiSP: 'Bình nước', giaBan: 100000 });
+    await call('/inventory/products', 403, tokBH, 'POST', {
+      tenSP: 'Test',
+      loaiSP: 'Bình nước',
+      giaBan: 100000,
+    });
+    await call('/inventory/products/SP001', 403, tokBH, 'PUT', {
+      tenSP: 'Test',
+      loaiSP: 'Bình nước',
+      giaBan: 100000,
+    });
+    await call('/inventory/products', 403, tokLT, 'POST', {
+      tenSP: 'Test',
+      loaiSP: 'Bình nước',
+      giaBan: 100000,
+    });
     await call('/inventory/stock/CN01/SP001', 403, tokLT, 'PATCH', { soLuongTon: 10 });
   });
 
@@ -353,7 +425,7 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
     assert.equal(low.data.items[0].sapHetHang, true);
     const sp001Version = low.data.items[0].version;
 
-    // Cho phép vẫn đổi trạng thái hoặc tăng nhẹ khi đang dưới Min (newTon=6 < 10 <= Max=100)
+    // Cho phép tăng tồn khi số lượng mới vẫn dưới ngưỡng tối thiểu.
     const partialRestock = await call('/inventory/stock/CN01/SP001', 200, tokBH, 'PATCH', {
       soLuongTon: 6,
       trangThai: 'Ngừng bán',
@@ -373,7 +445,7 @@ test('INV-01 API & RBAC verification (F26, F39)', async (t) => {
       version: partialRestock.data.version,
     });
 
-    // Mô phỏng ca POS bán trừ tồn kho 152 -> 150 trong lúc đang mở form chỉnh ngưỡng tối thiểu
+    // POS đã bán hai sản phẩm trong lúc người dùng sửa ngưỡng tồn.
     const beforePos = await call('/inventory/stock?q=SP_12345', 200, tokBH);
     const row12345 = beforePos.data.items[0];
     assert.equal(row12345.soLuongTon, 152);

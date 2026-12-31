@@ -1,14 +1,29 @@
-.payroll header, .payroll-tools, .payroll-totals {
+.payroll header,
+.payroll-tools,
+.payroll-totals {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 16px;
 }
-.payroll h1 { margin: 0 0 4px; }
-.payroll header, .payroll-totals { margin-bottom: 20px; }
-.payroll header div > span, .payroll p, .payroll small { color: #536579; }
-.payroll small { display: block; margin-top: 4px; font-size: 13px; }
+.payroll h1 {
+  margin: 0 0 4px;
+}
+.payroll header,
+.payroll-totals {
+  margin-bottom: 20px;
+}
+.payroll header div > span,
+.payroll p,
+.payroll small {
+  color: #536579;
+}
+.payroll small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+}
 .payroll-totals > div {
   flex: 1 1 180px;
   background: #f3f7fc;
@@ -16,9 +31,26 @@
   padding: 16px 20px;
   color: #40556f;
 }
-.payroll-totals > div:first-child { background: #dcecf7; color: #254f70; }
-.payroll-totals strong { display: block; margin-top: 6px; font-size: 25px; font-weight: 800; color: #23485f; }
-.payroll-tools > .ant-input-affix-wrapper { width: min(100%, 275px); }
-.payroll p { margin: 14px 0; }
-.payroll .ant-table { font-variant-numeric: tabular-nums; }
-.payroll .ant-alert { margin-bottom: 12px; }
+.payroll-totals > div:first-child {
+  background: #dcecf7;
+  color: #254f70;
+}
+.payroll-totals strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 25px;
+  font-weight: 800;
+  color: #23485f;
+}
+.payroll-tools > .ant-input-affix-wrapper {
+  width: min(100%, 275px);
+}
+.payroll p {
+  margin: 14px 0;
+}
+.payroll .ant-table {
+  font-variant-numeric: tabular-nums;
+}
+.payroll .ant-alert {
+  margin-bottom: 12px;
+}

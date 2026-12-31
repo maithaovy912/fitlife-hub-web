@@ -35,7 +35,11 @@ api.interceptors.response.use(
       message: error.message ?? 'Không thể kết nối máy chủ.',
       status: error.response?.status,
     });
-  }
+  },
 );
+
+export function getErrorMessage(error, fallback) {
+  return error?.message || error?.data?.message || fallback;
+}
 
 export default api;

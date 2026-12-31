@@ -1,10 +1,7 @@
 const { createHash } = require('node:crypto');
 const { getPool, sql } = require('../config/db');
+const { fail } = require('../utils/httpError');
 const { sendSuccess, sendError } = require('../utils/response');
-
-function fail(status, message, data = null) {
-  throw Object.assign(new Error(message), { status, data });
-}
 
 function text(value, max) {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > max) {
@@ -14,8 +11,12 @@ function text(value, max) {
 }
 
 function validate(body, fields) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)
-      || Object.keys(body).some(key => key !== 'version' && !fields.includes(key))) {
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Array.isArray(body) ||
+    Object.keys(body).some((key) => key !== 'version' && !fields.includes(key))
+  ) {
     fail(400, 'Chỉ được gửi các trường cho phép chỉnh sửa.');
   }
   if (typeof body.version !== 'string' || !body.version.trim()) {
@@ -26,7 +27,7 @@ function validate(body, fields) {
 function validateBranch(body) {
   validate(body, ['diaChi', 'sdt', 'gioMo', 'gioDong', 'sucChuaToiDa', 'tienIch']);
   const { sdt, gioMo, gioDong, sucChuaToiDa, tienIch } = body;
-  const isTime = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(v);
+  const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(v);
   if (!isTime(gioMo) || !isTime(gioDong) || gioMo.padEnd(8, ':00') >= gioDong.padEnd(8, ':00')) {
     fail(400, 'Giờ đóng cửa phải sau giờ mở cửa trong cùng ngày.');
   }
@@ -35,8 +36,8 @@ function validateBranch(body) {
     fail(400, 'Sức chứa phải là số nguyên dương hợp lệ.');
   }
   if (!Array.isArray(tienIch)) fail(400, 'Cần gửi danh sách tiện ích.');
-  const items = tienIch.map(item => text(item, 50));
-  if (new Set(items.map(item => item.toLowerCase())).size !== items.length) {
+  const items = tienIch.map((item) => text(item, 50));
+  if (new Set(items.map((item) => item.toLowerCase())).size !== items.length) {
     fail(400, 'Danh sách tiện ích bị trùng.');
   }
   return { diaChi: text(body.diaChi, 255), sdt, gioMo, gioDong, sucChuaToiDa, tienIch: items };
@@ -45,9 +46,9 @@ function validateBranch(body) {
 // Khóa dòng chi nhánh trước khi đọc phiên bản và ghi các bảng con.
 async function load(tx, user, forUpdate) {
   const lock = forUpdate ? 'UPDLOCK, HOLDLOCK' : 'HOLDLOCK';
-  const { recordsets: [[branch], amenities, gates] } = await tx.request()
-    .input('cn', sql.VarChar(10), user.maCN)
-    .input('manager', sql.VarChar(10), user.maNV)
+  const {
+    recordsets: [[branch], amenities, gates],
+  } = await tx.request().input('cn', sql.VarChar(10), user.maCN).input('manager', sql.VarChar(10), user.maNV)
     .query(`
       SELECT c.MaCN AS maCN, c.TenCN AS tenCN, c.MaQL AS maQL, n.HoTen AS tenQL,
              c.DiaChi AS diaChi, c.SDT AS sdt, c.TrangThai AS trangThai,
@@ -61,22 +62,22 @@ async function load(tx, user, forUpdate) {
       SELECT MaCua AS maCua, TenThietBi AS tenThietBi FROM dbo.CUA_KIEM_SOAT
       WHERE MaCN=@cn ORDER BY LEN(MaCua), MaCua;`);
   if (!branch) fail(403, 'Bạn không còn phụ trách chi nhánh này.');
-  const data = { ...branch, tienIch: amenities.map(a => a.name), gates };
+  const data = { ...branch, tienIch: amenities.map((a) => a.name), gates };
   const version = createHash('sha256').update(JSON.stringify(data)).digest('hex');
   return { ...data, version };
 }
 
 async function saveBranch(tx, current, input) {
   const { diaChi, sdt, gioMo, gioDong, sucChuaToiDa, tienIch } = input;
-  await tx.request()
+  await tx
+    .request()
     .input('cn', sql.VarChar(10), current.maCN)
     .input('address', sql.NVarChar(255), diaChi)
     .input('phone', sql.VarChar(10), sdt)
     .input('start', sql.VarChar(8), gioMo)
     .input('endTime', sql.VarChar(8), gioDong)
     .input('capacity', sql.Int, sucChuaToiDa)
-    .input('items', sql.NVarChar(sql.MAX), JSON.stringify(tienIch))
-    .query(`
+    .input('items', sql.NVarChar(sql.MAX), JSON.stringify(tienIch)).query(`
       UPDATE dbo.CHI_NHANH SET DiaChi=@address, SDT=@phone, GioMo=@start,
         GioDong=@endTime, SucChuaToiDa=@capacity WHERE MaCN=@cn;
       DELETE FROM dbo.CN_DICH_VU_TIEN_ICH WHERE MaCN=@cn;
@@ -91,12 +92,13 @@ function validateGate(body) {
 
 async function insertGate(tx, current, name) {
   const prefix = current.maCN + '-C';
-  const codes = new Set(current.gates.map(g => g.maCua.toUpperCase()));
+  const codes = new Set(current.gates.map((g) => g.maCua.toUpperCase()));
   let number = 1;
   while (codes.has(prefix.toUpperCase() + number)) number++;
   const code = prefix + number;
   if (code.length > 10) fail(409, 'Không còn mã cửa phù hợp cho chi nhánh.');
-  await tx.request()
+  await tx
+    .request()
     .input('cn', sql.VarChar(10), current.maCN)
     .input('code', sql.VarChar(10), code)
     .input('name', sql.NVarChar(100), name)
@@ -104,8 +106,9 @@ async function insertGate(tx, current, name) {
 }
 
 async function editGate(tx, current, name, code) {
-  if (!current.gates.some(g => g.maCua === code)) fail(404, 'Không tìm thấy cửa tại chi nhánh.');
-  const result = await tx.request()
+  if (!current.gates.some((g) => g.maCua === code)) fail(404, 'Không tìm thấy cửa tại chi nhánh.');
+  const result = await tx
+    .request()
     .input('cn', sql.VarChar(10), current.maCN)
     .input('code', sql.VarChar(10), code)
     .input('name', sql.NVarChar(100), name)

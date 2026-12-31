@@ -34,14 +34,16 @@ import { ACCESS, hasAnyRole } from '../../constants/roles';
 
 const { Title, Text } = Typography;
 
-// Older demo fixtures include a GroupX scenario label in the full-name field.
+// Dữ liệu demo cũ có thể chứa nhãn kịch bản GroupX trong họ tên.
 function InvoiceMemberName({ name }) {
   const scenario = name?.match(/ (GroupX (?:Còn Hạn|Hết Hạn))$/u);
   if (!scenario) return <Text strong>{name}</Text>;
   return (
     <>
       <Text strong>{name.slice(0, scenario.index)}</Text>
-      <div><Text type="secondary">{scenario[1]}</Text></div>
+      <div>
+        <Text type="secondary">{scenario[1]}</Text>
+      </div>
     </>
   );
 }
@@ -70,7 +72,8 @@ function openReceiptPrintWindow(detail) {
   }
 
   const spRows = (detail.chiTietSanPham || [])
-    .map((r) => `
+    .map(
+      (r) => `
       <tr>
         <td>${escapeHtml(r.maSP)}</td>
         <td>${escapeHtml(r.tenSP)}</td>
@@ -78,11 +81,13 @@ function openReceiptPrintWindow(detail) {
         <td style="text-align:right;white-space:nowrap">${escapeHtml(formatVnd(r.donGia))}</td>
         <td style="text-align:right;white-space:nowrap">${escapeHtml(formatVnd(r.thanhTien))}</td>
       </tr>
-    `)
+    `,
+    )
     .join('');
 
   const goiRows = (detail.chiTietGoi || [])
-    .map((g) => `
+    .map(
+      (g) => `
       <tr>
         <td style="text-align:center">${g.stt}</td>
         <td>${escapeHtml(g.maGoi)} — ${escapeHtml(g.tenGoi)} (${escapeHtml(g.loaiGoi)})</td>
@@ -90,7 +95,8 @@ function openReceiptPrintWindow(detail) {
         <td style="text-align:center">${g.soBuoiPTConLai ?? '—'}</td>
         <td style="text-align:right;white-space:nowrap">${escapeHtml(formatVnd(g.donGia))}</td>
       </tr>
-    `)
+    `,
+    )
     .join('');
 
   const html = `<!doctype html>
@@ -120,18 +126,26 @@ function openReceiptPrintWindow(detail) {
       <tr><td><strong>Nhân viên lập:</strong> ${escapeHtml(detail.tenNVLap)} (${escapeHtml(detail.maNVLap)})</td><td><strong>Ngày lập:</strong> ${escapeHtml(formatDateTime(detail.ngayLap))}</td></tr>
       <tr><td><strong>Hình thức TT:</strong> ${escapeHtml(detail.hinhThucThanhToan || '—')}</td><td><strong>Ngày thanh toán:</strong> ${escapeHtml(formatDateTime(detail.ngayThanhToan))}</td></tr>
     </table>
-    ${detail.chiTietSanPham?.length ? `
+    ${
+      detail.chiTietSanPham?.length
+        ? `
       <h4>Chi tiết Sản phẩm</h4>
       <table class="grid">
         <thead><tr><th>Mã SP</th><th>Tên sản phẩm</th><th style="text-align:center">SL</th><th style="text-align:right">Đơn giá</th><th style="text-align:right">Thành tiền</th></tr></thead>
         <tbody>${spRows}</tbody>
-      </table>` : ''}
-    ${detail.chiTietGoi?.length ? `
+      </table>`
+        : ''
+    }
+    ${
+      detail.chiTietGoi?.length
+        ? `
       <h4>Chi tiết Gói dịch vụ</h4>
       <table class="grid">
         <thead><tr><th>STT</th><th>Gói dịch vụ</th><th>Thời hạn</th><th style="text-align:center">Buổi PT</th><th style="text-align:right">Đơn giá</th></tr></thead>
         <tbody>${goiRows}</tbody>
-      </table>` : ''}
+      </table>`
+        : ''
+    }
     <div class="total">
       <div>Tỷ lệ giảm giá: <strong>${(Number(detail.tyLeGiamGia) * 100).toFixed(2)}%</strong></div>
       <div style="margin-top:4px;font-size:17px">Tổng thanh toán: <strong style="white-space:nowrap">${escapeHtml(formatVnd(detail.tongThanhToan))}</strong></div>
@@ -184,31 +198,34 @@ export default function InvoicesPage() {
   const [payMethod, setPayMethod] = useState('Tiền mặt');
   const [paying, setPaying] = useState(false);
 
-  const fetchInvoices = useCallback(async (pageOverride, sizeOverride) => {
-    setLoading(true);
-    setError('');
-    try {
-      const p = pageOverride ?? page;
-      const s = sizeOverride ?? size;
-      const params = { page: p, size: s };
-      if (user?.maCN) params.maCN = user.maCN;
-      if (appliedFilters.maHD.trim()) params.maHD = appliedFilters.maHD.trim();
-      if (appliedFilters.sdt.trim()) params.sdt = appliedFilters.sdt.trim();
-      if (appliedFilters.maHV.trim()) params.maHV = appliedFilters.maHV.trim();
-      if (appliedFilters.trangThai) params.trangThai = appliedFilters.trangThai;
-      if (appliedFilters.tuNgay) params.tuNgay = appliedFilters.tuNgay;
-      if (appliedFilters.denNgay) params.denNgay = appliedFilters.denNgay;
+  const fetchInvoices = useCallback(
+    async (pageOverride, sizeOverride) => {
+      setLoading(true);
+      setError('');
+      try {
+        const p = pageOverride ?? page;
+        const s = sizeOverride ?? size;
+        const params = { page: p, size: s };
+        if (user?.maCN) params.maCN = user.maCN;
+        if (appliedFilters.maHD.trim()) params.maHD = appliedFilters.maHD.trim();
+        if (appliedFilters.sdt.trim()) params.sdt = appliedFilters.sdt.trim();
+        if (appliedFilters.maHV.trim()) params.maHV = appliedFilters.maHV.trim();
+        if (appliedFilters.trangThai) params.trangThai = appliedFilters.trangThai;
+        if (appliedFilters.tuNgay) params.tuNgay = appliedFilters.tuNgay;
+        if (appliedFilters.denNgay) params.denNgay = appliedFilters.denNgay;
 
-      const res = await api.get('/invoices', { params });
-      setItems(res.data?.items || []);
-      setTotal(res.data?.total || 0);
-      if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
-    } catch (err) {
-      setError(err?.message || 'Không thể tải danh sách hóa đơn');
-    } finally {
-      setLoading(false);
-    }
-  }, [appliedFilters, page, size, user?.maCN]);
+        const res = await api.get('/invoices', { params });
+        setItems(res.data?.items || []);
+        setTotal(res.data?.total || 0);
+        if (res.latencyMs !== undefined) setLastLatencyMs(res.latencyMs);
+      } catch (err) {
+        setError(err?.message || 'Không thể tải danh sách hóa đơn');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [appliedFilters, page, size, user?.maCN],
+  );
 
   const openDetailModal = useCallback(async (maHD) => {
     setDetailModalOpen(true);
@@ -283,7 +300,11 @@ export default function InvoicesPage() {
       render: (_, r) => (
         <div>
           <InvoiceMemberName name={r.hoTen} />
-          <div><Text type="secondary" style={{ fontSize: 13 }}>{r.maHV} · {r.sdt}</Text></div>
+          <div>
+            <Text type="secondary" style={{ fontSize: 13 }}>
+              {r.maHV} · {r.sdt}
+            </Text>
+          </div>
         </div>
       ),
     },
@@ -334,16 +355,22 @@ export default function InvoicesPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ display: 'flex' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 12,
+        }}
+      >
         <div>
           <Space align="center" wrap>
-            <Title className="page-title" level={1} style={{ margin: 0 }}>Hóa đơn</Title>
+            <Title className="page-title" level={1} style={{ margin: 0 }}>
+              Hóa đơn
+            </Title>
             {user?.maCN && <Tag color="blue">Chi nhánh {user.maCN}</Tag>}
-            {lastLatencyMs !== null && (
-              <Tag icon={<ThunderboltOutlined />}>
-                Phản hồi {lastLatencyMs} ms
-              </Tag>
-            )}
+            {lastLatencyMs !== null && <Tag icon={<ThunderboltOutlined />}>Phản hồi {lastLatencyMs} ms</Tag>}
           </Space>
           <div style={{ marginTop: 4 }}>
             <Text type="secondary">
@@ -363,11 +390,7 @@ export default function InvoicesPage() {
         </Space>
       </div>
 
-      <Alert
-        type="info"
-        showIcon
-        message="Không thể hủy hóa đơn đã thanh toán."
-      />
+      <Alert type="info" showIcon message="Không thể hủy hóa đơn đã thanh toán." />
 
       <Card size="small">
         <Space wrap>
@@ -407,14 +430,18 @@ export default function InvoicesPage() {
             ]}
             style={{ width: 155 }}
           />
-          <CalendarDateInput value={filters.tuNgay}
-            onChange={value => setFilters((p) => ({ ...p, tuNgay: value }))}
+          <CalendarDateInput
+            value={filters.tuNgay}
+            onChange={(value) => setFilters((p) => ({ ...p, tuNgay: value }))}
             title="Từ ngày"
-            style={{ width: 145 }} />
-          <CalendarDateInput value={filters.denNgay}
-            onChange={value => setFilters((p) => ({ ...p, denNgay: value }))}
+            style={{ width: 145 }}
+          />
+          <CalendarDateInput
+            value={filters.denNgay}
+            onChange={(value) => setFilters((p) => ({ ...p, denNgay: value }))}
             title="Đến ngày"
-            style={{ width: 145 }} />
+            style={{ width: 145 }}
+          />
           <Button icon={<SearchOutlined />} onClick={handleSearch}>
             Tra cứu
           </Button>
@@ -473,19 +500,31 @@ export default function InvoicesPage() {
         ) : detailData ? (
           <Space direction="vertical" size="middle" style={{ display: 'flex' }}>
             <Descriptions size="small" bordered column={{ xs: 1, sm: 2 }}>
-              <Descriptions.Item label="Mã hóa đơn"><Text strong>{detailData.maHD}</Text></Descriptions.Item>
-              <Descriptions.Item label="Chi nhánh phát hành">{detailData.tenCN} ({detailData.maCN})</Descriptions.Item>
-              <Descriptions.Item label="Hội viên">{detailData.hoTen} ({detailData.maHV})</Descriptions.Item>
+              <Descriptions.Item label="Mã hóa đơn">
+                <Text strong>{detailData.maHD}</Text>
+              </Descriptions.Item>
+              <Descriptions.Item label="Chi nhánh phát hành">
+                {detailData.tenCN} ({detailData.maCN})
+              </Descriptions.Item>
+              <Descriptions.Item label="Hội viên">
+                {detailData.hoTen} ({detailData.maHV})
+              </Descriptions.Item>
               <Descriptions.Item label="SĐT">{detailData.sdt}</Descriptions.Item>
-              <Descriptions.Item label="Nhân viên lập">{detailData.tenNVLap} ({detailData.maNVLap})</Descriptions.Item>
+              <Descriptions.Item label="Nhân viên lập">
+                {detailData.tenNVLap} ({detailData.maNVLap})
+              </Descriptions.Item>
               <Descriptions.Item label="Ngày lập">{formatDateTime(detailData.ngayLap)}</Descriptions.Item>
               <Descriptions.Item label="Trạng thái">
                 <Tag color={STATUS_COLOR[detailData.trangThai] || 'default'}>{detailData.trangThai}</Tag>
               </Descriptions.Item>
               <Descriptions.Item label="Thanh toán">
-                {detailData.hinhThucThanhToan ? `${detailData.hinhThucThanhToan} · ${formatDateTime(detailData.ngayThanhToan)}` : 'Chưa thanh toán'}
+                {detailData.hinhThucThanhToan
+                  ? `${detailData.hinhThucThanhToan} · ${formatDateTime(detailData.ngayThanhToan)}`
+                  : 'Chưa thanh toán'}
               </Descriptions.Item>
-              <Descriptions.Item label="Tỷ lệ giảm giá"><strong className="numeric-value">{`${(Number(detailData.tyLeGiamGia) * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`}</strong></Descriptions.Item>
+              <Descriptions.Item label="Tỷ lệ giảm giá">
+                <strong className="numeric-value">{`${(Number(detailData.tyLeGiamGia) * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`}</strong>
+              </Descriptions.Item>
               <Descriptions.Item label="Tổng thanh toán">
                 <Text strong className="invoice-amount" style={{ color: '#cf1322', fontSize: 16 }}>
                   {formatVnd(detailData.tongThanhToan)}
@@ -495,7 +534,9 @@ export default function InvoicesPage() {
 
             {detailData.chiTietSanPham?.length > 0 && (
               <>
-                <Divider orientation="left" style={{ margin: '4px 0' }}>Chi tiết Sản phẩm</Divider>
+                <Divider orientation="left" style={{ margin: '4px 0' }}>
+                  Chi tiết Sản phẩm
+                </Divider>
                 <Table
                   size="small"
                   rowKey="maSP"
@@ -506,9 +547,29 @@ export default function InvoicesPage() {
                   columns={[
                     { title: 'Mã SP', dataIndex: 'maSP', width: 90 },
                     { title: 'Tên sản phẩm', dataIndex: 'tenSP' },
-                    { title: 'SL', dataIndex: 'soLuong', className: 'numeric-value', width: 60, align: 'center' },
-                    { title: 'Đơn giá', dataIndex: 'donGia', className: 'numeric-value', width: 120, align: 'right', render: formatVnd },
-                    { title: 'Thành tiền', dataIndex: 'thanhTien', className: 'numeric-value', width: 130, align: 'right', render: formatVnd },
+                    {
+                      title: 'SL',
+                      dataIndex: 'soLuong',
+                      className: 'numeric-value',
+                      width: 60,
+                      align: 'center',
+                    },
+                    {
+                      title: 'Đơn giá',
+                      dataIndex: 'donGia',
+                      className: 'numeric-value',
+                      width: 120,
+                      align: 'right',
+                      render: formatVnd,
+                    },
+                    {
+                      title: 'Thành tiền',
+                      dataIndex: 'thanhTien',
+                      className: 'numeric-value',
+                      width: 130,
+                      align: 'right',
+                      render: formatVnd,
+                    },
                   ]}
                 />
               </>
@@ -516,7 +577,9 @@ export default function InvoicesPage() {
 
             {detailData.chiTietGoi?.length > 0 && (
               <>
-                <Divider orientation="left" style={{ margin: '4px 0' }}>Chi tiết Gói dịch vụ</Divider>
+                <Divider orientation="left" style={{ margin: '4px 0' }}>
+                  Chi tiết Gói dịch vụ
+                </Divider>
                 <Table
                   size="small"
                   rowKey="stt"
@@ -526,11 +589,38 @@ export default function InvoicesPage() {
                   dataSource={detailData.chiTietGoi}
                   columns={[
                     { title: 'STT', dataIndex: 'stt', width: 55 },
-                    { title: 'Gói dịch vụ', dataIndex: 'tenGoi', render: (v, r) => `${r.maGoi} · ${v} (${r.loaiGoi})` },
-                    { title: 'Thời hạn', key: 'dates', render: (_, r) => `${formatDate(r.ngayBatDau)} → ${formatDate(r.ngayHetHan)}` },
-                    { title: 'Buổi PT', dataIndex: 'soBuoiPTConLai', className: 'numeric-value', width: 75, align: 'center', render: (v) => v ?? '—' },
-                    { title: 'Đơn giá', dataIndex: 'donGia', className: 'numeric-value', width: 115, align: 'right', render: formatVnd },
-                    { title: 'Trạng thái', dataIndex: 'trangThai', width: 115, render: (v) => <Tag color={v === 'Đang hiệu lực' ? 'green' : 'default'}>{v}</Tag> },
+                    {
+                      title: 'Gói dịch vụ',
+                      dataIndex: 'tenGoi',
+                      render: (v, r) => `${r.maGoi} · ${v} (${r.loaiGoi})`,
+                    },
+                    {
+                      title: 'Thời hạn',
+                      key: 'dates',
+                      render: (_, r) => `${formatDate(r.ngayBatDau)} → ${formatDate(r.ngayHetHan)}`,
+                    },
+                    {
+                      title: 'Buổi PT',
+                      dataIndex: 'soBuoiPTConLai',
+                      className: 'numeric-value',
+                      width: 75,
+                      align: 'center',
+                      render: (v) => v ?? '—',
+                    },
+                    {
+                      title: 'Đơn giá',
+                      dataIndex: 'donGia',
+                      className: 'numeric-value',
+                      width: 115,
+                      align: 'right',
+                      render: formatVnd,
+                    },
+                    {
+                      title: 'Trạng thái',
+                      dataIndex: 'trangThai',
+                      width: 115,
+                      render: (v) => <Tag color={v === 'Đang hiệu lực' ? 'green' : 'default'}>{v}</Tag>,
+                    },
                   ]}
                 />
               </>

@@ -1,5 +1,6 @@
 const { getPool, sql } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
+const { escapeLikePattern } = require('../utils/sqlLike');
 
 const SDT_RE = /^0\d{9}$/;
 const CCCD_RE = /^\d{12}$/;
@@ -9,16 +10,16 @@ const GIOI_TINH = ['Nam', 'Nữ', 'Khác'];
 const CREATE_FIELDS = new Set(['hoTen', 'sdt', 'email', 'cccd', 'gioiTinh', 'ngaySinh', 'diaChi']);
 const UPDATE_FIELDS = new Set(['sdt', 'email', 'diaChi']);
 const FORBIDDEN_UPDATE = new Set([
-  'mahang', 'diemloyalty', 'tongchitieu12t', 'ngaydangky', 'ngaycapnhatchitieu',
+  'mahang',
+  'diemloyalty',
+  'tongchitieu12t',
+  'ngaydangky',
+  'ngaycapnhatchitieu',
 ]);
 
-const ok = (req, res, data, message = 'Thành công', status = 200) =>
-  sendSuccess(req, res, data, message, status);
-const fail = (req, res, status, message, data = null) =>
-  sendError(req, res, message, status, data);
-
 function mapDbError(err) {
-  const msg = (err.originalError && err.originalError.info && err.originalError.info.message) || err.message || '';
+  const msg =
+    (err.originalError && err.originalError.info && err.originalError.info.message) || err.message || '';
   const number = err.number || (err.originalError && err.originalError.info && err.originalError.info.number);
   if (number === 2627 || number === 2601) {
     if (msg.includes('UQ_HV_CCCD')) return [409, 'CCCD đã tồn tại'];
@@ -27,7 +28,7 @@ function mapDbError(err) {
     return [409, 'Dữ liệu bị trùng'];
   }
   if (number === 547) return [400, 'Dữ liệu vi phạm ràng buộc của hệ thống'];
-  return null; // để error handler chung xử lý (500)
+  return null;
 }
 
 function getTodayVNDate() {
@@ -44,9 +45,9 @@ function isValidDateOnly(ngaySinh) {
   const month = Number(m[2]);
   const day = Number(m[3]);
   const utcDate = new Date(Date.UTC(year, month - 1, day));
-  return utcDate.getUTCFullYear() === year &&
-    utcDate.getUTCMonth() === month - 1 &&
-    utcDate.getUTCDate() === day;
+  return (
+    utcDate.getUTCFullYear() === year && utcDate.getUTCMonth() === month - 1 && utcDate.getUTCDate() === day
+  );
 }
 
 function duTuoi(ngaySinh, tuoiToiThieu) {
@@ -54,8 +55,8 @@ function duTuoi(ngaySinh, tuoiToiThieu) {
 
   const [year, month, day] = ngaySinh.split('-').map(Number);
   const eligibleYear = year + tuoiToiThieu;
-  const eligibleDay = month === 2 && day === 29 &&
-    new Date(Date.UTC(eligibleYear, 1, 29)).getUTCMonth() !== 1 ? 28 : day;
+  const eligibleDay =
+    month === 2 && day === 29 && new Date(Date.UTC(eligibleYear, 1, 29)).getUTCMonth() !== 1 ? 28 : day;
   const eligibleDate = `${eligibleYear}-${String(month).padStart(2, '0')}-${String(eligibleDay).padStart(2, '0')}`;
   return eligibleDate <= getTodayVNDate();
 }
@@ -91,10 +92,10 @@ function validateCreate(body) {
 
   if (!isOptionalText(body.email)) {
     errs.push('Email không hợp lệ');
-  } else if (body.email && (
-    body.email.trim().length > 100 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())
-  )) {
+  } else if (
+    body.email &&
+    (body.email.trim().length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim()))
+  ) {
     errs.push('Email không hợp lệ hoặc vượt quá 100 ký tự');
   }
 
@@ -117,28 +118,38 @@ function parsePositiveQueryInt(value, name, defaultValue) {
 
 function toMember(r) {
   return {
-    maHV: r.MaHV, hoTen: r.HoTen, sdt: r.SDT, email: r.Email, cccd: r.CCCD,
-    gioiTinh: r.GioiTinh, ngaySinh: r.NgaySinh, diaChi: r.DiaChi,
-    ngayDangKy: r.NgayDangKy, tenHang: r.TenHang, diemLoyalty: r.DiemLoyalty,
-    tongChiTieu12T: r.TongChiTieu12T, ngayCapNhatChiTieu: r.NgayCapNhatChiTieu,
+    maHV: r.MaHV,
+    hoTen: r.HoTen,
+    sdt: r.SDT,
+    email: r.Email,
+    cccd: r.CCCD,
+    gioiTinh: r.GioiTinh,
+    ngaySinh: r.NgaySinh,
+    diaChi: r.DiaChi,
+    ngayDangKy: r.NgayDangKy,
+    tenHang: r.TenHang,
+    diemLoyalty: r.DiemLoyalty,
+    tongChiTieu12T: r.TongChiTieu12T,
+    ngayCapNhatChiTieu: r.NgayCapNhatChiTieu,
   };
 }
 
 exports.search = async (req, res, next) => {
   try {
-    if (typeof req.query.q !== 'string') return fail(req, res, 400, 'Thiếu từ khóa tìm kiếm (q)');
+    if (typeof req.query.q !== 'string') return sendError(req, res, 'Thiếu từ khóa tìm kiếm (q)', 400);
     const q = req.query.q.trim();
-    if (!q) return fail(req, res, 400, 'Thiếu từ khóa tìm kiếm (q)');
+    if (!q) return sendError(req, res, 'Thiếu từ khóa tìm kiếm (q)', 400);
     const page = parsePositiveQueryInt(req.query.page, 'page', 1);
     const size = parsePositiveQueryInt(req.query.size, 'size', 20);
-    if (page === null) return fail(req, res, 400, 'page phải là số nguyên dương');
-    if (size === null) return fail(req, res, 400, 'size phải là số nguyên từ 1 đến 100');
+    if (page === null) return sendError(req, res, 'page phải là số nguyên dương', 400);
+    if (size === null) return sendError(req, res, 'size phải là số nguyên từ 1 đến 100', 400);
     if ((page - 1) * size > 2147483647) {
-      return fail(req, res, 400, 'page và size vượt quá giới hạn phân trang');
+      return sendError(req, res, 'page và size vượt quá giới hạn phân trang', 400);
     }
 
     const pool = await getPool();
-    const rq = pool.request()
+    const rq = pool
+      .request()
       .input('offset', sql.Int, (page - 1) * size)
       .input('size', sql.Int, size);
     const countRequest = pool.request();
@@ -158,7 +169,7 @@ exports.search = async (req, res, next) => {
       countRequest.input('qExact', sql.VarChar(12), q);
       whereClause = 'hv.CCCD = @qExact';
     } else {
-      const like = q.replace(/[\[%_]/g, (c) => '[' + c + ']');
+      const like = escapeLikePattern(q);
       rq.input('qName', sql.NVarChar(200), '%' + like + '%');
       countRequest.input('qName', sql.NVarChar(200), '%' + like + '%');
       whereClause = 'hv.HoTen LIKE @qName';
@@ -176,27 +187,36 @@ exports.search = async (req, res, next) => {
     ]);
 
     const rows = r.recordset;
-    return ok(req, res, {
+    return sendSuccess(req, res, {
       items: rows.map((x) => ({
-        maHV: x.MaHV, hoTen: x.HoTen, sdt: x.SDT, email: x.Email, cccd: x.CCCD,
-        tenHang: x.TenHang, diemLoyalty: x.DiemLoyalty,
+        maHV: x.MaHV,
+        hoTen: x.HoTen,
+        sdt: x.SDT,
+        email: x.Email,
+        cccd: x.CCCD,
+        tenHang: x.TenHang,
+        diemLoyalty: x.DiemLoyalty,
       })),
-      total: countResult.recordset[0].Total, page, size,
+      total: countResult.recordset[0].Total,
+      page,
+      size,
     });
-  } catch (e) { next(e); }
+  } catch (e) {
+    next(e);
+  }
 };
 
 exports.getById = async (req, res, next) => {
   try {
     const maHV = req.params.id;
-    if (maHV.length > 10) return fail(req, res, 404, 'Không tìm thấy hội viên');
+    if (maHV.length > 10) return sendError(req, res, 'Không tìm thấy hội viên', 404);
     const pool = await getPool();
     const hv = await pool.request().input('MaHV', sql.VarChar(10), maHV).query(`
       SELECT hv.MaHV, hv.HoTen, hv.SDT, hv.Email, hv.CCCD, hv.GioiTinh, hv.NgaySinh, hv.DiaChi,
              hv.NgayDangKy, hv.DiemLoyalty, hv.TongChiTieu12T, hv.NgayCapNhatChiTieu, h.TenHang
       FROM HOI_VIEN hv JOIN HANG_HOI_VIEN h ON h.MaHang = hv.MaHang
       WHERE hv.MaHV = @MaHV`);
-    if (!hv.recordset.length) return fail(req, res, 404, 'Không tìm thấy hội viên');
+    if (!hv.recordset.length) return sendError(req, res, 'Không tìm thấy hội viên', 404);
 
     const goi = await pool.request().input('MaHV', sql.VarChar(10), maHV).query(`
       SELECT d.MaHD, d.STT, g.TenGoi, g.LoaiGoi, d.NgayBatDau, d.NgayHetHan,
@@ -207,21 +227,29 @@ exports.getById = async (req, res, next) => {
       WHERE hd.MaHV = @MaHV
       ORDER BY d.NgayHetHan DESC`);
 
-    return ok(req, res, {
+    return sendSuccess(req, res, {
       ...toMember(hv.recordset[0]),
       goiSoHuu: goi.recordset.map((d) => ({
-        maHD: d.MaHD, stt: d.STT, tenGoi: d.TenGoi, loaiGoi: d.LoaiGoi,
-        ngayBatDau: d.NgayBatDau, ngayHetHan: d.NgayHetHan,
-        soBuoiPTConLai: d.SoBuoiPTConLai, daSuDungSpa: !!d.DaSuDungSpa, trangThai: d.TrangThai,
+        maHD: d.MaHD,
+        stt: d.STT,
+        tenGoi: d.TenGoi,
+        loaiGoi: d.LoaiGoi,
+        ngayBatDau: d.NgayBatDau,
+        ngayHetHan: d.NgayHetHan,
+        soBuoiPTConLai: d.SoBuoiPTConLai,
+        daSuDungSpa: !!d.DaSuDungSpa,
+        trangThai: d.TrangThai,
       })),
     });
-  } catch (e) { next(e); }
+  } catch (e) {
+    next(e);
+  }
 };
 
 exports.create = async (req, res, next) => {
   const b = req.body || {};
   const errs = validateCreate(b);
-  if (errs.length) return fail(req, res, 400, errs.join('; '));
+  if (errs.length) return sendError(req, res, errs.join('; '), 400);
 
   let tx;
   try {
@@ -249,44 +277,54 @@ exports.create = async (req, res, next) => {
       .input('CCCD', sql.VarChar(12), b.cccd.trim())
       .input('GioiTinh', sql.NVarChar(5), b.gioiTinh)
       .input('NgaySinh', sql.Date, b.ngaySinh.trim())
-      .input('DiaChi', sql.NVarChar(255), b.diaChi ? b.diaChi.trim() : null)
-      .query(`
+      .input('DiaChi', sql.NVarChar(255), b.diaChi ? b.diaChi.trim() : null).query(`
         INSERT INTO HOI_VIEN (MaHV, HoTen, SDT, Email, CCCD, GioiTinh, NgaySinh, DiaChi)
         VALUES (@MaHV, @HoTen, @SDT, @Email, @CCCD, @GioiTinh, @NgaySinh, @DiaChi)`);
 
-    const member = await new sql.Request(tx)
-      .input('MaHV', sql.VarChar(10), maHV)
-      .query(`
+    const member = await new sql.Request(tx).input('MaHV', sql.VarChar(10), maHV).query(`
         SELECT h.TenHang, hv.DiemLoyalty
         FROM HOI_VIEN hv
         JOIN HANG_HOI_VIEN h ON h.MaHang = hv.MaHang
         WHERE hv.MaHV = @MaHV`);
 
     await tx.commit();
-    return ok(req, res, {
-      maHV,
-      tenHang: member.recordset[0].TenHang,
-      diemLoyalty: member.recordset[0].DiemLoyalty,
-    }, 'Đăng ký hội viên thành công', 201);
+    return sendSuccess(
+      req,
+      res,
+      {
+        maHV,
+        tenHang: member.recordset[0].TenHang,
+        diemLoyalty: member.recordset[0].DiemLoyalty,
+      },
+      'Đăng ký hội viên thành công',
+      201,
+    );
   } catch (e) {
-    if (tx) { try { await tx.rollback(); } catch { /* đã rollback */ } }
+    if (tx) {
+      try {
+        await tx.rollback();
+      } catch {
+        /* đã rollback */
+      }
+    }
     const mapped = mapDbError(e);
-    if (mapped) return fail(req, res, mapped[0], mapped[1]);
+    if (mapped) return sendError(req, res, mapped[1], mapped[0]);
     next(e);
   }
 };
 
 exports.update = async (req, res, next) => {
   try {
-    if (req.params.id.length > 10) return fail(req, res, 404, 'Không tìm thấy hội viên');
+    if (req.params.id.length > 10) return sendError(req, res, 'Không tìm thấy hội viên', 404);
     const b = req.body || {};
     if (!b || typeof b !== 'object' || Array.isArray(b)) {
-      return fail(req, res, 400, 'Nội dung yêu cầu không hợp lệ');
+      return sendError(req, res, 'Nội dung yêu cầu không hợp lệ', 400);
     }
     const bad = Object.keys(b).filter((key) => FORBIDDEN_UPDATE.has(key.toLowerCase()));
-    if (bad.length) return fail(req, res, 400, 'Không được sửa trực tiếp: ' + bad.join(', '));
+    if (bad.length) return sendError(req, res, 'Không được sửa trực tiếp: ' + bad.join(', '), 400);
     const unsupported = Object.keys(b).filter((key) => !UPDATE_FIELDS.has(key));
-    if (unsupported.length) return fail(req, res, 400, 'Trường không được hỗ trợ: ' + unsupported.join(', '));
+    if (unsupported.length)
+      return sendError(req, res, 'Trường không được hỗ trợ: ' + unsupported.join(', '), 400);
 
     const sets = [];
     const pool = await getPool();
@@ -294,32 +332,35 @@ exports.update = async (req, res, next) => {
 
     if ('sdt' in b) {
       const sdt = typeof b.sdt === 'string' ? b.sdt.trim() : '';
-      if (!SDT_RE.test(sdt)) return fail(req, res, 400, 'SĐT phải gồm 10 chữ số, bắt đầu bằng 0');
-      sets.push('SDT = @SDT'); rq.input('SDT', sql.VarChar(10), sdt);
+      if (!SDT_RE.test(sdt)) return sendError(req, res, 'SĐT phải gồm 10 chữ số, bắt đầu bằng 0', 400);
+      sets.push('SDT = @SDT');
+      rq.input('SDT', sql.VarChar(10), sdt);
     }
     if ('email' in b) {
-      if (!isOptionalText(b.email)) return fail(req, res, 400, 'Email không hợp lệ');
+      if (!isOptionalText(b.email)) return sendError(req, res, 'Email không hợp lệ', 400);
       const email = b.email ? b.email.trim().toLowerCase() : '';
       if (email && (email.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
-        return fail(req, res, 400, 'Email không hợp lệ hoặc vượt quá 100 ký tự');
+        return sendError(req, res, 'Email không hợp lệ hoặc vượt quá 100 ký tự', 400);
       }
-      sets.push('Email = @Email'); rq.input('Email', sql.VarChar(100), email || null);
+      sets.push('Email = @Email');
+      rq.input('Email', sql.VarChar(100), email || null);
     }
     if ('diaChi' in b) {
       if (!isOptionalText(b.diaChi) || (b.diaChi && b.diaChi.trim().length > 255)) {
-        return fail(req, res, 400, 'Địa chỉ không hợp lệ hoặc vượt quá 255 ký tự');
+        return sendError(req, res, 'Địa chỉ không hợp lệ hoặc vượt quá 255 ký tự', 400);
       }
       const diaChi = b.diaChi ? b.diaChi.trim() : '';
-      sets.push('DiaChi = @DiaChi'); rq.input('DiaChi', sql.NVarChar(255), diaChi || null);
+      sets.push('DiaChi = @DiaChi');
+      rq.input('DiaChi', sql.NVarChar(255), diaChi || null);
     }
-    if (!sets.length) return fail(req, res, 400, 'Không có trường nào để cập nhật (sdt, email, diaChi)');
+    if (!sets.length) return sendError(req, res, 'Không có trường nào để cập nhật (sdt, email, diaChi)', 400);
 
     const r = await rq.query(`UPDATE HOI_VIEN SET ${sets.join(', ')} WHERE MaHV = @MaHV`);
-    if (r.rowsAffected[0] === 0) return fail(req, res, 404, 'Không tìm thấy hội viên');
-    return ok(req, res, { maHV: req.params.id }, 'Cập nhật thành công');
+    if (r.rowsAffected[0] === 0) return sendError(req, res, 'Không tìm thấy hội viên', 404);
+    return sendSuccess(req, res, { maHV: req.params.id }, 'Cập nhật thành công');
   } catch (e) {
     const mapped = mapDbError(e);
-    if (mapped) return fail(req, res, mapped[0], mapped[1]);
+    if (mapped) return sendError(req, res, mapped[1], mapped[0]);
     next(e);
   }
 };

@@ -6,11 +6,6 @@ const SUBSCRIPTION_STATUSES = ['Sắp hết hạn', 'Đang hiệu lực', 'Chờ
 const PACKAGE_FIELDS = new Set(['tenGoi', 'loaiGoi', 'thoiHan', 'soBuoiPT', 'gia']);
 const MAX_PRICE = 999999999999999;
 
-const ok = (req, res, data, message = 'Thành công', status = 200) =>
-  sendSuccess(req, res, data, message, status);
-const fail = (req, res, status, message, data = null) =>
-  sendError(req, res, message, status, data);
-
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -106,8 +101,9 @@ function sqlErrorDetails(err) {
   const precedingNumbers = Array.isArray(err?.precedingErrors)
     ? err.precedingErrors.map((preceding) => preceding?.number ?? preceding?.originalError?.info?.number)
     : [];
-  const numbers = [err?.number, info?.number, ...precedingNumbers]
-    .filter((number) => number !== undefined && number !== null);
+  const numbers = [err?.number, info?.number, ...precedingNumbers].filter(
+    (number) => number !== undefined && number !== null,
+  );
   return {
     numbers,
     number: numbers[0],
@@ -118,21 +114,24 @@ function sqlErrorDetails(err) {
 function sendDatabaseError(req, res, next, err) {
   const { numbers, number, message } = sqlErrorDetails(err);
   if (numbers.includes(51040)) {
-    return fail(req, res, 403, message);
+    return sendError(req, res, message, 403);
   }
   if (numbers.includes(51041)) {
-    return fail(req, res, 404, message);
+    return sendError(req, res, message, 404);
   }
   if (number === 2627 || number === 2601) {
-    return fail(req, res, 409, message.includes('UQ_GOI_TenGoi')
-      ? 'Tên gói đã tồn tại'
-      : 'Dữ liệu gói bị trùng');
+    return sendError(
+      req,
+      res,
+      message.includes('UQ_GOI_TenGoi') ? 'Tên gói đã tồn tại' : 'Dữ liệu gói bị trùng',
+      409,
+    );
   }
   if (number === 547) {
-    return fail(req, res, 409, 'Dữ liệu vi phạm ràng buộc của hệ thống');
+    return sendError(req, res, 'Dữ liệu vi phạm ràng buộc của hệ thống', 409);
   }
   if (number >= 50000) {
-    return fail(req, res, 400, message);
+    return sendError(req, res, message, 400);
   }
   return next(err);
 }
@@ -153,27 +152,25 @@ exports.listPackages = async (req, res, next) => {
     const allowedQuery = new Set(['loaiGoi']);
     const unexpected = Object.keys(req.query).filter((key) => !allowedQuery.has(key));
     if (unexpected.length) {
-      return fail(req, res, 400, `Tham số không được hỗ trợ: ${unexpected.join(', ')}`);
+      return sendError(req, res, `Tham số không được hỗ trợ: ${unexpected.join(', ')}`, 400);
     }
 
     let loaiGoi = req.query.loaiGoi;
     if (loaiGoi !== undefined) {
       if (typeof loaiGoi !== 'string' || !PACKAGE_TYPES.includes(loaiGoi)) {
-        return fail(req, res, 400, `loaiGoi phải là một trong: ${PACKAGE_TYPES.join(', ')}`);
+        return sendError(req, res, `loaiGoi phải là một trong: ${PACKAGE_TYPES.join(', ')}`, 400);
       }
     } else {
       loaiGoi = null;
     }
 
     const pool = await getPool();
-    const result = await pool.request()
-      .input('LoaiGoi', sql.NVarChar(10), loaiGoi)
-      .query(`
+    const result = await pool.request().input('LoaiGoi', sql.NVarChar(10), loaiGoi).query(`
         SELECT MaGoi, TenGoi, LoaiGoi, ThoiHan, SoBuoiPT, Gia
         FROM dbo.GOI_DICH_VU
         WHERE @LoaiGoi IS NULL OR LoaiGoi = @LoaiGoi
         ORDER BY LoaiGoi, ThoiHan, TenGoi`);
-    return ok(req, res, result.recordset.map(toPackage), 'Lấy danh sách gói thành công');
+    return sendSuccess(req, res, result.recordset.map(toPackage), 'Lấy danh sách gói thành công');
   } catch (err) {
     return sendDatabaseError(req, res, next, err);
   }
@@ -182,17 +179,15 @@ exports.listPackages = async (req, res, next) => {
 exports.getPackageById = async (req, res, next) => {
   try {
     const maGoi = readIdentifier(req.params.id, 'maGoi', 10);
-    if (maGoi.error) return fail(req, res, 400, maGoi.error);
+    if (maGoi.error) return sendError(req, res, maGoi.error, 400);
 
     const pool = await getPool();
-    const result = await pool.request()
-      .input('MaGoi', sql.VarChar(10), maGoi.value)
-      .query(`
+    const result = await pool.request().input('MaGoi', sql.VarChar(10), maGoi.value).query(`
         SELECT MaGoi, TenGoi, LoaiGoi, ThoiHan, SoBuoiPT, Gia
         FROM dbo.GOI_DICH_VU
         WHERE MaGoi = @MaGoi`);
-    if (!result.recordset.length) return fail(req, res, 404, 'Không tìm thấy gói dịch vụ');
-    return ok(req, res, toPackage(result.recordset[0]), 'Lấy thông tin gói thành công');
+    if (!result.recordset.length) return sendError(req, res, 'Không tìm thấy gói dịch vụ', 404);
+    return sendSuccess(req, res, toPackage(result.recordset[0]), 'Lấy thông tin gói thành công');
   } catch (err) {
     return sendDatabaseError(req, res, next, err);
   }
@@ -200,7 +195,7 @@ exports.getPackageById = async (req, res, next) => {
 
 exports.createPackage = async (req, res, next) => {
   const input = readPackageInput(req.body);
-  if (input.error) return fail(req, res, 400, input.error);
+  if (input.error) return sendError(req, res, input.error, 400);
 
   let transaction;
   try {
@@ -225,52 +220,51 @@ exports.createPackage = async (req, res, next) => {
       .input('LoaiGoi', sql.NVarChar(10), input.value.loaiGoi)
       .input('ThoiHan', sql.TinyInt, input.value.thoiHan)
       .input('SoBuoiPT', sql.SmallInt, input.value.soBuoiPT)
-      .input('Gia', sql.Decimal(15, 0), input.value.gia)
-      .query(`
+      .input('Gia', sql.Decimal(15, 0), input.value.gia).query(`
         INSERT INTO dbo.GOI_DICH_VU (MaGoi, TenGoi, LoaiGoi, ThoiHan, SoBuoiPT, Gia)
         OUTPUT INSERTED.MaGoi, INSERTED.TenGoi, INSERTED.LoaiGoi,
                INSERTED.ThoiHan, INSERTED.SoBuoiPT, INSERTED.Gia
         VALUES (@MaGoi, @TenGoi, @LoaiGoi, @ThoiHan, @SoBuoiPT, @Gia)`);
 
     await transaction.commit();
-    return ok(req, res, toPackage(result.recordset[0]), 'Tạo gói dịch vụ thành công', 201);
+    return sendSuccess(req, res, toPackage(result.recordset[0]), 'Tạo gói dịch vụ thành công', 201);
   } catch (err) {
     if (transaction) {
       try {
         await transaction.rollback();
       } catch (rollbackError) {
-        console.error('Không thể rollback giao dịch tạo gói:', rollbackError);
+        console.error('Không thể rollback giao dịch tạo gói:', rollbackError.code || rollbackError.name);
       }
     }
-    if (err.statusCode) return fail(req, res, err.statusCode, err.message);
+    if (err.statusCode) return sendError(req, res, err.message, err.statusCode);
     return sendDatabaseError(req, res, next, err);
   }
 };
 
 exports.updatePackage = async (req, res, next) => {
   const maGoi = readIdentifier(req.params.id, 'maGoi', 10);
-  if (maGoi.error) return fail(req, res, 400, maGoi.error);
+  if (maGoi.error) return sendError(req, res, maGoi.error, 400);
   const input = readPackageInput(req.body);
-  if (input.error) return fail(req, res, 400, input.error);
+  if (input.error) return sendError(req, res, input.error, 400);
 
   try {
     const pool = await getPool();
-    const result = await pool.request()
+    const result = await pool
+      .request()
       .input('MaGoi', sql.VarChar(10), maGoi.value)
       .input('TenGoi', sql.NVarChar(100), input.value.tenGoi)
       .input('LoaiGoi', sql.NVarChar(10), input.value.loaiGoi)
       .input('ThoiHan', sql.TinyInt, input.value.thoiHan)
       .input('SoBuoiPT', sql.SmallInt, input.value.soBuoiPT)
-      .input('Gia', sql.Decimal(15, 0), input.value.gia)
-      .query(`
+      .input('Gia', sql.Decimal(15, 0), input.value.gia).query(`
         UPDATE dbo.GOI_DICH_VU
         SET TenGoi = @TenGoi, LoaiGoi = @LoaiGoi, ThoiHan = @ThoiHan,
             SoBuoiPT = @SoBuoiPT, Gia = @Gia
         OUTPUT INSERTED.MaGoi, INSERTED.TenGoi, INSERTED.LoaiGoi,
                INSERTED.ThoiHan, INSERTED.SoBuoiPT, INSERTED.Gia
         WHERE MaGoi = @MaGoi`);
-    if (!result.recordset.length) return fail(req, res, 404, 'Không tìm thấy gói dịch vụ');
-    return ok(req, res, toPackage(result.recordset[0]), 'Cập nhật gói dịch vụ thành công');
+    if (!result.recordset.length) return sendError(req, res, 'Không tìm thấy gói dịch vụ', 404);
+    return sendSuccess(req, res, toPackage(result.recordset[0]), 'Cập nhật gói dịch vụ thành công');
   } catch (err) {
     return sendDatabaseError(req, res, next, err);
   }
@@ -281,29 +275,31 @@ exports.listSubscriptions = async (req, res, next) => {
     const allowedQuery = new Set(['maHV', 'trangThai', 'sapHetHan', 'page', 'size']);
     const unexpected = Object.keys(req.query).filter((key) => !allowedQuery.has(key));
     if (unexpected.length) {
-      return fail(req, res, 400, `Tham số không được hỗ trợ: ${unexpected.join(', ')}`);
+      return sendError(req, res, `Tham số không được hỗ trợ: ${unexpected.join(', ')}`, 400);
     }
 
     const pagination = readPagination(req.query);
-    if (pagination.error) return fail(req, res, 400, pagination.error);
+    if (pagination.error) return sendError(req, res, pagination.error, 400);
 
     let maHV = null;
     if (req.query.maHV !== undefined) {
       const parsed = readIdentifier(req.query.maHV, 'maHV', 10);
-      if (parsed.error) return fail(req, res, 400, parsed.error);
+      if (parsed.error) return sendError(req, res, parsed.error, 400);
       maHV = parsed.value;
     }
 
     const trangThai = req.query.trangThai;
     if (trangThai !== undefined && !SUBSCRIPTION_STATUSES.includes(trangThai)) {
-      return fail(req, res, 400, `trangThai phải là một trong: ${SUBSCRIPTION_STATUSES.join(', ')}`);
+      return sendError(req, res, `trangThai phải là một trong: ${SUBSCRIPTION_STATUSES.join(', ')}`, 400);
     }
 
     let sapHetHan = false;
     if (req.query.sapHetHan !== undefined) {
-      if (typeof req.query.sapHetHan !== 'string'
-        || !['true', 'false', '1', '0'].includes(req.query.sapHetHan)) {
-        return fail(req, res, 400, 'sapHetHan phải là true, false, 1 hoặc 0');
+      if (
+        typeof req.query.sapHetHan !== 'string' ||
+        !['true', 'false', '1', '0'].includes(req.query.sapHetHan)
+      ) {
+        return sendError(req, res, 'sapHetHan phải là true, false, 1 hoặc 0', 400);
       }
       sapHetHan = req.query.sapHetHan === 'true' || req.query.sapHetHan === '1';
     }
@@ -324,8 +320,7 @@ exports.listSubscriptions = async (req, res, next) => {
       createRequest()
         .input('Offset', sql.Int, pagination.offset)
         .input('Size', sql.Int, pagination.size)
-        .input('TrangThai', sql.NVarChar(30), trangThai || null)
-        .query(`
+        .input('TrangThai', sql.NVarChar(30), trangThai || null).query(`
           SELECT hd.MaHV, hv.HoTen, g.TenGoi, g.LoaiGoi, d.MaHD, d.STT,
                  d.NgayBatDau, d.NgayHetHan, d.SoBuoiPTConLai, d.DaSuDungSpa, st.TrangThai
           FROM dbo.DANG_KY_GOI d
@@ -350,9 +345,7 @@ exports.listSubscriptions = async (req, res, next) => {
           ${whereClause}
           ORDER BY d.NgayHetHan, d.MaHD, d.STT
           OFFSET @Offset ROWS FETCH NEXT @Size ROWS ONLY`),
-      createRequest()
-        .input('TrangThai', sql.NVarChar(30), trangThai || null)
-        .query(`
+      createRequest().input('TrangThai', sql.NVarChar(30), trangThai || null).query(`
         SELECT COUNT(*) AS Total
         FROM dbo.DANG_KY_GOI d
         JOIN dbo.HOA_DON hd ON hd.MaHD = d.MaHD
@@ -376,24 +369,29 @@ exports.listSubscriptions = async (req, res, next) => {
         ${whereClause}`),
     ]);
 
-    return ok(req, res, {
-      items: rows.recordset.map((row) => ({
-        maHV: row.MaHV,
-        hoTen: row.HoTen,
-        tenGoi: row.TenGoi,
-        loaiGoi: row.LoaiGoi,
-        maHD: row.MaHD,
-        stt: row.STT,
-        ngayBatDau: row.NgayBatDau,
-        ngayHetHan: row.NgayHetHan,
-        soBuoiPTConLai: row.SoBuoiPTConLai,
-        daSuDungSpa: Boolean(row.DaSuDungSpa),
-        trangThai: row.TrangThai,
-      })),
-      total: count.recordset[0].Total,
-      page: pagination.page,
-      size: pagination.size,
-    }, 'Lấy danh sách đăng ký gói thành công');
+    return sendSuccess(
+      req,
+      res,
+      {
+        items: rows.recordset.map((row) => ({
+          maHV: row.MaHV,
+          hoTen: row.HoTen,
+          tenGoi: row.TenGoi,
+          loaiGoi: row.LoaiGoi,
+          maHD: row.MaHD,
+          stt: row.STT,
+          ngayBatDau: row.NgayBatDau,
+          ngayHetHan: row.NgayHetHan,
+          soBuoiPTConLai: row.SoBuoiPTConLai,
+          daSuDungSpa: Boolean(row.DaSuDungSpa),
+          trangThai: row.TrangThai,
+        })),
+        total: count.recordset[0].Total,
+        page: pagination.page,
+        size: pagination.size,
+      },
+      'Lấy danh sách đăng ký gói thành công',
+    );
   } catch (err) {
     return sendDatabaseError(req, res, next, err);
   }
@@ -418,25 +416,26 @@ function readSaleInput(body, includeMember) {
 
 async function addSubscription(req, res, next, renew) {
   const input = readSaleInput(req.body, renew);
-  if (input.error) return fail(req, res, 400, input.error);
+  if (input.error) return sendError(req, res, input.error, 400);
 
   try {
     const pool = await getPool();
-    const invoice = await pool.request()
-      .input('MaHD', sql.VarChar(15), input.value.maHD)
-      .query(`
+    const invoice = await pool.request().input('MaHD', sql.VarChar(15), input.value.maHD).query(`
         SELECT MaCN
         FROM dbo.HOA_DON
         WHERE MaHD = @MaHD`);
     if (!invoice.recordset.length) {
-      return fail(req, res, 404, 'Không tìm thấy hóa đơn');
+      return sendError(req, res, 'Không tìm thấy hóa đơn', 404);
     }
 
     const isSystemAdmin = req.user?.chucVu === 'Quản lý cấp cao';
-    if (!isSystemAdmin && req.user?.maCN !== undefined
-      && req.user?.maCN !== null
-      && req.user.maCN !== invoice.recordset[0].MaCN) {
-      return fail(req, res, 403, 'Hóa đơn không thuộc chi nhánh của người dùng');
+    if (
+      !isSystemAdmin &&
+      req.user?.maCN !== undefined &&
+      req.user?.maCN !== null &&
+      req.user.maCN !== invoice.recordset[0].MaCN
+    ) {
+      return sendError(req, res, 'Hóa đơn không thuộc chi nhánh của người dùng', 403);
     }
 
     const request = pool.request();
@@ -446,32 +445,34 @@ async function addSubscription(req, res, next, renew) {
       .input('MaGoi', sql.VarChar(10), input.value.maGoi)
       .output('STT', sql.SmallInt)
       .output('DonGia', sql.Decimal(15, 0));
-    const result = await request.execute(renew
-      ? 'dbo.SP_GOI_GiaHan'
-      : 'dbo.SP_GOI_ThemVaoHoaDon');
+    const result = await request.execute(renew ? 'dbo.SP_GOI_GiaHan' : 'dbo.SP_GOI_ThemVaoHoaDon');
 
     const row = result.recordset?.[0] || {};
     const stt = result.output?.STT ?? row.STT;
     const donGia = result.output?.DonGia ?? row.DonGia;
     if (stt === undefined || stt === null || donGia === undefined || donGia === null) {
-      return fail(req, res, 400, 'Stored procedure không trả đủ kết quả đăng ký gói');
+      return sendError(req, res, 'Stored procedure không trả đủ kết quả đăng ký gói', 400);
     }
 
-    return ok(req, res, {
-      maHV: input.value.maHV ?? null,
-      maHD: input.value.maHD,
-      maGoi: input.value.maGoi,
-      stt,
-      donGia,
-    }, renew ? 'Gia hạn gói thành công' : 'Thêm gói vào hóa đơn thành công', 201);
+    return sendSuccess(
+      req,
+      res,
+      {
+        maHV: input.value.maHV ?? null,
+        maHD: input.value.maHD,
+        maGoi: input.value.maGoi,
+        stt,
+        donGia,
+      },
+      renew ? 'Gia hạn gói thành công' : 'Thêm gói vào hóa đơn thành công',
+      201,
+    );
   } catch (err) {
     return sendDatabaseError(req, res, next, err);
   }
 }
 
 // POST /subscriptions/activate — SP chỉ thêm gói chờ kích hoạt vào hóa đơn.
-exports.activateSubscription = (req, res, next) =>
-  addSubscription(req, res, next, false);
+exports.activateSubscription = (req, res, next) => addSubscription(req, res, next, false);
 
-exports.renewSubscription = (req, res, next) =>
-  addSubscription(req, res, next, true);
+exports.renewSubscription = (req, res, next) => addSubscription(req, res, next, true);

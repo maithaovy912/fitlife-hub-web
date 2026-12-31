@@ -7,10 +7,10 @@ const GHI = ['Lễ tân', 'Quản lý chi nhánh'];
 
 router.use(verifyToken);
 
-// '/search' phải khai báo TRƯỚC '/:id'
+// Khai báo /search trước để Express không nhận 'search' làm mã hội viên.
 router.get('/search', requireRoles(...XEM), ctrl.search);
-router.post('/',      requireRoles(...GHI), ctrl.create);
-router.get('/:id',    requireRoles(...XEM), ctrl.getById);
-router.put('/:id',    requireRoles(...GHI), ctrl.update);
+router.post('/', requireRoles(...GHI), ctrl.create);
+router.get('/:id', requireRoles(...XEM), ctrl.getById);
+router.put('/:id', requireRoles(...GHI), ctrl.update);
 
 module.exports = router;

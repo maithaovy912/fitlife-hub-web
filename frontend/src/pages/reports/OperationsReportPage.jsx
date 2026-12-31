@@ -34,19 +34,12 @@ import {
   TrophyOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import dayjs from 'dayjs';
+import { getDefaultDateRange } from './dateRange';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { ROLE } from '../../constants/roles';
-import {
-  PaymentMixDonutChart,
-  RevenueTrendChart,
-  SystemBranchBarChart,
-} from './RevenueCharts';
-import {
-  OccupancyHourlyChart,
-  OccupancyPeakBreakdownChart,
-} from './OccupancyCharts';
+import { PaymentMixDonutChart, RevenueTrendChart, SystemBranchBarChart } from './RevenueCharts';
+import { OccupancyHourlyChart, OccupancyPeakBreakdownChart } from './OccupancyCharts';
 
 const { RangePicker } = DatePicker;
 const { Title, Text } = Typography;
@@ -68,10 +61,6 @@ const TIME_SLOT_OPTIONS = [
 ];
 
 const MAX_OCCUPANCY_DAYS = 92;
-
-function getDefaultDateRange() {
-  return [dayjs().startOf('month'), dayjs()];
-}
 
 export default function OperationsReportPage() {
   const { user } = useAuth();
@@ -260,7 +249,9 @@ export default function OperationsReportPage() {
       setOccupancyLoading(false);
       setOccupancyRows([]);
       setOccupancyLatencyMs(null);
-      setOccupancyError(`Khoảng ngày báo cáo lấp đầy tối đa là ${MAX_OCCUPANCY_DAYS} ngày (đang chọn ${totalDays} ngày).`);
+      setOccupancyError(
+        `Khoảng ngày báo cáo lấp đầy tối đa là ${MAX_OCCUPANCY_DAYS} ngày (đang chọn ${totalDays} ngày).`,
+      );
       return;
     }
 
@@ -341,7 +332,7 @@ export default function OperationsReportPage() {
 
     const peakRow = rows.reduce(
       (best, item) => (Number(item.DoanhThu || 0) > Number(best?.DoanhThu || -1) ? item : best),
-      null
+      null,
     );
 
     return {
@@ -371,8 +362,9 @@ export default function OperationsReportPage() {
     const capacity = liveOccupancy?.SucChuaToiDa ?? occupancyRows[0]?.SucChuaToiDa ?? 0;
     const totalEntries = occupancyRows.reduce((acc, item) => acc + Number(item.SoLuotVao || 0), 0);
     const peakRow = occupancyRows.reduce(
-      (best, item) => (Number(item.TyLeLapDayCaoNhat || 0) > Number(best?.TyLeLapDayCaoNhat || -1) ? item : best),
-      null
+      (best, item) =>
+        Number(item.TyLeLapDayCaoNhat || 0) > Number(best?.TyLeLapDayCaoNhat || -1) ? item : best,
+      null,
     );
     return {
       capacity,
@@ -470,10 +462,24 @@ export default function OperationsReportPage() {
   ];
 
   const periodColumns = [
-    { title: 'Kỳ bắt đầu', dataIndex: 'KyBatDau', render: formatDate, key: 'KyBatDau', className: 'report-value', width: 130 },
+    {
+      title: 'Kỳ bắt đầu',
+      dataIndex: 'KyBatDau',
+      render: formatDate,
+      key: 'KyBatDau',
+      className: 'report-value',
+      width: 130,
+    },
     { title: 'Mã CN', dataIndex: 'MaCN', key: 'MaCN', className: 'report-value', width: 95 },
     { title: 'Tên chi nhánh', dataIndex: 'TenCN', key: 'TenCN' },
-    { title: 'Số hóa đơn', dataIndex: 'SoHoaDon', key: 'SoHoaDon', className: 'report-value', align: 'right', width: 115 },
+    {
+      title: 'Số hóa đơn',
+      dataIndex: 'SoHoaDon',
+      key: 'SoHoaDon',
+      className: 'report-value',
+      align: 'right',
+      width: 115,
+    },
     {
       title: 'Doanh thu',
       dataIndex: 'DoanhThu',
@@ -494,10 +500,7 @@ export default function OperationsReportPage() {
         if (pct === null || pct === undefined) return <Text type="secondary">—</Text>;
         const isUp = pct >= 0;
         return (
-          <Tag
-            color={isUp ? 'success' : 'error'}
-            icon={isUp ? <ArrowUpOutlined /> : <ArrowDownOutlined />}
-          >
+          <Tag color={isUp ? 'success' : 'error'} icon={isUp ? <ArrowUpOutlined /> : <ArrowDownOutlined />}>
             {isUp ? '+' : ''}
             {pct.toFixed(1)}%
           </Tag>
@@ -513,7 +516,14 @@ export default function OperationsReportPage() {
       key: 'HinhThucThanhToan',
       render: (val) => val || 'Chưa rõ',
     },
-    { title: 'Số hóa đơn', dataIndex: 'SoHoaDon', key: 'SoHoaDon', className: 'report-value', align: 'right', width: 140 },
+    {
+      title: 'Số hóa đơn',
+      dataIndex: 'SoHoaDon',
+      key: 'SoHoaDon',
+      className: 'report-value',
+      align: 'right',
+      width: 140,
+    },
     {
       title: 'Doanh thu',
       dataIndex: 'DoanhThu',
@@ -540,7 +550,14 @@ export default function OperationsReportPage() {
     },
     { title: 'Mã CN', dataIndex: 'MaCN', key: 'MaCN', className: 'report-value', width: 110 },
     { title: 'Tên chi nhánh', dataIndex: 'TenCN', key: 'TenCN' },
-    { title: 'Số hóa đơn', dataIndex: 'SoHoaDon', key: 'SoHoaDon', className: 'report-value', align: 'right', width: 130 },
+    {
+      title: 'Số hóa đơn',
+      dataIndex: 'SoHoaDon',
+      key: 'SoHoaDon',
+      className: 'report-value',
+      align: 'right',
+      width: 130,
+    },
     {
       title: 'Doanh thu',
       dataIndex: 'DoanhThu',
@@ -558,13 +575,7 @@ export default function OperationsReportPage() {
       width: 220,
       render: (val) => {
         const percent = Number(val || 0);
-        return (
-          <Progress
-            percent={percent}
-            size="small"
-            format={(p) => `${Number(p || 0).toFixed(2)}%`}
-          />
-        );
+        return <Progress percent={percent} size="small" format={(p) => `${Number(p || 0).toFixed(2)}%`} />;
       },
     },
   ];
@@ -646,9 +657,7 @@ export default function OperationsReportPage() {
                 <Statistic
                   title="Biến động kỳ gần nhất"
                   value={
-                    branchSummary.latestGrowthPct !== null
-                      ? Math.abs(branchSummary.latestGrowthPct)
-                      : '—'
+                    branchSummary.latestGrowthPct !== null ? Math.abs(branchSummary.latestGrowthPct) : '—'
                   }
                   precision={branchSummary.latestGrowthPct !== null ? 1 : undefined}
                   prefix={
@@ -715,7 +724,9 @@ export default function OperationsReportPage() {
               loading={revenueLoading}
               pagination={{ pageSize: 10 }}
               locale={{
-                emptyText: <Empty description="Không có dữ liệu doanh thu theo kỳ trong khoảng ngày đã chọn" />,
+                emptyText: (
+                  <Empty description="Không có dữ liệu doanh thu theo kỳ trong khoảng ngày đã chọn" />
+                ),
               }}
             />
           </Card>
@@ -848,7 +859,8 @@ export default function OperationsReportPage() {
             description={
               <span>
                 <strong>Lượt vào</strong> là số lần khách quét thẻ vào phòng tập trong khung giờ đã chọn.{' '}
-                <strong>Đang có mặt</strong> tính cả những khách đã vào từ trước và vẫn còn tập trong khung giờ này. Khi tỷ lệ lấp đầy đạt <strong>90% trở lên</strong>, báo cáo hiển thị cảnh báo màu đỏ.
+                <strong>Đang có mặt</strong> tính cả những khách đã vào từ trước và vẫn còn tập trong khung
+                giờ này. Khi tỷ lệ lấp đầy đạt <strong>90% trở lên</strong>, báo cáo hiển thị cảnh báo màu đỏ.
               </span>
             }
           />
@@ -926,8 +938,8 @@ export default function OperationsReportPage() {
                     !hasLiveData
                       ? { color: '#8c8c8c' }
                       : liveOverload
-                      ? { color: '#cf1322' }
-                      : { color: '#389e0d' }
+                        ? { color: '#cf1322' }
+                        : { color: '#389e0d' }
                   }
                 />
                 {liveError ? (
@@ -937,7 +949,8 @@ export default function OperationsReportPage() {
                 ) : hasLiveData ? (
                   <Text type="secondary" style={{ fontSize: 13 }}>
                     Đang lấp đầy: <strong>{liveRate.toFixed(1)}%</strong>
-                    <br />Bao gồm cả khách vào từ hôm trước và chưa quét thẻ ra.
+                    <br />
+                    Bao gồm cả khách vào từ hôm trước và chưa quét thẻ ra.
                   </Text>
                 ) : (
                   <Text type="secondary" style={{ fontSize: 13 }}>
@@ -972,7 +985,11 @@ export default function OperationsReportPage() {
                   title={`Cao điểm (${occupancySummary.peakSlot})`}
                   value={occupancySummary.peakRate}
                   precision={2}
-                  prefix={<FireOutlined style={{ color: occupancySummary.peakRate >= 90 ? '#cf1322' : '#fa8c16' }} />}
+                  prefix={
+                    <FireOutlined
+                      style={{ color: occupancySummary.peakRate >= 90 ? '#cf1322' : '#fa8c16' }}
+                    />
+                  }
                   suffix="%"
                   valueStyle={occupancySummary.peakRate >= 90 ? { color: '#cf1322' } : undefined}
                 />
@@ -1015,9 +1032,7 @@ export default function OperationsReportPage() {
             Báo cáo vận hành
           </Title>
         </Space>
-        <Text type="secondary">
-          Doanh thu được tính vào ngày khách thanh toán hóa đơn.
-        </Text>
+        <Text type="secondary">Doanh thu được tính vào ngày khách thanh toán hóa đơn.</Text>
       </Space>
 
       <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />

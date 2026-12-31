@@ -6,8 +6,13 @@ const { sendSuccess, sendError } = require('../utils/response');
 async function login(req, res) {
   const { tenDangNhap, matKhau } = req.body || {};
   const username = typeof tenDangNhap === 'string' ? tenDangNhap.trim() : '';
-  if (!username || username.length > 50 || typeof matKhau !== 'string' || !matKhau
-      || Buffer.byteLength(matKhau) > 72) {
+  if (
+    !username ||
+    username.length > 50 ||
+    typeof matKhau !== 'string' ||
+    !matKhau ||
+    Buffer.byteLength(matKhau) > 72
+  ) {
     return sendError(req, res, 'Tên đăng nhập hoặc mật khẩu không hợp lệ.', 400);
   }
 
@@ -16,7 +21,7 @@ async function login(req, res) {
     // Không cho tên đăng nhập nhân viên trùng cấu hình BGD được nâng quyền.
     const isDirector = !employee && isDirectorUsername(username);
     const hash = isDirector ? process.env.BGD_PASSWORD_HASH : employee?.passwordHash;
-    if (!hash || !await bcrypt.compare(matKhau, hash)) {
+    if (!hash || !(await bcrypt.compare(matKhau, hash))) {
       return sendError(req, res, 'Tên đăng nhập hoặc mật khẩu không đúng.', 401);
     }
 
@@ -26,9 +31,11 @@ async function login(req, res) {
     }
     const { maNV, maCN, chucVu, laHLV, laQuanLy } = user;
     const token = jwt.sign({ maNV, maCN, chucVu, laHLV, laQuanLy }, process.env.JWT_SECRET, {
-      algorithm: 'HS256', expiresIn: '8h', subject: isDirector ? username : maNV,
+      algorithm: 'HS256',
+      expiresIn: '8h',
+      subject: isDirector ? username : maNV,
     });
-    if (!isDirector && !await recordLogin(maNV)) {
+    if (!isDirector && !(await recordLogin(maNV))) {
       return sendError(req, res, 'Tài khoản đã ngừng hoạt động.', 403);
     }
     res.set('Cache-Control', 'no-store');

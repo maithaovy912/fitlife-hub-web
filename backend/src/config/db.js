@@ -22,16 +22,10 @@ let poolPromise = null;
 
 async function getPool() {
   if (!poolPromise) {
-    poolPromise = new sql.ConnectionPool(dbConfig)
-      .connect()
-      .then((pool) => {
-        console.log(`✅ Đã kết nối SQL Server: ${dbConfig.server}:${dbConfig.port}/${dbConfig.database}`);
-        return pool;
-      })
-      .catch((err) => {
-        poolPromise = null;
-        throw err;
-      });
+    poolPromise = new sql.ConnectionPool(dbConfig).connect().catch((err) => {
+      poolPromise = null;
+      throw err;
+    });
   }
   return poolPromise;
 }

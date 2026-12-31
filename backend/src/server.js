@@ -8,11 +8,11 @@ async function startServer() {
   try {
     await getPool();
   } catch (err) {
-    console.warn('⚠️ Chưa kết nối được SQL Server lúc khởi động:', err.message);
+    console.warn('Chưa kết nối được SQL Server lúc khởi động:', err.code || err.name);
   }
 
   app.listen(PORT, () => {
-    console.log(`FitLife Hub Backend đang chạy tại http://localhost:${PORT}`);
+    console.info(`FitLife Hub Backend đang chạy tại http://localhost:${PORT}`);
   });
 }
 

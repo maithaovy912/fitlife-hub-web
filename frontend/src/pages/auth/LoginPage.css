@@ -5,7 +5,9 @@
   place-items: center;
   padding: 32px 20px;
 }
-.login-panel { width: min(380px, 100%); }
+.login-panel {
+  width: min(380px, 100%);
+}
 .login-wordmark {
   display: flex;
   align-items: center;
@@ -14,10 +16,13 @@
   font-size: 36px;
   font-weight: 850;
   line-height: 1.2;
-  letter-spacing: -.055em;
+  letter-spacing: -0.055em;
   margin-bottom: 23px;
 }
-.login-wordmark .portal-brand-mark { width: 1.12em; height: 1.12em; }
+.login-wordmark .portal-brand-mark {
+  width: 1.12em;
+  height: 1.12em;
+}
 .login-form {
   padding: 32px 34px;
   border: 1px solid white;
@@ -25,14 +30,42 @@
   background: #fffffff0;
   box-shadow: 0 16px 40px #557b9412;
 }
-.login-form h1 { text-align: center; font-size: 28px; line-height: 1.2; font-weight: 850; letter-spacing: -.035em; }
-.login-form p { text-align: center; font-size: 15px; margin: 7px 0 25px; color: #536e80; }
-.login-form .ant-form-item { margin-bottom: 18px; }
-.login-form .ant-form-item-label label { font-weight: 750; }
-.login-form .ant-input-lg, .login-form .ant-input-affix-wrapper-lg { min-height: 44px; }
-.login-form .ant-input-affix-wrapper input { min-height: 0; }
-.login-form .ant-btn { min-height: 46px; margin-top: 4px; font-weight: 800; }
+.login-form h1 {
+  text-align: center;
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 850;
+  letter-spacing: -0.035em;
+}
+.login-form p {
+  text-align: center;
+  font-size: 15px;
+  margin: 7px 0 25px;
+  color: #536e80;
+}
+.login-form .ant-form-item {
+  margin-bottom: 18px;
+}
+.login-form .ant-form-item-label label {
+  font-weight: 750;
+}
+.login-form .ant-input-lg,
+.login-form .ant-input-affix-wrapper-lg {
+  min-height: 44px;
+}
+.login-form .ant-input-affix-wrapper input {
+  min-height: 0;
+}
+.login-form .ant-btn {
+  min-height: 46px;
+  margin-top: 4px;
+  font-weight: 800;
+}
 @media (max-width: 760px) {
-  .login-wordmark { font-size: 29px; }
-  .login-form { padding: 28px; }
+  .login-wordmark {
+    font-size: 29px;
+  }
+  .login-form {
+    padding: 28px;
+  }
 }

@@ -12,7 +12,12 @@ router.post('/packages', verifyToken, requireRoles(...GHI_GOI), ctrl.createPacka
 router.put('/packages/:id', verifyToken, requireRoles(...GHI_GOI), ctrl.updatePackage);
 
 router.get('/subscriptions', verifyToken, requireRoles(...XEM_GOI), ctrl.listSubscriptions);
-router.post('/subscriptions/activate', verifyToken, requireRoles(...GIAO_DICH_GOI), ctrl.activateSubscription);
+router.post(
+  '/subscriptions/activate',
+  verifyToken,
+  requireRoles(...GIAO_DICH_GOI),
+  ctrl.activateSubscription,
+);
 router.post('/subscriptions/renew', verifyToken, requireRoles(...GIAO_DICH_GOI), ctrl.renewSubscription);
 
 module.exports = router;

@@ -1,5 +1,7 @@
 const { sql, getPool } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
+const { createHttpError } = require('../utils/httpError');
+const { pad2, formatSqlDate, formatSqlDateTime } = require('../utils/sqlDate');
 
 const ROLES = {
   RECEPTIONIST: 'Lễ tân',
@@ -14,12 +16,6 @@ const PT_STATUS = {
 };
 
 const VALID_STATUS_SET = new Set(Object.values(PT_STATUS));
-
-function createHttpError(statusCode, message) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  return err;
-}
 
 function pickField(obj, ...keys) {
   if (!obj) return undefined;
@@ -37,10 +33,6 @@ function parsePositiveInt(rawVal, fieldName) {
     throw createHttpError(400, `${fieldName} phải là số nguyên dương hợp lệ`);
   }
   return num;
-}
-
-function pad2(n) {
-  return String(n).padStart(2, '0');
 }
 
 function resolveBranchScope(user, requestedMaCN) {
@@ -108,7 +100,7 @@ function parseWallClockDateTime(rawDateTime) {
     };
   }
 
-  // Dạng có timezone (Z hoặc ±HH:mm) -> quy đổi về wall-clock giờ VN (+07:00)
+  // Quy đổi thời điểm có múi giờ về giờ Việt Nam trước khi ghi DATETIME2.
   const parsed = new Date(str);
   if (Number.isNaN(parsed.getTime())) {
     throw createHttpError(400, 'Định dạng ngayGioTap không hợp lệ (yêu cầu YYYY-MM-DDTHH:mm:ss)');
@@ -117,37 +109,27 @@ function parseWallClockDateTime(rawDateTime) {
   const vnDate = new Date(vnMs);
   const wallClockStr = `${vnDate.getUTCFullYear()}-${pad2(vnDate.getUTCMonth() + 1)}-${pad2(vnDate.getUTCDate())}T${pad2(vnDate.getUTCHours())}:${pad2(vnDate.getUTCMinutes())}:${pad2(vnDate.getUTCSeconds())}`;
   return {
-    sqlDate: new Date(Date.UTC(
-      vnDate.getUTCFullYear(),
-      vnDate.getUTCMonth(),
-      vnDate.getUTCDate(),
-      vnDate.getUTCHours(),
-      vnDate.getUTCMinutes(),
-      vnDate.getUTCSeconds()
-    )),
+    sqlDate: new Date(
+      Date.UTC(
+        vnDate.getUTCFullYear(),
+        vnDate.getUTCMonth(),
+        vnDate.getUTCDate(),
+        vnDate.getUTCHours(),
+        vnDate.getUTCMinutes(),
+        vnDate.getUTCSeconds(),
+      ),
+    ),
     wallClockStr,
   };
 }
 
-function formatSqlDateTime(val) {
-  if (!val) return null;
-  if (val instanceof Date) {
-    return `${val.getUTCFullYear()}-${pad2(val.getUTCMonth() + 1)}-${pad2(val.getUTCDate())}T${pad2(val.getUTCHours())}:${pad2(val.getUTCMinutes())}:${pad2(val.getUTCSeconds())}`;
-  }
-  return String(val);
-}
-
-function formatSqlDate(val) {
-  if (!val) return null;
-  if (val instanceof Date) {
-    return `${val.getUTCFullYear()}-${pad2(val.getUTCMonth() + 1)}-${pad2(val.getUTCDate())}`;
-  }
-  return String(val).slice(0, 10);
-}
-
 function buildHourlySlots(gioMo, gioDong) {
-  const [openH, openM] = String(gioMo || '05:30').split(':').map(Number);
-  const [closeH, closeM] = String(gioDong || '22:00').split(':').map(Number);
+  const [openH, openM] = String(gioMo || '05:30')
+    .split(':')
+    .map(Number);
+  const [closeH, closeM] = String(gioDong || '22:00')
+    .split(':')
+    .map(Number);
   const openTotal = openH * 60 + openM;
   const closeTotal = closeH * 60 + closeM;
 
@@ -161,13 +143,15 @@ function buildHourlySlots(gioMo, gioDong) {
   return slots;
 }
 
-async function checkBookingAccess(pool, maLH, user, { trainerSelfOnly = false, allowMissingInMock = false } = {}) {
+async function checkBookingAccess(
+  pool,
+  maLH,
+  user,
+  { trainerSelfOnly = false, allowMissingInMock = false } = {},
+) {
   const isMockMode = allowMissingInMock && process.env.USE_MOCK_SP === 'true';
   try {
-    const result = await pool
-      .request()
-      .input('MaLH', sql.Int, maLH)
-      .query(`
+    const result = await pool.request().input('MaLH', sql.Int, maLH).query(`
         SELECT lh.MaLH, lh.MaHD, lh.STT, lh.MaHLV, lh.MaCN, lh.NgayGioTap,
                lh.TrangThai, lh.DiemDanhGia, dkg.SoBuoiPTConLai
         FROM LICH_HEN_PT lh
@@ -234,16 +218,14 @@ async function getSchedule(req, res, next) {
     const rawNgay = pickField(req.query, 'ngay', 'Ngay') || pickField(req.query, 'ngayGioTap', 'NgayGioTap');
 
     const targetMaCN = resolveBranchScope(req.user, rawMaCN);
-    const ngay = rawNgay && String(rawNgay).length > 10
-      ? parseDateOnly(String(rawNgay).slice(0, 10))
-      : parseDateOnly(rawNgay);
+    const ngay =
+      rawNgay && String(rawNgay).length > 10
+        ? parseDateOnly(String(rawNgay).slice(0, 10))
+        : parseDateOnly(rawNgay);
 
     const pool = await getPool();
 
-    const branchResult = await pool
-      .request()
-      .input('MaCN', sql.VarChar(10), targetMaCN)
-      .query(`
+    const branchResult = await pool.request().input('MaCN', sql.VarChar(10), targetMaCN).query(`
         SELECT MaCN, TenCN,
                CONVERT(VARCHAR(5), GioMo, 108) AS GioMo,
                CONVERT(VARCHAR(5), GioDong, 108) AS GioDong
@@ -260,8 +242,7 @@ async function getSchedule(req, res, next) {
       .request()
       .input('MaCN', sql.VarChar(10), targetMaCN)
       .input('Ngay', sql.Date, ngay)
-      .input('MaHLV', sql.VarChar(10), maHLV)
-      .query(`
+      .input('MaHLV', sql.VarChar(10), maHLV).query(`
         SELECT nv.MaNV AS MaHLV, nv.HoTen, h.ChuyenMon, h.ChungChi
         FROM HLV h
         JOIN NHAN_VIEN nv ON nv.MaNV = h.MaNV
@@ -278,8 +259,7 @@ async function getSchedule(req, res, next) {
       .request()
       .input('MaCN', sql.VarChar(10), targetMaCN)
       .input('Ngay', sql.Date, ngay)
-      .input('MaHLV', sql.VarChar(10), maHLV)
-      .query(`
+      .input('MaHLV', sql.VarChar(10), maHLV).query(`
         SELECT lh.MaLH, lh.MaHD, lh.STT, lh.MaHLV, lh.NgayGioTap, lh.TrangThai,
                hd.MaHV, hv.HoTen AS TenHoiVien
         FROM LICH_HEN_PT lh
@@ -294,30 +274,35 @@ async function getSchedule(req, res, next) {
         ORDER BY lh.NgayGioTap, lh.MaLH
       `);
 
-    return sendSuccess(req, res, {
-      maCN: branch.MaCN,
-      tenCN: branch.TenCN,
-      ngay,
-      gioMo: branch.GioMo,
-      gioDong: branch.GioDong,
-      khungGio: buildHourlySlots(branch.GioMo, branch.GioDong),
-      huanLuyenVien: trainersResult.recordset.map((t) => ({
-        maHLV: t.MaHLV,
-        hoTen: t.HoTen,
-        chuyenMon: t.ChuyenMon,
-        chungChi: t.ChungChi,
-      })),
-      lichDaDat: bookingsResult.recordset.map((b) => ({
-        maLH: b.MaLH,
-        maHD: b.MaHD,
-        stt: b.STT,
-        maHLV: b.MaHLV,
-        ngayGioTap: formatSqlDateTime(b.NgayGioTap),
-        trangThai: b.TrangThai,
-        maHV: b.MaHV,
-        tenHoiVien: b.TenHoiVien,
-      })),
-    }, 'Lấy lịch HLV thành công');
+    return sendSuccess(
+      req,
+      res,
+      {
+        maCN: branch.MaCN,
+        tenCN: branch.TenCN,
+        ngay,
+        gioMo: branch.GioMo,
+        gioDong: branch.GioDong,
+        khungGio: buildHourlySlots(branch.GioMo, branch.GioDong),
+        huanLuyenVien: trainersResult.recordset.map((t) => ({
+          maHLV: t.MaHLV,
+          hoTen: t.HoTen,
+          chuyenMon: t.ChuyenMon,
+          chungChi: t.ChungChi,
+        })),
+        lichDaDat: bookingsResult.recordset.map((b) => ({
+          maLH: b.MaLH,
+          maHD: b.MaHD,
+          stt: b.STT,
+          maHLV: b.MaHLV,
+          ngayGioTap: formatSqlDateTime(b.NgayGioTap),
+          trangThai: b.TrangThai,
+          maHV: b.MaHV,
+          tenHoiVien: b.TenHoiVien,
+        })),
+      },
+      'Lấy lịch HLV thành công',
+    );
   } catch (err) {
     return handleControllerError(req, res, next, err);
   }
@@ -332,7 +317,9 @@ async function listBookings(req, res, next) {
     const tuNgayRaw = pickField(req.query, 'tuNgay', 'TuNgay');
     const denNgayRaw = pickField(req.query, 'denNgay', 'DenNgay');
     const rawChuaDanhGia = pickField(req.query, 'chuaDanhGia', 'ChuaDanhGia');
-    const rawSort = String(pickField(req.query, 'sort', 'Sort') || 'desc').trim().toLowerCase();
+    const rawSort = String(pickField(req.query, 'sort', 'Sort') || 'desc')
+      .trim()
+      .toLowerCase();
 
     if (trangThai && !VALID_STATUS_SET.has(trangThai)) {
       return sendError(req, res, "Trạng thái phải thuộc {'Đã đặt', 'Đã hoàn thành', 'Hủy'}", 400);
@@ -382,8 +369,7 @@ async function listBookings(req, res, next) {
       .input('DenNgay', sql.Date, denNgay)
       .input('ChuaDanhGia', sql.Bit, filterChuaDanhGia)
       .input('Offset', sql.Int, offset)
-      .input('Size', sql.Int, size)
-      .query(`
+      .input('Size', sql.Int, size).query(`
         SELECT lh.MaLH, lh.MaHD, lh.STT, lh.MaCN, cn.TenCN,
                lh.MaHLV, nv.HoTen AS TenHLV,
                hd.MaHV, hv.HoTen AS TenHoiVien, hv.SDT AS SdtHoiVien,
@@ -414,29 +400,34 @@ async function listBookings(req, res, next) {
     const rows = result.recordset || [];
     const total = rows.length > 0 ? rows[0].Total : 0;
 
-    return sendSuccess(req, res, {
-      items: rows.map((row) => ({
-        maLH: row.MaLH,
-        maHD: row.MaHD,
-        stt: row.STT,
-        maCN: row.MaCN,
-        tenCN: row.TenCN,
-        maHLV: row.MaHLV,
-        tenHLV: row.TenHLV,
-        maHV: row.MaHV,
-        tenHoiVien: row.TenHoiVien,
-        sdtHoiVien: row.SdtHoiVien,
-        soBuoiPTConLai: row.SoBuoiPTConLai,
-        ngayGioTap: formatSqlDateTime(row.NgayGioTap),
-        trangThai: row.TrangThai,
-        diemDanhGia: row.DiemDanhGia,
-        nhanXet: row.NhanXet,
-        ngayDanhGia: formatSqlDateTime(row.NgayDanhGia),
-      })),
-      total,
-      page,
-      size,
-    }, 'Lấy danh sách lịch hẹn PT thành công');
+    return sendSuccess(
+      req,
+      res,
+      {
+        items: rows.map((row) => ({
+          maLH: row.MaLH,
+          maHD: row.MaHD,
+          stt: row.STT,
+          maCN: row.MaCN,
+          tenCN: row.TenCN,
+          maHLV: row.MaHLV,
+          tenHLV: row.TenHLV,
+          maHV: row.MaHV,
+          tenHoiVien: row.TenHoiVien,
+          sdtHoiVien: row.SdtHoiVien,
+          soBuoiPTConLai: row.SoBuoiPTConLai,
+          ngayGioTap: formatSqlDateTime(row.NgayGioTap),
+          trangThai: row.TrangThai,
+          diemDanhGia: row.DiemDanhGia,
+          nhanXet: row.NhanXet,
+          ngayDanhGia: formatSqlDateTime(row.NgayDanhGia),
+        })),
+        total,
+        page,
+        size,
+      },
+      'Lấy danh sách lịch hẹn PT thành công',
+    );
   } catch (err) {
     return handleControllerError(req, res, next, err);
   }
@@ -460,10 +451,7 @@ async function getMemberPTPackages(req, res, next) {
       return sendError(req, res, 'Không tìm thấy hội viên', 404);
     }
 
-    const pkgRes = await pool
-      .request()
-      .input('MaHV', sql.VarChar(10), maHV)
-      .query(`
+    const pkgRes = await pool.request().input('MaHV', sql.VarChar(10), maHV).query(`
         SELECT dkg.MaHD, dkg.STT, dkg.MaGoi, g.TenGoi, g.SoBuoiPT,
                dkg.NgayBatDau, dkg.NgayHetHan, dkg.SoBuoiPTConLai, dkg.TrangThai
         FROM DANG_KY_GOI dkg
@@ -475,24 +463,29 @@ async function getMemberPTPackages(req, res, next) {
         ORDER BY dkg.NgayBatDau ASC, dkg.MaHD ASC, dkg.STT ASC
       `);
 
-    return sendSuccess(req, res, {
-      hoiVien: {
-        maHV: hv.MaHV,
-        hoTen: hv.HoTen,
-        sdt: hv.SDT,
+    return sendSuccess(
+      req,
+      res,
+      {
+        hoiVien: {
+          maHV: hv.MaHV,
+          hoTen: hv.HoTen,
+          sdt: hv.SDT,
+        },
+        goiPT: pkgRes.recordset.map((p) => ({
+          maHD: p.MaHD,
+          stt: p.STT,
+          maGoi: p.MaGoi,
+          tenGoi: p.TenGoi,
+          soBuoiPT: p.SoBuoiPT,
+          soBuoiPTConLai: p.SoBuoiPTConLai,
+          ngayBatDau: formatSqlDate(p.NgayBatDau),
+          ngayHetHan: formatSqlDate(p.NgayHetHan),
+          trangThai: p.TrangThai,
+        })),
       },
-      goiPT: pkgRes.recordset.map((p) => ({
-        maHD: p.MaHD,
-        stt: p.STT,
-        maGoi: p.MaGoi,
-        tenGoi: p.TenGoi,
-        soBuoiPT: p.SoBuoiPT,
-        soBuoiPTConLai: p.SoBuoiPTConLai,
-        ngayBatDau: formatSqlDate(p.NgayBatDau),
-        ngayHetHan: formatSqlDate(p.NgayHetHan),
-        trangThai: p.TrangThai,
-      })),
-    }, 'Lấy danh sách gói PT của hội viên thành công');
+      'Lấy danh sách gói PT của hội viên thành công',
+    );
   } catch (err) {
     return handleControllerError(req, res, next, err);
   }
@@ -551,18 +544,24 @@ async function bookPT(req, res, next) {
 
     const soBuoiPTConLai = await fetchRemainingPTSessions(pool, maHD, stt);
 
-    return sendSuccess(req, res, {
-      maLH,
-      ketQua: ketQua || 'Đặt lịch thành công',
-      maHV,
-      maHD,
-      stt,
-      maCN: targetMaCN,
-      maHLV,
-      ngayGioTap: wallClockStr,
-      trangThai: PT_STATUS.BOOKED,
-      soBuoiPTConLai,
-    }, ketQua || 'Đặt lịch hẹn PT thành công', 201);
+    return sendSuccess(
+      req,
+      res,
+      {
+        maLH,
+        ketQua: ketQua || 'Đặt lịch thành công',
+        maHV,
+        maHD,
+        stt,
+        maCN: targetMaCN,
+        maHLV,
+        ngayGioTap: wallClockStr,
+        trangThai: PT_STATUS.BOOKED,
+        soBuoiPTConLai,
+      },
+      ketQua || 'Đặt lịch hẹn PT thành công',
+      201,
+    );
   } catch (err) {
     return handleControllerError(req, res, next, err);
   }
@@ -590,16 +589,19 @@ async function cancelPT(req, res, next) {
     const rawHoanBuoi = result.output?.HoanBuoi ?? row.HoanBuoi ?? false;
     const hoanBuoi = Boolean(rawHoanBuoi);
 
-    const soBuoiPTConLai = booking
-      ? await fetchRemainingPTSessions(pool, booking.MaHD, booking.STT)
-      : null;
+    const soBuoiPTConLai = booking ? await fetchRemainingPTSessions(pool, booking.MaHD, booking.STT) : null;
 
-    return sendSuccess(req, res, {
-      maLH,
-      trangThai,
-      hoanBuoi,
-      soBuoiPTConLai,
-    }, hoanBuoi ? 'Hủy lịch hẹn PT thành công (đã hoàn 1 buổi tập)' : 'Hủy lịch hẹn PT thành công');
+    return sendSuccess(
+      req,
+      res,
+      {
+        maLH,
+        trangThai,
+        hoanBuoi,
+        soBuoiPTConLai,
+      },
+      hoanBuoi ? 'Hủy lịch hẹn PT thành công (đã hoàn 1 buổi tập)' : 'Hủy lịch hẹn PT thành công',
+    );
   } catch (err) {
     return handleControllerError(req, res, next, err);
   }
@@ -626,14 +628,19 @@ async function completePT(req, res, next) {
     const trangThaiMoi = result.output?.TrangThaiMoi ?? row.TrangThaiMoi ?? PT_STATUS.COMPLETED;
     const soBuoiConLai = result.output?.SoBuoiConLai ?? row.SoBuoiConLai ?? null;
 
-    return sendSuccess(req, res, {
-      maLH,
-      trangThai: trangThaiMoi,
-      maHD: booking?.MaHD ?? null,
-      stt: booking?.STT ?? null,
-      soBuoiPTConLaiTruoc: booking?.SoBuoiPTConLai ?? null,
-      soBuoiPTConLai: soBuoiConLai,
-    }, 'Xác nhận hoàn thành buổi tập PT thành công');
+    return sendSuccess(
+      req,
+      res,
+      {
+        maLH,
+        trangThai: trangThaiMoi,
+        maHD: booking?.MaHD ?? null,
+        stt: booking?.STT ?? null,
+        soBuoiPTConLaiTruoc: booking?.SoBuoiPTConLai ?? null,
+        soBuoiPTConLai: soBuoiConLai,
+      },
+      'Xác nhận hoàn thành buổi tập PT thành công',
+    );
   } catch (err) {
     return handleControllerError(req, res, next, err);
   }
@@ -669,8 +676,7 @@ async function reviewPT(req, res, next) {
       .request()
       .input('MaLH', sql.Int, maLH)
       .input('DiemDanhGia', sql.TinyInt, score)
-      .input('NhanXet', sql.NVarChar(500), nhanXet || null)
-      .query(`
+      .input('NhanXet', sql.NVarChar(500), nhanXet || null).query(`
         UPDATE LICH_HEN_PT
         SET DiemDanhGia = @DiemDanhGia,
             NhanXet = @NhanXet,
@@ -686,12 +692,17 @@ async function reviewPT(req, res, next) {
       return sendError(req, res, 'Không thể lưu đánh giá (trạng thái chưa hoàn thành hoặc đã đánh giá)', 409);
     }
 
-    return sendSuccess(req, res, {
-      maLH: updated.MaLH,
-      diemDanhGia: updated.DiemDanhGia,
-      nhanXet: updated.NhanXet,
-      ngayDanhGia: formatSqlDateTime(updated.NgayDanhGia),
-    }, 'Đánh giá buổi tập PT thành công');
+    return sendSuccess(
+      req,
+      res,
+      {
+        maLH: updated.MaLH,
+        diemDanhGia: updated.DiemDanhGia,
+        nhanXet: updated.NhanXet,
+        ngayDanhGia: formatSqlDateTime(updated.NgayDanhGia),
+      },
+      'Đánh giá buổi tập PT thành công',
+    );
   } catch (err) {
     return handleControllerError(req, res, next, err);
   }

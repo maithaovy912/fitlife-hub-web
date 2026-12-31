@@ -15,37 +15,25 @@ router.use(verifyToken);
 router.get(
   '/products',
   requireRoles(ROLES.RECEPTIONIST, ROLES.SALES, ROLES.BRANCH_MANAGER),
-  inventoryController.listProducts
+  inventoryController.listProducts,
 );
 
-router.post(
-  '/products',
-  requireRoles(ROLES.BRANCH_MANAGER),
-  inventoryController.createProduct
-);
+router.post('/products', requireRoles(ROLES.BRANCH_MANAGER), inventoryController.createProduct);
 
-router.put(
-  '/products/:maSP',
-  requireRoles(ROLES.BRANCH_MANAGER),
-  inventoryController.updateProduct
-);
+router.put('/products/:maSP', requireRoles(ROLES.BRANCH_MANAGER), inventoryController.updateProduct);
 
 router.get(
   '/stock',
   requireRoles(ROLES.RECEPTIONIST, ROLES.SALES, ROLES.BRANCH_MANAGER),
-  inventoryController.listStock
+  inventoryController.listStock,
 );
 
-router.post(
-  '/stock',
-  requireRoles(ROLES.SALES, ROLES.BRANCH_MANAGER),
-  inventoryController.createBranchStock
-);
+router.post('/stock', requireRoles(ROLES.SALES, ROLES.BRANCH_MANAGER), inventoryController.createBranchStock);
 
 router.patch(
   '/stock/:maCN/:maSP',
   requireRoles(ROLES.SALES, ROLES.BRANCH_MANAGER),
-  inventoryController.updateStock
+  inventoryController.updateStock,
 );
 
 module.exports = router;

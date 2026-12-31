@@ -14,9 +14,9 @@ app.use(latencyMiddleware);
 app.get('/api/health', async (req, res) => {
   try {
     const pool = await getPool();
-    const { recordset: [health] } = await pool.request()
-      .input('DatabaseName', sql.NVarChar(128), databaseName)
-      .query(`
+    const {
+      recordset: [health],
+    } = await pool.request().input('DatabaseName', sql.NVarChar(128), databaseName).query(`
         SELECT DB_NAME() AS dbName, GETDATE() AS serverTime,
           CASE WHEN DB_ID() = DB_ID(@DatabaseName) AND OBJECT_ID('dbo.TAI_KHOAN', 'U') IS NOT NULL
             THEN 1 ELSE 0 END AS ok`);

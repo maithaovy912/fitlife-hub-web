@@ -1,8 +1,12 @@
 const { getPool, sql } = require('../config/db');
 
 const director = {
-  maNV: null, hoTen: 'Ban Giám đốc', chucVu: 'Quản lý cấp cao',
-  maCN: null, laHLV: false, laQuanLy: false,
+  maNV: null,
+  hoTen: 'Ban Giám đốc',
+  chucVu: 'Quản lý cấp cao',
+  maCN: null,
+  laHLV: false,
+  laQuanLy: false,
 };
 
 function isDirectorUsername(username) {
@@ -10,7 +14,6 @@ function isDirectorUsername(username) {
   return Boolean(configured && process.env.BGD_PASSWORD_HASH && username === configured);
 }
 
-// Tra theo tên khi đăng nhập, theo mã nhân viên khi xác minh phiên.
 async function findEmployee({ tenDangNhap, maNV }) {
   const login = tenDangNhap !== undefined;
   const pool = await getPool();
@@ -35,11 +38,13 @@ async function findEmployee({ tenDangNhap, maNV }) {
 
   if (!recordset.length) return null;
   const { passwordHash, trangThai, ...user } = recordset[0];
-  const valid = recordset.length === 1 && user.maCN
-    && trangThai === 'Còn hoạt động'
-    && ['HLV', 'Quản lý chi nhánh', 'Lễ tân', 'Nhân viên bán hàng'].includes(user.chucVu)
-    && user.laHLV === (user.chucVu === 'HLV')
-    && user.laQuanLy === (user.chucVu === 'Quản lý chi nhánh');
+  const valid =
+    recordset.length === 1 &&
+    user.maCN &&
+    trangThai === 'Còn hoạt động' &&
+    ['HLV', 'Quản lý chi nhánh', 'Lễ tân', 'Nhân viên bán hàng'].includes(user.chucVu) &&
+    user.laHLV === (user.chucVu === 'HLV') &&
+    user.laQuanLy === (user.chucVu === 'Quản lý chi nhánh');
   return { passwordHash, user: valid ? user : null };
 }
 

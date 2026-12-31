@@ -1,30 +1,119 @@
-.staff-page { color: #112d4b; }
-.staff-page header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 6px 0 24px; }
-.staff-page > a + header { margin-top: 22px; }
-.staff-eyebrow { color: #52718f; font-size: 14px; margin-bottom: 5px; }
-.staff-page h2 { font-size: 20px; font-weight: 800; color: #16354a; margin-bottom: 24px; }
-.staff-page p { color: #526a82; margin: 6px 0; }
-.staff-stats, .staff-filter, .staff-details { display: grid; gap: 14px; margin-bottom: 22px; }
-.staff-stats { grid-template-columns: repeat(4, 1fr); }
-.staff-stats > div { background: #f8fcfe; color: #415f7b; padding: 18px 20px; border-radius: 12px; }
-.staff-stats > div:first-child { color: #315d7e; background: #dcecf7; }
-.staff-stats > div:nth-child(3) { background: #edf6fa; }
-.staff-stats > div:last-child { background: #e6f1f8; }
-.staff-stats strong { display: block; font-size: 30px; font-weight: 850; margin-top: 5px; color: #112d4b; }
-.staff-stats > div:first-child strong { color: #254f70; }
-.staff-filter { grid-template-columns: minmax(220px, 1fr) 190px 190px; }
-.staff-details { grid-template-columns: 1fr 1fr; margin-top: 22px; gap: 24px; }
-.staff-details section { padding: 22px; border: 1px solid #e1eaf3; border-radius: 12px; min-width: 0; overflow-wrap: anywhere; }
-.staff-details dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #edf1f5; }
-.staff-details dl > div:last-child { border: none; }
-.staff-details dt { color: #526a82; flex-shrink: 0; }
-.staff-details dd { text-align: right; font-weight: 700; }
+.staff-page {
+  color: #112d4b;
+}
+.staff-page header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 6px 0 24px;
+}
+.staff-page > a + header {
+  margin-top: 22px;
+}
+.staff-eyebrow {
+  color: #52718f;
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+.staff-page h2 {
+  font-size: 20px;
+  font-weight: 800;
+  color: #16354a;
+  margin-bottom: 24px;
+}
+.staff-page p {
+  color: #526a82;
+  margin: 6px 0;
+}
+.staff-stats,
+.staff-filter,
+.staff-details {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.staff-stats {
+  grid-template-columns: repeat(4, 1fr);
+}
+.staff-stats > div {
+  background: #f8fcfe;
+  color: #415f7b;
+  padding: 18px 20px;
+  border-radius: 12px;
+}
+.staff-stats > div:first-child {
+  color: #315d7e;
+  background: #dcecf7;
+}
+.staff-stats > div:nth-child(3) {
+  background: #edf6fa;
+}
+.staff-stats > div:last-child {
+  background: #e6f1f8;
+}
+.staff-stats strong {
+  display: block;
+  font-size: 30px;
+  font-weight: 850;
+  margin-top: 5px;
+  color: #112d4b;
+}
+.staff-stats > div:first-child strong {
+  color: #254f70;
+}
+.staff-filter {
+  grid-template-columns: minmax(220px, 1fr) 190px 190px;
+}
+.staff-details {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 22px;
+  gap: 24px;
+}
+.staff-details section {
+  padding: 22px;
+  border: 1px solid #e1eaf3;
+  border-radius: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.staff-details dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #edf1f5;
+}
+.staff-details dl > div:last-child {
+  border: none;
+}
+.staff-details dt {
+  color: #526a82;
+  flex-shrink: 0;
+}
+.staff-details dd {
+  text-align: right;
+  font-weight: 700;
+}
 @media (max-width: 1060px) {
-  .staff-filter, .staff-stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .staff-filter > :first-child { grid-column: 1 / -1; }
-  .staff-details { grid-template-columns: 1fr; }
+  .staff-filter,
+  .staff-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .staff-filter > :first-child {
+    grid-column: 1 / -1;
+  }
+  .staff-details {
+    grid-template-columns: 1fr;
+  }
 }
 @media (max-width: 670px) {
-  .staff-filter, .staff-stats { grid-template-columns: 1fr; }
-  .staff-details dl > div { flex-wrap: wrap; }
+  .staff-filter,
+  .staff-stats {
+    grid-template-columns: 1fr;
+  }
+  .staff-details dl > div {
+    flex-wrap: wrap;
+  }
 }

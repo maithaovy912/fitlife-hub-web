@@ -1,7 +1,7 @@
 const { sendError } = require('../utils/response');
 
-function errorHandler(err, req, res, next) {
-  console.error('❌ API Error:', err);
+function errorHandler(err, req, res, _next) {
+  console.error('Lỗi API:', err.number || err.code || err.name);
 
   if (err && err.name === 'RequestError') {
     const status = err.number >= 50000 ? 400 : 500;

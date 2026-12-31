@@ -1,11 +1,6 @@
-process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_for_pos_01';
-process.env.BGD_USERNAME = process.env.BGD_USERNAME || 'bgd_demo';
-process.env.BGD_PASSWORD_HASH = process.env.BGD_PASSWORD_HASH || '$2a$10$wMLuuJNn4JBJiBpH6ZsS6Ols0rNqps4XI7oUVyDUeK4cqAwHLGRLu';
-
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { once } = require('node:events');
-const jwt = require('jsonwebtoken');
+const { makeToken, startTestApi } = require('./helpers/api.cjs');
 
 const db = require('../src/config/db');
 let activeFakePool = null;
@@ -13,24 +8,55 @@ db.getPool = async () => activeFakePool;
 
 const app = require('../src/app');
 
-function makeToken(user) {
-  return jwt.sign(user, process.env.JWT_SECRET, {
-    algorithm: 'HS256',
-    expiresIn: '1h',
-    subject: user.maNV ? user.maNV : process.env.BGD_USERNAME,
-  });
-}
-
 const USERS = {
-  NV0001: { maNV: 'NV0001', hoTen: 'QL CN01', chucVu: 'Quản lý chi nhánh', maCN: 'CN01', laHLV: false, laQuanLy: true, trangThai: 'Còn hoạt động' },
-  NV0253: { maNV: 'NV0253', hoTen: 'LT CN01', chucVu: 'Lễ tân', maCN: 'CN01', laHLV: false, laQuanLy: false, trangThai: 'Còn hoạt động' },
-  NV0373: { maNV: 'NV0373', hoTen: 'BH CN01', chucVu: 'Nhân viên bán hàng', maCN: 'CN01', laHLV: false, laQuanLy: false, trangThai: 'Còn hoạt động' },
-  NV0013: { maNV: 'NV0013', hoTen: 'HLV CN01', chucVu: 'HLV', maCN: 'CN01', laHLV: true, laQuanLy: false, trangThai: 'Còn hoạt động' },
+  NV0001: {
+    maNV: 'NV0001',
+    hoTen: 'QL CN01',
+    chucVu: 'Quản lý chi nhánh',
+    maCN: 'CN01',
+    laHLV: false,
+    laQuanLy: true,
+    trangThai: 'Còn hoạt động',
+  },
+  NV0253: {
+    maNV: 'NV0253',
+    hoTen: 'LT CN01',
+    chucVu: 'Lễ tân',
+    maCN: 'CN01',
+    laHLV: false,
+    laQuanLy: false,
+    trangThai: 'Còn hoạt động',
+  },
+  NV0373: {
+    maNV: 'NV0373',
+    hoTen: 'BH CN01',
+    chucVu: 'Nhân viên bán hàng',
+    maCN: 'CN01',
+    laHLV: false,
+    laQuanLy: false,
+    trangThai: 'Còn hoạt động',
+  },
+  NV0013: {
+    maNV: 'NV0013',
+    hoTen: 'HLV CN01',
+    chucVu: 'HLV',
+    maCN: 'CN01',
+    laHLV: true,
+    laQuanLy: false,
+    trangThai: 'Còn hoạt động',
+  },
 };
 
 function createFakePool() {
   const members = {
-    HV00000001: { MaHV: 'HV00000001', HoTen: 'Nguyễn Văn An', SDT: '0901111111', DiemLoyalty: 10, TongChiTieu12T: 1000000, TenHang: 'Silver' },
+    HV00000001: {
+      MaHV: 'HV00000001',
+      HoTen: 'Nguyễn Văn An',
+      SDT: '0901111111',
+      DiemLoyalty: 10,
+      TongChiTieu12T: 1000000,
+      TenHang: 'Silver',
+    },
   };
   const products = {
     SP_12345: { MaSP: 'SP_12345', TenSP: 'SP Test 12345', LoaiSP: 'Phụ kiện khác', GiaBan: 12345 },
@@ -40,7 +66,13 @@ function createFakePool() {
     G01: { MaGoi: 'G01', TenGoi: 'Gym 3 tháng', LoaiGoi: 'Gym', ThoiHan: 3, SoBuoiPT: null, Gia: 1500000 },
   };
   const stocks = {
-    'CN01:SP_12345': { MaCN: 'CN01', MaSP: 'SP_12345', SoLuongTon: 20, SoLuongToiThieu: 5, TrangThai: 'Đang bán' },
+    'CN01:SP_12345': {
+      MaCN: 'CN01',
+      MaSP: 'SP_12345',
+      SoLuongTon: 20,
+      SoLuongToiThieu: 5,
+      TrangThai: 'Đang bán',
+    },
     'CN01:SP001': { MaCN: 'CN01', MaSP: 'SP001', SoLuongTon: 5, SoLuongToiThieu: 2, TrangThai: 'Đang bán' },
   };
   const invoices = new Map();
@@ -76,11 +108,15 @@ function createFakePool() {
           return { recordset: Object.values(packages) };
         }
         if (
-          sqlText.includes('SELECT MaHD, MaHV, MaCN, TrangThai FROM dbo.HOA_DON WHERE MaHD = @MaHD')
-          || sqlText.includes('SELECT MaHD, MaCN, TrangThai FROM dbo.HOA_DON WHERE MaHD = @MaHD')
+          sqlText.includes('SELECT MaHD, MaHV, MaCN, TrangThai FROM dbo.HOA_DON WHERE MaHD = @MaHD') ||
+          sqlText.includes('SELECT MaHD, MaCN, TrangThai FROM dbo.HOA_DON WHERE MaHD = @MaHD')
         ) {
           const inv = invoices.get(inputs.MaHD);
-          return { recordset: inv ? [{ MaHD: inv.MaHD, MaHV: inv.MaHV, MaCN: inv.MaCN, TrangThai: inv.TrangThai }] : [] };
+          return {
+            recordset: inv
+              ? [{ MaHD: inv.MaHD, MaHV: inv.MaHV, MaCN: inv.MaCN, TrangThai: inv.TrangThai }]
+              : [],
+          };
         }
         if (sqlText.includes('FROM dbo.HOA_DON hd') && sqlText.includes('WHERE hd.MaHD = @MaHD')) {
           const inv = invoices.get(inputs.MaHD);
@@ -106,21 +142,23 @@ function createFakePool() {
           };
         }
         if (sqlText.includes('FROM dbo.HOA_DON hd') && sqlText.includes('SELECT COUNT(*) AS Total')) {
-          const list = [...invoices.values()].filter((h) => (
-            h.MaCN === inputs.MaCN
-            && (!inputs.MaHD || h.MaHD === inputs.MaHD)
-            && (!inputs.MaHV || h.MaHV === inputs.MaHV)
-            && (!inputs.TrangThai || h.TrangThai === inputs.TrangThai)
-          ));
+          const list = [...invoices.values()].filter(
+            (h) =>
+              h.MaCN === inputs.MaCN &&
+              (!inputs.MaHD || h.MaHD === inputs.MaHD) &&
+              (!inputs.MaHV || h.MaHV === inputs.MaHV) &&
+              (!inputs.TrangThai || h.TrangThai === inputs.TrangThai),
+          );
           return { recordset: [{ Total: list.length }] };
         }
         if (sqlText.includes('FROM dbo.HOA_DON hd') && sqlText.includes('OFFSET @Offset ROWS')) {
-          const list = [...invoices.values()].filter((h) => (
-            h.MaCN === inputs.MaCN
-            && (!inputs.MaHD || h.MaHD === inputs.MaHD)
-            && (!inputs.MaHV || h.MaHV === inputs.MaHV)
-            && (!inputs.TrangThai || h.TrangThai === inputs.TrangThai)
-          ));
+          const list = [...invoices.values()].filter(
+            (h) =>
+              h.MaCN === inputs.MaCN &&
+              (!inputs.MaHD || h.MaHD === inputs.MaHD) &&
+              (!inputs.MaHV || h.MaHV === inputs.MaHV) &&
+              (!inputs.TrangThai || h.TrangThai === inputs.TrangThai),
+          );
           return { recordset: list.slice(inputs.Offset || 0, (inputs.Offset || 0) + (inputs.Size || 20)) };
         }
         throw new Error(`Unexpected SQL in test: ${sqlText.slice(0, 120)}`);
@@ -151,7 +189,14 @@ function createFakePool() {
             }
             const thanhTien = p.GiaBan * soLuong;
             tienSp += thanhTien;
-            spRows.push({ MaSP: p.MaSP, TenSP: p.TenSP, LoaiSP: p.LoaiSP, SoLuong: soLuong, DonGia: p.GiaBan, ThanhTien: thanhTien });
+            spRows.push({
+              MaSP: p.MaSP,
+              TenSP: p.TenSP,
+              LoaiSP: p.LoaiSP,
+              SoLuong: soLuong,
+              DonGia: p.GiaBan,
+              ThanhTien: thanhTien,
+            });
           }
 
           const pkgRows = [];
@@ -160,9 +205,18 @@ function createFakePool() {
             const g = packages[maGoi];
             tienGoi += g.Gia;
             pkgRows.push({
-              STT: i + 1, MaGoi: g.MaGoi, TenGoi: g.TenGoi, LoaiGoi: g.LoaiGoi,
-              ThoiHan: g.ThoiHan, SoBuoiPT: g.SoBuoiPT, NgayBatDau: null, NgayHetHan: null,
-              SoBuoiPTConLai: null, DaSuDungSpa: false, DonGia: g.Gia, TrangThai: 'Chờ kích hoạt',
+              STT: i + 1,
+              MaGoi: g.MaGoi,
+              TenGoi: g.TenGoi,
+              LoaiGoi: g.LoaiGoi,
+              ThoiHan: g.ThoiHan,
+              SoBuoiPT: g.SoBuoiPT,
+              NgayBatDau: null,
+              NgayHetHan: null,
+              SoBuoiPTConLai: null,
+              DaSuDungSpa: false,
+              DonGia: g.Gia,
+              TrangThai: 'Chờ kích hoạt',
             });
           });
 
@@ -170,12 +224,20 @@ function createFakePool() {
           const hv = members[inputs.MaHV];
           const nv = USERS[inputs.MaNVLap];
           invoices.set(maHD, {
-            MaHD: maHD, MaCN: inputs.MaCN, TenCN: 'FitLife Quận 1',
+            MaHD: maHD,
+            MaCN: inputs.MaCN,
+            TenCN: 'FitLife Quận 1',
             NgayLap: new Date(Date.UTC(2026, 11, 18, 22, 0, 0)),
-            MaHV: hv.MaHV, HoTen: hv.HoTen, SDT: hv.SDT,
-            MaNVLap: nv.maNV, TenNVLap: nv.hoTen,
-            TyLeGiamGia: inputs.TyLeGiamGia, TongThanhToan: tong,
-            HinhThucThanhToan: null, NgayThanhToan: null, TrangThai: 'Chờ thanh toán',
+            MaHV: hv.MaHV,
+            HoTen: hv.HoTen,
+            SDT: hv.SDT,
+            MaNVLap: nv.maNV,
+            TenNVLap: nv.hoTen,
+            TyLeGiamGia: inputs.TyLeGiamGia,
+            TongThanhToan: tong,
+            HinhThucThanhToan: null,
+            NgayThanhToan: null,
+            TrangThai: 'Chờ thanh toán',
           });
           invoiceSpLines.set(maHD, spRows);
           invoicePkgLines.set(maHD, pkgRows);
@@ -224,88 +286,85 @@ function createFakePool() {
 
 test('POS-01 API & Business Rules Verification (F27–F29)', async (t) => {
   activeFakePool = createFakePool();
-  const server = app.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => server.close());
-  const base = `http://127.0.0.1:${server.address().port}/api`;
-
-  async function call(path, expectedStatus, token, method = 'GET', body) {
-    const res = await fetch(`${base}${path}`, {
-      method,
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-    const json = await res.json();
-    assert.equal(res.status, expectedStatus, `${method} ${path} -> ${json.message}`);
-    assert.equal(json.success, expectedStatus < 400);
-    assert.equal(typeof json.latencyMs, 'number');
-    return json;
-  }
+  const call = await startTestApi(app, t);
 
   const tokLT = makeToken(USERS.NV0253);
   const tokBH = makeToken(USERS.NV0373);
   const tokHLV = makeToken(USERS.NV0013);
-  const tokBGD = makeToken({ maNV: null, hoTen: 'Ban Giám đốc', chucVu: 'Quản lý cấp cao', maCN: null, laHLV: false, laQuanLy: false });
-
-  await t.test('RBAC: Chặn BGD ở mọi route POS & Hóa đơn; chặn NVBH bán gói; HLV chỉ được xem F29', async () => {
-    await call('/invoices', 401);
-    await call('/invoices', 403, tokBGD);
-    await call('/invoices/pos-catalog', 403, tokBGD);
-    await call('/invoices/pos-catalog', 403, tokHLV);
-    await call('/invoices', 403, tokHLV, 'POST', { maHV: 'HV00000001', sanPham: [{ maSP: 'SP001', soLuong: 1 }] });
-
-    await call('/invoices', 403, tokBH, 'POST', {
-      maHV: 'HV00000001',
-      sanPham: [],
-      goi: [{ maGoi: 'G01' }],
-    });
-
-    await call('/invoices', 200, tokHLV);
-    await call('/invoices?maCN=CN02', 403, tokLT);
+  const tokBGD = makeToken({
+    maNV: null,
+    hoTen: 'Ban Giám đốc',
+    chucVu: 'Quản lý cấp cao',
+    maCN: null,
+    laHLV: false,
+    laQuanLy: false,
   });
 
-  await t.test('F27 -> F28 -> F29: Làm tròn 12,34% trên 12.345đ còn 10.821,63đ + trừ kho + chặn hủy sau trả', async () => {
-    await call('/invoices', 400, tokLT, 'POST', {
-      maHV: 'HV00000001',
-      tyLeGiamGia: 5,
-      sanPham: [{ maSP: 'SP_12345', soLuong: 1 }],
-    });
+  await t.test(
+    'RBAC: Chặn BGD ở mọi route POS & Hóa đơn; chặn NVBH bán gói; HLV chỉ được xem F29',
+    async () => {
+      await call('/invoices', 401);
+      await call('/invoices', 403, tokBGD);
+      await call('/invoices/pos-catalog', 403, tokBGD);
+      await call('/invoices/pos-catalog', 403, tokHLV);
+      await call('/invoices', 403, tokHLV, 'POST', {
+        maHV: 'HV00000001',
+        sanPham: [{ maSP: 'SP001', soLuong: 1 }],
+      });
 
-    const created = await call('/invoices', 201, tokLT, 'POST', {
-      MaHV: 'HV00000001',
-      MaCN: 'CN01',
-      MaNVLap: 'NV9999', // phải bị bỏ qua, server dùng NV0253
-      TyLeGiamGia: 0.1234,
-      SanPham: [{ MaSP: 'SP_12345', SoLuong: 1 }],
-      Goi: [],
-    });
-    assert.equal(created.data.maCN, 'CN01');
-    assert.equal(created.data.maNVLap, 'NV0253');
-    assert.equal(created.data.tongThanhToan, 10821.63);
-    assert.equal(created.data.trangThai, 'Chờ thanh toán');
-    const maHD = created.data.maHD;
+      await call('/invoices', 403, tokBH, 'POST', {
+        maHV: 'HV00000001',
+        sanPham: [],
+        goi: [{ maGoi: 'G01' }],
+      });
 
-    await call(`/invoices/${maHD}/pay`, 400, tokLT, 'POST', { hinhThucThanhToan: 'Chuyển khoản' });
+      await call('/invoices', 200, tokHLV);
+      await call('/invoices?maCN=CN02', 403, tokLT);
+    },
+  );
 
-    const paid = await call(`/invoices/${maHD}/pay`, 200, tokLT, 'POST', { hinhThucThanhToan: 'VNPay' });
-    assert.equal(paid.data.trangThai, 'Đã thanh toán');
-    assert.equal(paid.data.tongThanhToan, 10821.63);
-    assert.equal(paid.data.tonKho[0].soLuongTon, 19);
+  await t.test(
+    'F27 -> F28 -> F29: Làm tròn 12,34% trên 12.345đ còn 10.821,63đ + trừ kho + chặn hủy sau trả',
+    async () => {
+      await call('/invoices', 400, tokLT, 'POST', {
+        maHV: 'HV00000001',
+        tyLeGiamGia: 5,
+        sanPham: [{ maSP: 'SP_12345', soLuong: 1 }],
+      });
 
-    await call(`/invoices/${maHD}/pay`, 400, tokLT, 'POST', { hinhThucThanhToan: 'Tiền mặt' });
+      const created = await call('/invoices', 201, tokLT, 'POST', {
+        MaHV: 'HV00000001',
+        MaCN: 'CN01',
+        MaNVLap: 'NV9999', // phải bị bỏ qua, server dùng NV0253
+        TyLeGiamGia: 0.1234,
+        SanPham: [{ MaSP: 'SP_12345', SoLuong: 1 }],
+        Goi: [],
+      });
+      assert.equal(created.data.maCN, 'CN01');
+      assert.equal(created.data.maNVLap, 'NV0253');
+      assert.equal(created.data.tongThanhToan, 10821.63);
+      assert.equal(created.data.trangThai, 'Chờ thanh toán');
+      const maHD = created.data.maHD;
 
-    await call(`/invoices/${maHD}/cancel`, 400, tokLT, 'POST');
-    await call(`/invoices/${maHD}`, 400, tokLT, 'DELETE');
+      await call(`/invoices/${maHD}/pay`, 400, tokLT, 'POST', { hinhThucThanhToan: 'Chuyển khoản' });
 
-    const searchRes = await call(`/invoices?MaHD=${maHD}`, 200, tokLT);
-    assert.equal(searchRes.data.items[0].tongThanhToan, 10821.63);
-    const detailRes = await call(`/invoices/${maHD}`, 200, tokLT);
-    assert.equal(detailRes.data.chiTietSanPham.length, 1);
-    assert.equal(detailRes.data.tongThanhToan, 10821.63);
-  });
+      const paid = await call(`/invoices/${maHD}/pay`, 200, tokLT, 'POST', { hinhThucThanhToan: 'VNPay' });
+      assert.equal(paid.data.trangThai, 'Đã thanh toán');
+      assert.equal(paid.data.tongThanhToan, 10821.63);
+      assert.equal(paid.data.tonKho[0].soLuongTon, 19);
+
+      await call(`/invoices/${maHD}/pay`, 400, tokLT, 'POST', { hinhThucThanhToan: 'Tiền mặt' });
+
+      await call(`/invoices/${maHD}/cancel`, 400, tokLT, 'POST');
+      await call(`/invoices/${maHD}`, 400, tokLT, 'DELETE');
+
+      const searchRes = await call(`/invoices?MaHD=${maHD}`, 200, tokLT);
+      assert.equal(searchRes.data.items[0].tongThanhToan, 10821.63);
+      const detailRes = await call(`/invoices/${maHD}`, 200, tokLT);
+      assert.equal(detailRes.data.chiTietSanPham.length, 1);
+      assert.equal(detailRes.data.tongThanhToan, 10821.63);
+    },
+  );
 
   await t.test('F27 + F28: Lập và thanh toán gói dịch vụ (kích hoạt gói + cộng điểm TG02)', async () => {
     const created = await call('/invoices', 201, tokLT, 'POST', {
@@ -320,7 +379,6 @@ test('POS-01 API & Business Rules Verification (F27–F29)', async (t) => {
     const paid = await call(`/invoices/${created.data.maHD}/pay`, 200, tokLT, 'POST', {
       hinhThucThanhToan: 'Thẻ',
     });
-    // 2.480.000 -> FLOOR(2480000 / 100000) = 24 điểm; 10 + 24 = 34 điểm
     assert.equal(paid.data.diemLoyalty, 34);
     assert.equal(paid.data.goi[0].trangThai, 'Đang hiệu lực');
     assert.equal(paid.data.tonKho[0].soLuongTon, 4);

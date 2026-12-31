@@ -1,10 +1,21 @@
 import { useMemo, useState } from 'react';
 import { Layout, Menu, Button, Select, Space, Typography } from 'antd';
 import {
-  DashboardOutlined, BankOutlined, TeamOutlined, DollarOutlined,
-  UserOutlined, AppstoreOutlined, CalendarOutlined, ScanOutlined,
-  ShoppingCartOutlined, FileTextOutlined, BarChartOutlined, LogoutOutlined,
-  MenuFoldOutlined, MenuUnfoldOutlined, SearchOutlined,
+  DashboardOutlined,
+  BankOutlined,
+  TeamOutlined,
+  DollarOutlined,
+  UserOutlined,
+  AppstoreOutlined,
+  CalendarOutlined,
+  ScanOutlined,
+  ShoppingCartOutlined,
+  FileTextOutlined,
+  BarChartOutlined,
+  LogoutOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
+  SearchOutlined,
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -16,9 +27,7 @@ const { Text } = Typography;
 const MENU_GROUPS = [
   {
     group: 'Tổng quan',
-    items: [
-      { key: '/dashboard', icon: <DashboardOutlined />, label: 'Tổng quan', roles: ACCESS.dashboard },
-    ],
+    items: [{ key: '/dashboard', icon: <DashboardOutlined />, label: 'Tổng quan', roles: ACCESS.dashboard }],
   },
   {
     group: 'Tổ chức & Nhân sự',
@@ -56,8 +65,18 @@ const MENU_GROUPS = [
   {
     group: 'Báo cáo',
     items: [
-      { key: '/reports/operations', icon: <BarChartOutlined />, label: 'Báo cáo Vận hành', roles: ACCESS.reports },
-      { key: '/reports/analytics', icon: <BarChartOutlined />, label: 'Báo cáo Phân tích', roles: ACCESS.reports },
+      {
+        key: '/reports/operations',
+        icon: <BarChartOutlined />,
+        label: 'Báo cáo Vận hành',
+        roles: ACCESS.reports,
+      },
+      {
+        key: '/reports/analytics',
+        icon: <BarChartOutlined />,
+        label: 'Báo cáo Phân tích',
+        roles: ACCESS.reports,
+      },
     ],
   },
 ];
@@ -76,29 +95,26 @@ export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
 
   const visibleGroups = useMemo(
-    () => MENU_GROUPS
-      .map((g) => ({
+    () =>
+      MENU_GROUPS.map((g) => ({
         ...g,
         items: g.items.filter((item) => hasAnyRole(user, item.roles)),
-      }))
-      .filter((g) => g.items.length > 0),
+      })).filter((g) => g.items.length > 0),
     [user],
   );
 
-  const visibleMenu = useMemo(
-    () => visibleGroups.flatMap((g) => g.items),
-    [visibleGroups],
-  );
+  const visibleMenu = useMemo(() => visibleGroups.flatMap((g) => g.items), [visibleGroups]);
 
   const antdMenuItems = useMemo(
-    () => (collapsed
-      ? visibleMenu.map(({ key, icon, label }) => ({ key, icon, label }))
-      : visibleGroups.map((g) => ({
-        type: 'group',
-        key: `group-${g.group}`,
-        label: g.group,
-        children: g.items.map(({ key, icon, label }) => ({ key, icon, label })),
-      }))),
+    () =>
+      collapsed
+        ? visibleMenu.map(({ key, icon, label }) => ({ key, icon, label }))
+        : visibleGroups.map((g) => ({
+            type: 'group',
+            key: `group-${g.group}`,
+            label: g.group,
+            children: g.items.map(({ key, icon, label }) => ({ key, icon, label })),
+          })),
     [collapsed, visibleGroups, visibleMenu],
   );
 
@@ -127,7 +143,10 @@ export default function AppLayout() {
         breakpoint="lg"
         onBreakpoint={(broken) => setCollapsed(broken)}
       >
-        <div className="portal-sider-brand" style={{ justifyContent: collapsed ? 'center' : 'space-between' }}>
+        <div
+          className="portal-sider-brand"
+          style={{ justifyContent: collapsed ? 'center' : 'space-between' }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
             <div className="portal-brand-mark" aria-hidden="true" />
             {!collapsed && (
@@ -164,7 +183,9 @@ export default function AppLayout() {
         <div className="portal-sider-footer" style={{ justifyContent: collapsed ? 'center' : 'flex-start' }}>
           <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#0D9488', flexShrink: 0 }} />
           {!collapsed && (
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 }}>
+            <span
+              style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 }}
+            >
               {user?.maCN ? `Chi nhánh ${user.maCN}` : 'Toàn hệ thống'}
             </span>
           )}
@@ -211,10 +232,20 @@ export default function AppLayout() {
                 {user?.chucVu}
               </Text>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{
-                  width: 26, height: 26, borderRadius: '50%', background: '#dcecf7', color: '#315d7e',
-                  fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                }}>
+                <span
+                  style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: '50%',
+                    background: '#dcecf7',
+                    color: '#315d7e',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
                   {getInitials(displayName)}
                 </span>
                 <Text style={{ fontSize: 14, fontWeight: 500, color: '#193952' }}>{displayName}</Text>
@@ -223,7 +254,12 @@ export default function AppLayout() {
                 icon={<LogoutOutlined />}
                 onClick={handleLogout}
                 size="small"
-                style={{ background: '#e9f3fa', borderColor: 'transparent', color: '#193952', fontWeight: 500 }}
+                style={{
+                  background: '#e9f3fa',
+                  borderColor: 'transparent',
+                  color: '#193952',
+                  fontWeight: 500,
+                }}
               >
                 Đăng xuất
               </Button>
