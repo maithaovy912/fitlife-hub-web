@@ -2813,7 +2813,7 @@
     },
     {
       "name": "5. Check-in Kiosk & GroupX (KIOSK-01/02)",
-      "description": "/kiosk/gates, /kiosk/checkin, /kiosk/checkout và /branches/:maCN/occupancy (đồng bộ FN_CHECKIN_DemKhachHienTai với SCR-71). Mã lỗi theo docs/dto-member-kiosk.md: 403 gói hết hạn/sai chi nhánh, 404 không thấy HV/cửa, 409 anti-passback hoặc chưa check-in.",
+      "description": "/kiosk/gates, /kiosk/checkin, /kiosk/checkout và /branches/:maCN/occupancy (đồng bộ FN_CHECKIN_DemKhachHienTai với SCR-71). API trả 403 khi gói hết hạn hoặc sai chi nhánh, 404 khi không tìm thấy hội viên hoặc cửa, 409 khi quét vào trùng hoặc chưa quét vào trước khi quét ra.",
       "item": [
         {
           "name": "F21 - Danh sách cửa kiểm soát tại chi nhánh (GET /kiosk/gates)",

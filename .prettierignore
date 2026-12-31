@@ -2,4 +2,3 @@
 **/coverage/
 **/package-lock.json
 tests/*.postman_collection.json
-docs/

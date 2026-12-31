@@ -31,7 +31,6 @@ fitlife-hub-web/
 │   └── .env.example
 ├── database/                      # Tạo bảng, dữ liệu mẫu, trigger, thủ tục và chỉ mục
 ├── tests/                         # Postman, kịch bản demo và SQL đối soát
-├── docs/                          # Nhật ký sử dụng AI của nhóm
 └── README.md
 ```
 
@@ -39,7 +38,7 @@ Mỗi ứng dụng có `package.json` và `package-lock.json` riêng. Chạy npm
 
 ## 3. Hướng dẫn cài đặt và chạy trên máy cá nhân
 
-Các lệnh dùng PowerShell trên Windows.
+Các lệnh dùng PowerShell trên Windows. Nếu PowerShell chặn `npm.ps1`, dùng `npm.cmd` thay cho `npm` trong các lệnh bên dưới.
 
 ### Bước 1. Clone repository
 
@@ -54,13 +53,15 @@ Nếu đã có mã nguồn, mở PowerShell tại thư mục `fitlife-hub-web` v
 
 1. Mở **SQL Server Configuration Manager → SQL Server Services**. Kiểm tra dịch vụ SQL Server của instance cần dùng đang ở trạng thái **Running**.
 2. Trong SSMS, kết nối tới instance đó bằng tài khoản có quyền quản trị. Nhấp phải tên server → **Properties → Security** và chọn **SQL Server and Windows Authentication mode** (Mixed Mode) để backend đăng nhập bằng tài khoản SQL.
-3. Trong **Security → Logins**, kiểm tra tài khoản SQL dùng cho backend đã được bật và có mật khẩu. Ưu tiên tài khoản riêng có quyền đọc, ghi và thực thi các thủ tục cần thiết trên `FitLifeHub`. Nếu vừa tạo database ở bước 3, cấp quyền sau khi tạo. Điền tên tài khoản đã cấp quyền vào `DB_USER` ở bước 4. Tránh dùng tài khoản quản trị cho ứng dụng.
+3. Trong **Security → Logins**, kiểm tra tài khoản SQL dùng cho backend đã được bật và có mật khẩu. Ưu tiên tài khoản riêng có quyền đọc, ghi và thực thi các thủ tục cần thiết trên `FitLifeHub`. Sau bước 3, ánh xạ login với user trong database và cấp quyền đọc, ghi, thực thi trên schema `dbo`. Điền tên tài khoản đã cấp quyền vào `DB_USER` ở bước 4. Tránh dùng tài khoản quản trị cho ứng dụng.
 4. Trong **SQL Server Configuration Manager → SQL Server Network Configuration → Protocols for <instance>**, bật **TCP/IP**. Mở **TCP/IP → Properties → IP Addresses → IPAll**. Nếu dùng cổng cố định, để trống **TCP Dynamic Ports** và đặt **TCP Port** là `1433` hoặc cổng riêng của instance.
 5. Sau khi đổi chế độ xác thực hoặc TCP/IP, khởi động lại dịch vụ SQL Server của instance đó. Có thể kiểm tra kết nối trong SSMS bằng tên server `localhost,1433` và **SQL Server Authentication**. Thay `1433` nếu dùng cổng khác.
 
 ### Bước 3. Khởi tạo database trong SSMS
 
 **Chỉ thực hiện khi khởi tạo mới.** Nếu máy đã có `FitLifeHub` với dữ liệu cần giữ, bỏ qua phần chạy script và kiểm tra database bên dưới. **`create_tables.sql` có lệnh `DROP TABLE` sẽ xóa các bảng hiện có cùng dữ liệu.** Sao lưu trước khi chủ động tạo lại.
+
+**Nếu cần cài song song trên cùng instance**, tạo một bản sao của `create_tables.sql` và thay tên `FitLifeHub` trong cả `DB_ID`, `CREATE DATABASE` và `USE` bằng một tên mới chưa tồn tại, chẳng hạn `FitLifeHub_Demo`. Chỉ chạy bản sao ở bước 1 của bảng dưới đây. Dùng cùng tên mới cho các tab SSMS, truy vấn kiểm tra, `DB_NAME` và các lệnh `USE` khi chạy kịch bản thử. Chỉ đổi database trên thanh công cụ sẽ không thay được đích của lệnh `USE`.
 
 Trong SSMS, dùng tài khoản có quyền tạo database và các đối tượng SQL. Mở từng file bằng **File → Open → File**, chạy toàn bộ file bằng **F5** và kiểm tra tab **Messages**. Nếu có lỗi, xử lý trước khi chạy file tiếp theo. Các script chạy trực tiếp trong SSMS, chưa cần tạo `.env`.
 
@@ -88,7 +89,7 @@ SELECT DB_NAME() AS TenDB,
        (SELECT COUNT(*) FROM sys.procedures WHERE is_ms_shipped = 0) AS SoThuTuc;
 ```
 
-Với bộ dữ liệu mẫu đầy đủ, kết quả cần có `FitLifeHub`, 12 chi nhánh, khoảng 100.000 hội viên và số trigger, thủ tục đều lớn hơn 0.
+Trên database mới với `@Scale = 1.00`, kết quả dự kiến là 12 chi nhánh, 100.005 hội viên (gồm 5 hội viên kiểm thử), 2 trigger và 17 thủ tục. Kiểm tra thêm bảng `KiemTra` ở cuối kết quả của `insert_data.sql`. Cả 13 dòng phải có `SoLoi = 0`.
 
 ### Bước 4. Cấu hình `.env` cho từng thành viên
 
@@ -161,6 +162,8 @@ npm run dev
 
 Mở [http://localhost:5173/login](http://localhost:5173/login) hoặc dùng địa chỉ Vite in trong terminal nếu cổng đã thay đổi. Đăng nhập bằng tài khoản nhân viên trong dữ liệu mẫu hoặc tài khoản Ban Giám đốc đã cấu hình.
 
+**Nếu cổng mặc định đã có ứng dụng khác sử dụng**, giữ nguyên tiến trình cũ và chọn cổng trống. Ví dụ, đặt `PORT=5088` trong `backend/.env`, đặt `VITE_API_URL=http://localhost:5088/api` trong `frontend/.env` rồi khởi động lại backend. Kiểm tra [API health](http://localhost:5088/api/health) trả `success: true` và `data.dbName` đúng tên database. Trong thư mục `frontend/`, chạy `npm run dev -- --port 5198 --strictPort`, sau đó mở [trang đăng nhập](http://localhost:5198/login). Nếu chỉ cổng frontend bị chiếm, có thể dùng luôn địa chỉ mới mà Vite in ra.
+
 **Những lần chạy sau**, nếu database và cấu hình vẫn còn, chỉ cần bảo đảm SQL Server đang chạy và chạy `npm run dev` trong từng thư mục `backend`, `frontend`. Chạy lại `npm ci` khi có thay đổi thư viện.
 
 ## 4. Đăng nhập và phân quyền
@@ -178,6 +181,19 @@ Tài khoản dùng với dữ liệu mẫu đầy đủ
 | `lt_nv0262` | Ngừng hoạt động | HTTP 403 |
 
 Mật khẩu nhân viên mẫu nằm ở biến `password` trong [collection Postman](tests/FitLifeHub.postman_collection.json). Đây là dữ liệu công khai dành riêng cho demo. Không dùng tài khoản mẫu, mật khẩu này hay dữ liệu mẫu trên hệ thống thật.
+
+Để xem mật khẩu demo mà không cần cài Postman, chạy lệnh này từ thư mục gốc.
+
+```powershell
+node -p "require('./tests/FitLifeHub.postman_collection.json').variable.find(v => v.key === 'password').value"
+```
+
+**Kiểm tra nhanh sau cài đặt**
+
+1. Đăng nhập bằng `ql_nv0001` và xác nhận màn hình Tổng quan hiển thị chi nhánh `CN01`.
+2. Vào **Hội viên**, tìm `HV_TESTPT` và kiểm tra có dòng đúng mã.
+3. Mở **Báo cáo Vận hành**, xem hai tab **Doanh thu** và **Lấp đầy**. Số liệu phụ thuộc thời điểm nạp dữ liệu và khoảng ngày được chọn.
+4. Đăng xuất và kiểm tra ứng dụng quay về `/login`.
 
 Menu và route dùng chung [bảng quyền](frontend/src/constants/roles.js). Backend phải kiểm tra lại quyền và phạm vi dữ liệu từ phiên đã xác thực.
 
@@ -210,9 +226,9 @@ Vite ghi bản build vào `frontend/dist/`. Dùng `npm run preview` trong `front
 
 Chỉ chạy trên database demo đã nạp đầy đủ. Đăng nhập cập nhật `LanDangNhapCuoi` của tài khoản mẫu. Test nhân sự, chi nhánh và lương dùng rollback cho thay đổi nghiệp vụ. Các ca kiểm thử phụ thuộc vào kỳ lương chưa duyệt, lịch PT và hóa đơn đang chờ thanh toán.
 
-1. Trong `backend/.env`, điền `JWT_SECRET`, cấu hình SQL và `AUTH_TEST_PASSWORD` bằng mật khẩu nhân viên demo. Nếu thiếu mật khẩu này, bốn nhóm test tích hợp sẽ bị bỏ qua.
+1. `npm test` nạp ứng dụng trước khi xét điều kiện bỏ qua test, nên luôn cần `JWT_SECRET`. Trong `backend/.env`, điền `JWT_SECRET`, cấu hình SQL và `AUTH_TEST_PASSWORD` bằng mật khẩu nhân viên demo. Nếu thiếu mật khẩu này, bốn nhóm test tích hợp sẽ bị bỏ qua.
 2. Để kiểm tra quyền Ban Giám đốc, đặt `BGD_USERNAME`, `BGD_PASSWORD_HASH` và cấp `AUTH_TEST_BGD_PASSWORD` tương ứng cho tiến trình test. Không lưu mật khẩu thật trong mã nguồn.
-3. Trong `backend/`, chạy `npm test`. Kiểm tra cả số ca thất bại và số ca bị bỏ qua.
+3. Trong `backend/`, chạy `npm test`. Khi cấu hình đủ cả hai loại tài khoản, bộ kiểm thử hiện có 54 ca backend (đã gồm 13 ca của `test:unit`) và 2 ca frontend chạy riêng. Kiểm tra cả số ca thất bại và số ca bị bỏ qua.
 
 ### Postman và đối soát
 
